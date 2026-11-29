@@ -1,5 +1,16 @@
 # Changelog
 
+## 21.0.6
+
+- Restore native Qt menu hover and submenu navigation in Dolphin and other
+  widget applications. Use a one-pixel splitter metric so Dolphin's compact
+  status text fits while Qt preserves a larger drag target.
+- Reconcile portable install manifests on upgrade and require verified file
+  ownership for removal.
+- Serialize Control Center writes, defer closing during work, and run Doctor
+  asynchronously with a timeout.
+- Preserve Fastfetch's original files across preset changes and repeated apply.
+
 ## 21.0.0 — Duotone Visual Craft, Aurorae v2, Live Control Core & Ecosystem v4
 
 - **Duotone Visual Craft, Cursors, Audio & Wallpapers**:

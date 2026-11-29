@@ -21,7 +21,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     )
 endif()
 
-find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Qml Quick Widgets)
+find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Qml Quick Test Widgets)
 
 option(NOXFORGE_ENABLE_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
 option(NOXFORGE_BUILD_LIVE_INPUT "Build the bounded libei live-qualification helper" OFF)
@@ -74,6 +74,9 @@ set_target_properties(noxforge_style PROPERTIES
 
 add_executable(noxforge_style_probe tests/qt/style_probe.cpp)
 target_link_libraries(noxforge_style_probe PRIVATE Qt6::Core Qt6::Widgets)
+
+add_executable(noxforge_menu_probe tests/qt/menu_probe.cpp)
+target_link_libraries(noxforge_menu_probe PRIVATE Qt6::Test Qt6::Widgets)
 
 add_executable(
     noxforge_motion_probe
@@ -139,6 +142,20 @@ enable_testing()
 add_test(NAME style-plugin-discovery COMMAND noxforge_style_probe)
 set_tests_properties(style-plugin-discovery PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins")
+
+function(add_noxforge_menu_test name scale variant)
+    add_test(NAME ${name} COMMAND noxforge_menu_probe ${ARGN})
+    set_tests_properties(${name} PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins;QT_SCALE_FACTOR=${scale};NOXFORGE_VARIANT=${variant}")
+endfunction()
+
+foreach(variant graphite obsidian)
+    add_noxforge_menu_test(menu-${variant}-100 1.0 ${variant})
+    add_noxforge_menu_test(menu-${variant}-125 1.25 ${variant})
+    add_noxforge_menu_test(menu-${variant}-150 1.5 ${variant})
+    add_noxforge_menu_test(menu-${variant}-200 2.0 ${variant})
+    add_noxforge_menu_test(menu-${variant}-rtl-150 1.5 ${variant} --rtl)
+endforeach()
 
 function(add_noxforge_gallery_test name scale rtl page)
     if(rtl)

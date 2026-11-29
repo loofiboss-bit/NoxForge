@@ -4,8 +4,12 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import threading
+import time
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 # Ensure headless offscreen platform for Qt
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -18,7 +22,7 @@ import importlib.util
 
 HAVE_PYSIDE6 = bool(importlib.util.find_spec("PySide6"))
 if HAVE_PYSIDE6:
-    from PySide6 import QtWidgets  # noqa: E402
+    from PySide6 import QtCore, QtTest, QtWidgets  # noqa: E402
     from tools import control_center, opacity_gui  # noqa: E402
 
 
@@ -55,9 +59,11 @@ class TestControlCenterGUI(unittest.TestCase):
         self.assertEqual(win_a11y.tabs.currentIndex(), 2)
         win_a11y.close()
 
-        win_health = control_center.ControlCenterWindow(initial_tab="health")
-        self.assertEqual(win_health.tabs.currentIndex(), 3)
-        win_health.close()
+        with patch.object(control_center.HealthTab, "read_doctor_report", return_value={"status": "ok"}):
+            win_health = control_center.ControlCenterWindow(initial_tab="health")
+            self.assertEqual(win_health.tabs.currentIndex(), 3)
+            self.wait_until(lambda: win_health.operations.worker is None)
+            win_health.close()
 
         win_eco = control_center.ControlCenterWindow(initial_tab="ecosystem")
         self.assertEqual(win_eco.tabs.currentIndex(), 4)
@@ -169,6 +175,133 @@ class TestControlCenterGUI(unittest.TestCase):
         self.assertEqual(win.opacity_window.preview_canvas.variant, "obsidian")
         self.assertIn("OBSIDIAN", win.header_profile_badge.text())
         self.assertIn("#22D3EE", win.header_accent_badge.text())
+        win.close()
+
+
+    def wait_until(self, predicate) -> None:
+        deadline = time.monotonic() + 5
+        while not predicate() and time.monotonic() < deadline:
+            QtTest.QTest.qWait(10)
+        self.assertTrue(predicate(), "Qt operation did not reach its expected state")
+
+    def test_profile_worker_serializes_writes_and_defers_close(self) -> None:
+        win = control_center.ControlCenterWindow()
+        win.show()
+        started = threading.Event()
+        release = threading.Event()
+        worker_threads = []
+        callback_threads = []
+
+        def delayed_setup(_profile: str) -> None:
+            worker_threads.append(QtCore.QThread.currentThread())
+            started.set()
+            if not release.wait(10):
+                raise TimeoutError("test setup did not release the worker")
+
+        def record_refresh(*_args) -> None:
+            callback_threads.append(QtCore.QThread.currentThread())
+
+        with (
+            patch.object(control_center.noxforge_ctl, "apply_setup", side_effect=delayed_setup) as setup,
+            patch.object(control_center.noxforge_ctl, "manage_fastfetch") as fastfetch,
+            patch.object(opacity_gui, "apply_transparency") as opacity,
+            patch.object(win.tab_profile, "refresh_state"),
+        ):
+            win.tab_profile.themeChanged.connect(record_refresh)
+            try:
+                win.tab_profile.btn_graphite.click()
+                self.wait_until(started.is_set)
+                self.assertFalse(win.tab_profile.btn_obsidian.isEnabled())
+                self.assertIn("Applying desktop setup", win.statusBar().currentMessage())
+                win.tab_profile.apply_profile("obsidian")
+                win.tab_eco.apply_fastfetch_preset()
+                win.opacity_window._on_apply_clicked()
+                self.assertEqual(setup.call_count, 1)
+                fastfetch.assert_not_called()
+                opacity.assert_not_called()
+
+                self.assertFalse(win.close())
+                self.assertTrue(win.isVisible())
+                self.assertIn("before closing", win.statusBar().currentMessage())
+            finally:
+                release.set()
+                self.wait_until(lambda: win.operations.worker is None)
+                win.close()
+
+        self.assertFalse(win.isVisible())
+        self.assertNotEqual(worker_threads, [self.app.thread()])
+        self.assertEqual(callback_threads, [self.app.thread()])
+
+    def test_failed_worker_releases_other_actions(self) -> None:
+        win = control_center.ControlCenterWindow()
+        with (
+            patch.object(control_center.noxforge_ctl, "apply_setup", side_effect=RuntimeError("setup failed")),
+            patch.object(control_center.noxforge_ctl, "manage_fastfetch", return_value={"preset": "main"}) as fastfetch,
+        ):
+            win.tab_profile.apply_profile("graphite")
+            self.wait_until(lambda: win.operations.worker is None)
+            self.assertIn("setup failed", win.statusBar().currentMessage())
+            self.assertTrue(win.tab_profile.btn_graphite.isEnabled())
+            win.tab_eco.search_input.setText("fastfetch")
+            win.tab_eco.apply_fastfetch_preset()
+            self.wait_until(lambda: win.operations.worker is None)
+            fastfetch.assert_called_once_with(preset="main", action="apply")
+            self.assertIn("Fastfetch preset applied", win.statusBar().currentMessage())
+            self.assertEqual(
+                sum(not win.tab_eco.table.isRowHidden(row) for row in range(win.tab_eco.table.rowCount())),
+                1,
+            )
+        win.close()
+
+    def test_transparency_worker_shares_busy_status(self) -> None:
+        win = control_center.ControlCenterWindow()
+        release = threading.Event()
+        started = threading.Event()
+
+        def delayed_transparency(**_kwargs) -> tuple[list[str], list[str], bool]:
+            started.set()
+            if not release.wait(10):
+                raise TimeoutError("test setup did not release the worker")
+            return ["test.svg"], [], True
+
+        with (
+            patch.object(opacity_gui, "apply_transparency", side_effect=delayed_transparency),
+            patch.object(control_center.noxforge_ctl, "apply_setup") as setup,
+        ):
+            try:
+                win.opacity_window._on_apply_clicked()
+                self.wait_until(started.is_set)
+                self.assertIn("Applying transparency", win.statusBar().currentMessage())
+                self.assertFalse(win.tab_profile.btn_graphite.isEnabled())
+                win.tab_profile.apply_profile("graphite")
+                setup.assert_not_called()
+            finally:
+                release.set()
+                self.wait_until(lambda: win.operations.worker is None)
+                win.close()
+        self.assertIn("Would update 1 file", win.opacity_window.status_lbl.text())
+
+    def test_doctor_worker_is_bounded_and_accepts_a_valid_issue_report(self) -> None:
+        win = control_center.ControlCenterWindow()
+        threads = []
+
+        def doctor(argv, **kwargs) -> subprocess.CompletedProcess:
+            threads.append(QtCore.QThread.currentThread())
+            self.assertEqual(kwargs["timeout"], 15)
+            return subprocess.CompletedProcess(argv, 1, stdout='{"status": "degraded"}', stderr="")
+
+        with patch.object(control_center.subprocess, "run", side_effect=doctor):
+            win.tab_health.run_doctor()
+            self.wait_until(lambda: win.operations.worker is None)
+        self.assertEqual(len(threads), 1)
+        self.assertNotEqual(threads[0], self.app.thread())
+        self.assertIn("Status: DEGRADED", win.tab_health.info_text.toPlainText())
+
+        with patch.object(control_center.subprocess, "run", side_effect=subprocess.TimeoutExpired("doctor", 15)):
+            win.tab_health.run_doctor()
+            self.wait_until(lambda: win.operations.worker is None)
+        self.assertIn("timed out", win.tab_health.info_text.toPlainText())
+        self.assertTrue(win.tab_health.btn_refresh.isEnabled())
         win.close()
 
 

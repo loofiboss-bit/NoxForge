@@ -17,10 +17,12 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-VERSION = "21.0.5"
+VERSION = "21.0.6"
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_DIR = Path(__file__).resolve().parent
 
@@ -1464,6 +1466,8 @@ def manage_fastfetch(
     preset: str = "main",
     action: str = "apply",
     dry_run: bool = False,
+    *,
+    state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Configure or inspect Fastfetch Kinetic Studio v2 presets (main, cyber, minimal)."""
     act = (action or "apply").strip().lower()
@@ -1495,39 +1499,41 @@ def manage_fastfetch(
     active_accent = status.get("accentHex") or get_active_accent_hex()
 
     if not dry_run:
-        cfg_dir.mkdir(parents=True, exist_ok=True)
-        deployed: list[dict[str, Any]] = []
+        ecosystem_state = load_ecosystem_state() if state is None else state
+        apps = ecosystem_state.setdefault("apps", {})
+        previous = apps.get("fastfetch", {})
+        tracked = {
+            str(entry["target"]): entry for entry in previous.get("files", [])
+            if isinstance(entry, dict) and "target" in entry
+        }
+
+        def record_ownership(entry: dict[str, Any]) -> None:
+            tracked[entry["target"]] = entry
+            # Persist each receipt before its write so an interrupted apply remains restorable.
+            apps["fastfetch"] = {**previous, "files": list(tracked.values())}
+            save_ecosystem_state(ecosystem_state)
+
         logo_dst = cfg_dir / logo_name
         if (src_dir / logo_name).is_file():
-            deployed.append(_deploy_tracked_file(src_dir / logo_name, logo_dst, active_profile, active_accent))
-        raw_cfg = (src_dir / cfg_name).read_text(encoding="utf-8")
-        rendered_cfg = render_ecosystem_content(raw_cfg, profile=active_profile, accent_hex=active_accent)
-        rendered_cfg = rendered_cfg.replace("__NOXFORGE_FASTFETCH_LOGO__", str(logo_dst))
-        bak_cfg = Path(str(target_cfg) + BACKUP_SUFFIX)
-        had_orig = bak_cfg.is_file()
-        existing_state = load_ecosystem_state()
-        already_managed = "fastfetch" in existing_state.get("apps", {})
-        if (
-            not had_orig
-            and target_cfg.is_file()
-            and not already_managed
-            and "@noxforge-version" not in target_cfg.read_text(encoding="utf-8", errors="ignore")
-        ):
-            shutil.copy2(target_cfg, bak_cfg)
-            had_orig = True
-        target_cfg.write_text(rendered_cfg, encoding="utf-8")
-        deployed.append({"target": str(target_cfg), "backup": str(bak_cfg) if had_orig else None, "hadOriginal": had_orig})
+            _deploy_tracked_file(
+                src_dir / logo_name, logo_dst, active_profile, active_accent, tracked,
+                record_ownership=record_ownership,
+            )
+        _deploy_tracked_file(
+            src_dir / cfg_name, target_cfg, active_profile, active_accent, tracked,
+            replacements={"__NOXFORGE_FASTFETCH_LOGO__": json.dumps(str(logo_dst), ensure_ascii=False)[1:-1]},
+            record_ownership=record_ownership,
+        )
 
-        prefs["fastfetchPreset"] = chosen
-        _save_preferences(prefs)
-        state = existing_state
-        state.setdefault("apps", {})["fastfetch"] = {
+        apps["fastfetch"] = {
             "profile": active_profile,
             "accent": active_accent,
             "preset": chosen,
-            "files": deployed,
+            "files": list(tracked.values()),
         }
-        save_ecosystem_state(state)
+        save_ecosystem_state(ecosystem_state)
+        prefs["fastfetchPreset"] = chosen
+        _save_preferences(prefs)
 
     return {
         "status": "applied" if not dry_run else "dry-run",
@@ -1690,9 +1696,16 @@ def load_ecosystem_state() -> dict[str, Any]:
 
 
 def save_ecosystem_state(state: dict[str, Any]) -> None:
-    path = get_ecosystem_state_path()
+    path = get_ecosystem_state_path().resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    file = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False)
+    temporary_path = Path(file.name)
+    try:
+        with file:
+            file.write(json.dumps(state, indent=2) + "\n")
+        temporary_path.replace(path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
 
 
 SUPPORTED_ECOSYSTEM_APPS: dict[str, dict[str, Any]] = {
@@ -1932,8 +1945,16 @@ def _deploy_tracked_file(
     profile: str,
     accent_hex: str,
     existing_meta: dict[str, dict[str, Any]] | None = None,
+    *,
+    replacements: dict[str, str] | None = None,
+    record_ownership: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Safely back up existing user file before writing rendered NoxForge content."""
+    raw = src_file.read_text(encoding="utf-8")
+    rendered = render_ecosystem_content(raw, profile=profile, accent_hex=accent_hex)
+    for marker, value in (replacements or {}).items():
+        rendered = rendered.replace(marker, value)
+
     bak_file = Path(str(dst_file) + BACKUP_SUFFIX)
     dst_key = str(dst_file)
     had_original = False
@@ -1946,15 +1967,16 @@ def _deploy_tracked_file(
         shutil.copy2(dst_file, bak_file)
         had_original = True
 
-    dst_file.parent.mkdir(parents=True, exist_ok=True)
-    raw = src_file.read_text(encoding="utf-8")
-    rendered = render_ecosystem_content(raw, profile=profile, accent_hex=accent_hex)
-    dst_file.write_text(rendered, encoding="utf-8")
-    return {
+    ownership = {
         "target": dst_key,
         "backup": str(bak_file) if had_original else None,
         "hadOriginal": had_original,
     }
+    dst_file.parent.mkdir(parents=True, exist_ok=True)
+    if record_ownership is not None:
+        record_ownership(ownership)
+    dst_file.write_text(rendered, encoding="utf-8")
+    return ownership
 
 
 def ecosystem_status() -> dict[str, Any]:
@@ -2070,10 +2092,7 @@ def ecosystem_apply(
                     ff_preset = str(_load_preferences().get("fastfetchPreset") or "main")
                     if ff_preset not in FASTFETCH_PRESETS:
                         ff_preset = "main"
-                    manage_fastfetch(preset=ff_preset, action="apply", dry_run=False)
-                    refreshed_ff = load_ecosystem_state().get("apps", {}).get("fastfetch")
-                    if refreshed_ff:
-                        apps_state["fastfetch"] = refreshed_ff
+                    manage_fastfetch(preset=ff_preset, state=state)
                     applied.append(app_id)
                     continue
                 elif app_id == "firefox":
@@ -2879,7 +2898,7 @@ def main() -> int:
         action = "status" if args.status else "apply"
         try:
             result = manage_fastfetch(preset=args.preset, action=action, dry_run=args.dry_run)
-        except (ValueError, FileNotFoundError) as err:
+        except (ValueError, OSError) as err:
             if args.json:
                 print(json.dumps({"status": "error", "message": str(err)}, indent=2), file=sys.stderr)
             else:

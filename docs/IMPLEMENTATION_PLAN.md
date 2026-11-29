@@ -6,6 +6,12 @@ This file is the canonical scope and release-gate index. The v21 release contrac
 
 ## Current release scope
 
+NoxForge 21.0.6 is a maintenance candidate on top of v21.0.5. The patch
+qualifies native Qt menus and compact Dolphin status text, makes portable
+package ownership safe across upgrades and removal, and fixes concurrent
+Control Center operations and Fastfetch restore. Follow
+[`MANUAL_TESTING.md`](MANUAL_TESTING.md) for the patch acceptance cases.
+
 NoxForge 21.0.0 Duotone Visual Craft, Aurorae v2, Live Control Core & Ecosystem v4
 delivers optical `32x32`/`48x48`/`64x64` Duotone Surface iconography (`places/`,
 `mimetypes/`, ~52 curated `apps/` icons), 6-Accent Forge Matrix (`crimson` and

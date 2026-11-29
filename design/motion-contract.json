@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "themeId": "io.github.loofiboss.noxforge.desktop",
-  "version": "21.0.5",
+  "version": "21.0.6",
   "policy": {
     "character": "machined",
     "idleAnimationAllowed": false,

@@ -13,10 +13,10 @@ import argparse
 import importlib.machinery
 import importlib.util
 import json
-import os
 import shutil
 import subprocess
 import sys
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -49,7 +49,7 @@ def get_app_version() -> str:
                     return v
             except Exception:
                 pass
-    return "21.0.5"
+    return "21.0.6"
 
 
 APP_VERSION = get_app_version()
@@ -98,75 +98,94 @@ STYLE_SHEET = noxforge_core.build_qt_stylesheet()
 
 
 class CommandWorker(QtCore.QThread):
-    """Non-blocking background worker for CLI/subprocess operations in Control Center v6."""
+    """Run one operation without accessing widgets from the worker thread."""
 
-    completed = QtCore.Signal(object)
-    failed = QtCore.Signal(str)
-
-    def __init__(
-        self,
-        fn: Callable[..., Any],
-        *args: Any,
-        parent: QtCore.QObject | None = None,
-        **kwargs: Any,
-    ) -> None:
+    def __init__(self, action: Callable[[], Any], parent: QtCore.QObject) -> None:
         super().__init__(parent)
-        self._fn = fn
-        self._args = args
-        self._kwargs = kwargs
+        self.action = action
+        self.result: Any = None
+        self.error: str | None = None
 
     def run(self) -> None:
         try:
-            result = self._fn(*self._args, **self._kwargs)
-            self.completed.emit(result)
+            self.result = self.action()
         except Exception as err:
-            self.failed.emit(str(err))
+            self.error = str(err) or type(err).__name__
 
 
-def _use_sync_execution() -> bool:
-    """Use deterministic synchronous execution under offscreen/headless test suites."""
-    return (
-        os.environ.get("QT_QPA_PLATFORM") == "offscreen"
-        or os.environ.get("NOXFORGE_SYNC_GUI_TESTS") == "1"
-    )
+class OperationRunner(QtCore.QObject):
+    busyChanged = QtCore.Signal(str)
 
+    def __init__(self, parent: QtCore.QObject) -> None:
+        super().__init__(parent)
+        self.worker: CommandWorker | None = None
 
-def _run_async(
-    owner: QtWidgets.QWidget,
-    fn: Callable[..., Any],
-    on_done: Callable[[Any], None],
-    on_error: Callable[[str], None] | None = None,
-) -> None:
-    if _use_sync_execution():
+    def run(
+        self,
+        message: str,
+        action: Callable[[], Any],
+        on_done: Callable[[Any], None],
+        on_error: Callable[[str], None],
+    ) -> bool:
+        if self.worker is not None:
+            return False
+        self._on_done = on_done
+        self._on_error = on_error
+        self.worker = CommandWorker(action, self)
+        self.worker.finished.connect(self._finish, QtCore.Qt.ConnectionType.QueuedConnection)
+        self.busyChanged.emit(message)
+        self.worker.start()
+        return True
+
+    @QtCore.Slot()
+    def _finish(self) -> None:
+        worker = self.worker
+        assert worker is not None
         try:
-            on_done(fn())
-        except Exception as err:
-            if on_error:
-                on_error(str(err))
-        return
-    worker = CommandWorker(fn, parent=owner)
-    workers: list[CommandWorker] = getattr(owner, "_active_workers", [])
-    workers.append(worker)
-    setattr(owner, "_active_workers", workers)
-
-    def _cleanup() -> None:
-        if worker in workers:
-            workers.remove(worker)
-        worker.deleteLater()
-
-    worker.completed.connect(on_done)
-    if on_error:
-        worker.failed.connect(on_error)
-    worker.finished.connect(_cleanup)
-    worker.start()
+            if worker.error is None:
+                try:
+                    self._on_done(worker.result)
+                except Exception as err:
+                    self._on_error(str(err))
+            else:
+                self._on_error(worker.error)
+        finally:
+            del self._on_done, self._on_error
+            worker.deleteLater()
+            self.worker = None
+            self.busyChanged.emit("")
 
 
-class ProfileAccentTab(QtWidgets.QWidget):
+class OperationTab(QtWidgets.QWidget):
     statusChanged = QtCore.Signal(str)
+
+    def __init__(self, parent: QtWidgets.QWidget | None, operations: OperationRunner | None) -> None:
+        super().__init__(parent)
+        self.operations = operations if operations is not None else OperationRunner(self)
+
+    def run_operation(
+        self,
+        message: str,
+        action: Callable[[], Any],
+        on_done: Callable[[Any], None],
+        on_error: Callable[[str], None] | None = None,
+    ) -> bool:
+        return self.operations.run(
+            message, action, on_done,
+            on_error or (lambda error: self.statusChanged.emit(f"{message} Failed: {error}")),
+        )
+
+
+class ProfileAccentTab(OperationTab):
     themeChanged = QtCore.Signal(str, str)
 
-    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
-        super().__init__(parent)
+    def __init__(
+        self,
+        parent: QtWidgets.QWidget | None = None,
+        *,
+        operations: OperationRunner | None = None,
+    ) -> None:
+        super().__init__(parent, operations)
         root_layout = QtWidgets.QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
@@ -574,6 +593,7 @@ class ProfileAccentTab(QtWidgets.QWidget):
         self.day_time.setAccessibleName("Day time")
         self.day_time.setDisplayFormat("HH:mm")
         self.day_time.setTime(QtCore.QTime(7, 0))
+        self.day_time.setKeyboardTracking(False)
         self.day_time.timeChanged.connect(self.on_time_changed)
 
         night_lbl = QtWidgets.QLabel("Night (Obsidian):")
@@ -582,6 +602,7 @@ class ProfileAccentTab(QtWidgets.QWidget):
         self.night_time.setAccessibleName("Night time")
         self.night_time.setDisplayFormat("HH:mm")
         self.night_time.setTime(QtCore.QTime(20, 0))
+        self.night_time.setKeyboardTracking(False)
         self.night_time.timeChanged.connect(self.on_time_changed)
 
         self.timer_status_badge = QtWidgets.QLabel("○ TIMER INACTIVE")
@@ -1040,67 +1061,65 @@ class ProfileAccentTab(QtWidgets.QWidget):
 
     def apply_selected_wallpaper(self) -> None:
         variant = self.wallpaper_combo.currentData() or "standard"
-        if hasattr(noxforge_ctl, "manage_wallpaper"):
-            res = noxforge_ctl.manage_wallpaper(str(variant))
-            self.statusChanged.emit(f"Wallpaper applied: {res.get('label')} ({res.get('wallpaperId')})")
+        self.run_operation(
+            "Applying wallpaper…",
+            partial(noxforge_ctl.manage_wallpaper, str(variant)),
+            lambda res: self.statusChanged.emit(f"Wallpaper applied: {res.get('label')} ({res.get('wallpaperId')})"),
+        )
 
     def toggle_union(self, action: str) -> None:
-        if hasattr(noxforge_ctl, "manage_union"):
-            res = noxforge_ctl.manage_union(action)
+        def done(res: dict[str, Any]) -> None:
             self.refresh_state()
             mode_str = res.get("mode", "hybrid").upper()
             self.statusChanged.emit(
                 f"Plasma 6.8 Union Engine: {mode_str} (widgetStyle={res.get('widgetStyle')}, unionStyle={res.get('unionStyle')})"
             )
 
+        self.run_operation("Updating Union style…", partial(noxforge_ctl.manage_union, action), done)
+
     def toggle_kwin_csd(self, checked: bool) -> None:
-        if hasattr(noxforge_ctl, "manage_kwin_csd"):
-            action = "enable" if checked else "disable"
-            res = noxforge_ctl.manage_kwin_csd(action)
-            self.statusChanged.emit(
+        action = "enable" if checked else "disable"
+        self.run_operation(
+            "Updating KWin decoration rules…",
+            partial(noxforge_ctl.manage_kwin_csd, action),
+            lambda res: self.statusChanged.emit(
                 f"KWin 6.8 CSD Harmonizer: {action.upper()} (decocolor={res.get('decoColor')})"
-            )
+            ),
+            self.refresh_after_error,
+        )
 
     def apply_profile(self, profile: str) -> None:
-        def _work() -> dict[str, Any]:
-            if hasattr(noxforge_ctl, "apply_setup"):
-                return noxforge_ctl.apply_setup(profile)
-            return noxforge_ctl.switch_profile(profile)
-
-        def _done(_res: Any) -> None:
-            self.refresh_state()
-            status = noxforge_ctl.get_current_status()
-            self.themeChanged.emit(profile, status.get("accentHex", "#A3FF47"))
-            self.statusChanged.emit(f"Profile activated: {profile.upper()} (complete desktop synchronized)")
-
-        _run_async(self, _work, _done, lambda err: self.statusChanged.emit(f"Profile error: {err}"))
+        self.apply_desktop_setup(profile)
 
     def apply_full_active_setup(self) -> None:
-        status = noxforge_ctl.get_current_status()
-        profile = status.get("profile", "graphite")
-        if profile not in ("graphite", "obsidian"):
-            profile = "graphite"
+        self.apply_desktop_setup(None)
 
-        def _work() -> dict[str, Any]:
-            if hasattr(noxforge_ctl, "apply_setup"):
-                return noxforge_ctl.apply_setup(profile)
-            return noxforge_ctl.sync_desktop(profile)
+    def apply_desktop_setup(self, profile: str | None) -> None:
+        def work() -> tuple[str, str]:
+            active = profile or noxforge_ctl.get_current_status().get("profile", "graphite")
+            if active not in ("graphite", "obsidian"):
+                active = "graphite"
+            noxforge_ctl.apply_setup(active)
+            return active, noxforge_ctl.get_current_status().get("accentHex", "#A3FF47")
 
-        def _done(_res: Any) -> None:
+        def done(result: tuple[str, str]) -> None:
+            active, accent = result
             self.refresh_state()
-            self.themeChanged.emit(profile, status.get("accentHex", "#A3FF47"))
-            self.statusChanged.emit(f"Complete {profile.upper()} setup applied (Theme, Icons, Cursors, Wallpaper)")
+            self.themeChanged.emit(active, accent)
+            if profile is None:
+                self.statusChanged.emit(f"Complete {active.upper()} setup applied (Theme, Icons, Cursors, Wallpaper)")
+            else:
+                self.statusChanged.emit(f"Profile activated: {active.upper()} (complete desktop synchronized)")
 
-        _run_async(self, _work, _done, lambda err: self.statusChanged.emit(f"Setup error: {err}"))
+        self.run_operation("Applying desktop setup…", work, done)
 
     def apply_accent(self, accent: str) -> None:
-        sync_wp = bool(hasattr(self, "chk_sync_wallpaper") and self.chk_sync_wallpaper.isChecked())
-        res = noxforge_ctl.set_accent(accent, sync_wallpaper=sync_wp)
-        self.refresh_state()
-        status = noxforge_ctl.get_current_status()
-        hex_color = res.get("hex") or status.get("accentHex", "#A3FF47")
-        self.themeChanged.emit(status.get("profile", "graphite"), hex_color)
-        self.statusChanged.emit(f"Accent color activated: {accent.upper()}")
+        sync_wp = self.chk_sync_wallpaper.isChecked()
+        self.run_operation(
+            "Applying accent…",
+            partial(noxforge_ctl.set_accent, accent, sync_wallpaper=sync_wp),
+            lambda res: self.accent_applied(res, f"Accent color activated: {accent.upper()}"),
+        )
 
     def extract_accent_from_wallpaper_dialog(self) -> None:
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
@@ -1109,18 +1128,18 @@ class ProfileAccentTab(QtWidgets.QWidget):
             str(Path.home()),
             "Images (*.png *.jpg *.jpeg *.webp *.svg)",
         )
-        if not path:
-            return
-        try:
-            sync_wp = bool(hasattr(self, "chk_sync_wallpaper") and self.chk_sync_wallpaper.isChecked())
-            res = noxforge_ctl.set_accent("", from_wallpaper=path, sync_wallpaper=sync_wp)
-            self.refresh_state()
-            status = noxforge_ctl.get_current_status()
-            hex_color = res.get("hex") or status.get("accentHex", "#A3FF47")
-            self.themeChanged.emit(status.get("profile", "graphite"), hex_color)
-            self.statusChanged.emit(f"Extracted WCAG-AA accent {hex_color} from {Path(path).name}")
-        except Exception as err:
-            self.statusChanged.emit(f"Wallpaper accent extraction failed: {err}")
+        if path:
+            self.run_operation(
+                "Extracting wallpaper accent…",
+                partial(noxforge_ctl.set_accent, "", from_wallpaper=path, sync_wallpaper=self.chk_sync_wallpaper.isChecked()),
+                lambda res: self.accent_applied(res, f"Extracted accent {res.get('hex')} from {Path(path).name}"),
+            )
+
+    def accent_applied(self, res: dict[str, Any], message: str) -> None:
+        self.refresh_state()
+        status = noxforge_ctl.get_current_status()
+        self.themeChanged.emit(status.get("profile", "graphite"), res.get("hex") or status.get("accentHex", "#A3FF47"))
+        self.statusChanged.emit(message)
 
     def refresh_presets(self) -> None:
         if not hasattr(self, "preset_combo"):
@@ -1147,35 +1166,34 @@ class ProfileAccentTab(QtWidgets.QWidget):
         if not name:
             self.statusChanged.emit("Enter a preset name before saving.")
             return
-        try:
-            noxforge_ctl.manage_presets("save", name=name)
+        def done(_res: dict[str, Any]) -> None:
             self.preset_name_input.clear()
             self.refresh_presets()
             self.statusChanged.emit(f"Saved named preset: {name}")
-        except Exception as err:
-            self.statusChanged.emit(f"Error saving preset: {err}")
+
+        self.run_operation("Saving preset…", partial(noxforge_ctl.manage_presets, "save", name=name), done)
 
     def apply_named_preset(self) -> None:
         name = str(self.preset_combo.currentData() or "").strip()
         if not name:
             self.statusChanged.emit("No saved preset selected.")
             return
-        try:
-            res = noxforge_ctl.manage_presets("apply", name=name)
-            self.refresh_state()
-            status = noxforge_ctl.get_current_status()
-            self.themeChanged.emit(status.get("profile", "graphite"), status.get("accentHex", "#A3FF47"))
-            self.statusChanged.emit(f"Applied named preset: {res.get('name', name)}")
-        except Exception as err:
-            self.statusChanged.emit(f"Error applying preset: {err}")
+        self.run_operation(
+            "Applying preset…",
+            partial(noxforge_ctl.manage_presets, "apply", name=name),
+            lambda res: self.accent_applied({}, f"Applied named preset: {res.get('name', name)}"),
+        )
 
     def delete_named_preset(self) -> None:
         name = str(self.preset_combo.currentData() or "").strip()
         if not name:
             return
-        noxforge_ctl.manage_presets("delete", name=name)
-        self.refresh_presets()
-        self.statusChanged.emit(f"Deleted named preset: {name}")
+
+        def done(_res: dict[str, Any]) -> None:
+            self.refresh_presets()
+            self.statusChanged.emit(f"Deleted named preset: {name}")
+
+        self.run_operation("Deleting preset…", partial(noxforge_ctl.manage_presets, "delete", name=name), done)
 
     def on_time_changed(self) -> None:
         if self.sched_check.isChecked():
@@ -1185,20 +1203,33 @@ class ProfileAccentTab(QtWidgets.QWidget):
         action = "enable" if checked else "disable"
         dt = self.day_time.time().toString("HH:mm")
         nt = self.night_time.time().toString("HH:mm")
-        try:
-            noxforge_ctl.manage_schedule(action, day_time=dt, night_time=nt)
+
+        def done(_res: dict[str, Any]) -> None:
             self.refresh_state()
             self.statusChanged.emit(f"Day/Night automation: {action.upper()} ({dt} / {nt})")
-        except Exception as err:
-            self.statusChanged.emit(f"Day/Night schedule error: {err}")
+
+        self.run_operation(
+            "Updating Day/Night schedule…",
+            partial(noxforge_ctl.manage_schedule, action, day_time=dt, night_time=nt),
+            done,
+            self.refresh_after_error,
+        )
+
+    def refresh_after_error(self, error: str) -> None:
+        self.refresh_state()
+        self.statusChanged.emit(f"Could not update desktop settings: {error}")
 
 
-class HealthTab(QtWidgets.QWidget):
-    statusChanged = QtCore.Signal(str)
+class HealthTab(OperationTab):
     themeChanged = QtCore.Signal(str, str)
 
-    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
-        super().__init__(parent)
+    def __init__(
+        self,
+        parent: QtWidgets.QWidget | None = None,
+        *,
+        operations: OperationRunner | None = None,
+    ) -> None:
+        super().__init__(parent, operations)
         root_layout = QtWidgets.QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
@@ -1266,7 +1297,7 @@ class HealthTab(QtWidgets.QWidget):
         scroll.setWidget(container)
         root_layout.addWidget(scroll)
 
-        self.run_doctor()
+        self.doctor_requested = False
 
     @staticmethod
     def _style_health_badge(badge: QtWidgets.QLabel, text: str, ok: bool) -> None:
@@ -1278,7 +1309,8 @@ class HealthTab(QtWidgets.QWidget):
             f"padding: 6px 10px; font-size: 11px; font-weight: 700; color: {color};"
         )
 
-    def run_doctor(self) -> None:
+    @staticmethod
+    def read_doctor_report() -> dict[str, Any]:
         doctor_candidates = [
             ROOT / "tools/noxforge-doctor",
             SCRIPT_DIR / "noxforge-doctor",
@@ -1287,95 +1319,129 @@ class HealthTab(QtWidgets.QWidget):
             Path("/usr/bin/noxforge-doctor"),
         ]
         tool_doctor = next((p for p in doctor_candidates if p.is_file()), None)
-        if not tool_doctor:
-            self.info_text.setPlainText("Could not find noxforge-doctor utility.")
-            return
+        if tool_doctor is None:
+            raise FileNotFoundError("Could not find noxforge-doctor utility.")
         try:
-            res = subprocess.run([sys.executable, str(tool_doctor), "--json"], capture_output=True, text=True, check=False)
-            data = json.loads(res.stdout)
-            status = data.get("status", "ok")
-            missing = data.get("missing", [])
-            edition = data.get("edition", {}).get("kind", "complete-system")
-            eco = data.get("ecosystem", {})
-            flatpak = eco.get("flatpakThemesOverride", "ok")
-            palette_sync = data.get("paletteSynchronization", {}).get("status", "synchronized")
-            gtk_chain = data.get("gtkChainStatus", {}).get("status", "ok")
-            core_status = data.get("noxforgeCoreStatus", "ok")
-            eco_state = data.get("ecosystemState", {})
-
-            self._style_health_badge(self.badge_core, f"● Core: {core_status.upper()}", core_status == "ok")
-            self._style_health_badge(self.badge_palette, f"● Palette: {palette_sync.upper()}", palette_sync != "desynchronized")
-            self._style_health_badge(self.badge_gtk, f"● GTK/Adw: {gtk_chain.upper()}", gtk_chain == "ok")
-            self._style_health_badge(self.badge_flatpak, f"● Flatpak: {flatpak.upper()}", flatpak in ("ok", "configured"))
-            self._style_health_badge(self.badge_eco, "● Ecosystem: REVERSIBLE", bool(eco_state.get("reversible", True)))
-            union_info = data.get("unionStyleStatus", {})
-            union_ok = union_info.get("status") == "ok"
-            union_mode = union_info.get("mode", "hybrid").upper()
-            self._style_health_badge(self.badge_union, f"● Union 6.8: {union_mode}", union_ok)
-            wayland_info = data.get("waylandCompositor", {})
-            wayland_ok = bool(wayland_info.get("waylandNative", True))
-            self._style_health_badge(self.badge_wayland, f"● Wayland 6.8: {'OK' if wayland_ok else 'CHECK'}", wayland_ok)
-            icon_matrix = data.get("iconLevelMatrix", {})
-            icons_ok = icon_matrix.get("status") == "ok"
-            self._style_health_badge(self.badge_icons, f"● Icons: {'Verified' if icons_ok else 'CHECK'}", icons_ok)
-
-            text = "=== NOXFORGE DOCTOR REPORT ===\n"
-            text += f"Schema Version: {data.get('schemaVersion', 14)}\n"
-            text += f"Status: {status.upper()}\n"
-            text += f"Edition: {edition}\n"
-            text += f"Package Version: {data.get('packageVersion') or 'local / source'}\n"
-            text += f"Core Library (noxforge_core.py): {core_status.upper()}\n"
-            text += f"Palette Synchronization: {palette_sync.upper()}\n"
-            sheets_info = icon_matrix.get("plasmaIconSheets", {})
-            sheets_count = sheets_info.get("standard", 0) if isinstance(sheets_info, dict) else sheets_info
-            text += (
-                f"Kinetic Icon Matrix: {icon_matrix.get('status', 'unknown').upper()} "
-                f"(Battery {icon_matrix.get('batteryLevels', 0)}, "
-                f"Wi-Fi {icon_matrix.get('wifiLevels', 0)}, "
-                f"Sheets {sheets_count})\n"
+            result = subprocess.run(
+                [sys.executable, str(tool_doctor), "--json"],
+                capture_output=True, text=True, check=False, timeout=15,
             )
-            text += f"Union Style Engine (Plasma 6.8): {union_info.get('status', 'ok').upper()} ({union_mode})\n"
-            text += f"Wayland Compositor Target: {wayland_info.get('targetPlasma', '>=6.8')} ({wayland_info.get('sessionType', 'wayland')})\n"
-            text += f"GTK 3/4 & Libadwaita Chain: {gtk_chain.upper()}\n"
-            text += f"Flatpak Themes Override: {flatpak}\n"
-            if "qtStyleLoadable" in data:
-                text += f"Qt 6 Native Style Loadable: {data['qtStyleLoadable'].get('status', 'unknown').upper()}\n"
-            if "kwinBlurStatus" in data:
-                text += f"KWin Blur Status: {data['kwinBlurStatus'].get('status', 'unknown').upper()}\n"
-            if "dayNightTimerStatus" in data:
-                text += f"Day/Night Timer: {data['dayNightTimerStatus'].get('status', 'unknown').upper()}\n"
-            text += f"Missing Components: {len(missing)}\n"
-            if missing:
-                text += "  - " + "\n  - ".join(missing) + "\n"
-            self.info_text.setPlainText(text)
-        except Exception as err:
-            self.info_text.setPlainText(f"Could not execute noxforge-doctor: {err}")
+        except subprocess.TimeoutExpired as err:
+            raise RuntimeError("Health check timed out after 15 seconds.") from err
+        # Doctor returns 1 with a valid JSON report when it detects issues.
+        if result.returncode not in (0, 1) or not result.stdout:
+            raise RuntimeError(result.stderr.strip() or f"Doctor exited with status {result.returncode}.")
+        data = json.loads(result.stdout)
+        if not isinstance(data, dict):
+            raise ValueError("Doctor returned an invalid JSON report.")
+        return data
+
+    def run_doctor(self) -> None:
+        if self.run_operation(
+            "Running Doctor…", self.read_doctor_report, self.show_doctor_report, self.show_doctor_error,
+        ):
+            self.doctor_requested = True
+            self.info_text.setPlainText("Running NoxForge Doctor…")
+
+    def show_doctor_error(self, error: str) -> None:
+        message = f"Could not execute noxforge-doctor: {error}"
+        self.info_text.setPlainText(message)
+        self.statusChanged.emit(message)
+
+    def show_doctor_report(self, data: dict[str, Any]) -> None:
+        status = data.get("status", "ok")
+        missing = data.get("missing", [])
+        edition = data.get("edition", {}).get("kind", "complete-system")
+        eco = data.get("ecosystem", {})
+        flatpak = eco.get("flatpakThemesOverride", "ok")
+        palette_sync = data.get("paletteSynchronization", {}).get("status", "synchronized")
+        gtk_chain = data.get("gtkChainStatus", {}).get("status", "ok")
+        core_status = data.get("noxforgeCoreStatus", "ok")
+        eco_state = data.get("ecosystemState", {})
+
+        self._style_health_badge(self.badge_core, f"● Core: {core_status.upper()}", core_status == "ok")
+        self._style_health_badge(self.badge_palette, f"● Palette: {palette_sync.upper()}", palette_sync != "desynchronized")
+        self._style_health_badge(self.badge_gtk, f"● GTK/Adw: {gtk_chain.upper()}", gtk_chain == "ok")
+        self._style_health_badge(self.badge_flatpak, f"● Flatpak: {flatpak.upper()}", flatpak in ("ok", "configured"))
+        self._style_health_badge(self.badge_eco, "● Ecosystem: REVERSIBLE", bool(eco_state.get("reversible", True)))
+        union_info = data.get("unionStyleStatus", {})
+        union_ok = union_info.get("status") == "ok"
+        union_mode = union_info.get("mode", "hybrid").upper()
+        self._style_health_badge(self.badge_union, f"● Union 6.8: {union_mode}", union_ok)
+        wayland_info = data.get("waylandCompositor", {})
+        wayland_ok = bool(wayland_info.get("waylandNative", True))
+        self._style_health_badge(self.badge_wayland, f"● Wayland 6.8: {'OK' if wayland_ok else 'CHECK'}", wayland_ok)
+        icon_matrix = data.get("iconLevelMatrix", {})
+        icons_ok = icon_matrix.get("status") == "ok"
+        self._style_health_badge(self.badge_icons, f"● Icons: {'Verified' if icons_ok else 'CHECK'}", icons_ok)
+
+        text = "=== NOXFORGE DOCTOR REPORT ===\n"
+        text += f"Schema Version: {data.get('schemaVersion', 14)}\n"
+        text += f"Status: {status.upper()}\n"
+        text += f"Edition: {edition}\n"
+        text += f"Package Version: {data.get('packageVersion') or 'local / source'}\n"
+        text += f"Core Library (noxforge_core.py): {core_status.upper()}\n"
+        text += f"Palette Synchronization: {palette_sync.upper()}\n"
+        sheets_info = icon_matrix.get("plasmaIconSheets", {})
+        sheets_count = sheets_info.get("standard", 0) if isinstance(sheets_info, dict) else sheets_info
+        text += (
+            f"Kinetic Icon Matrix: {icon_matrix.get('status', 'unknown').upper()} "
+            f"(Battery {icon_matrix.get('batteryLevels', 0)}, "
+            f"Wi-Fi {icon_matrix.get('wifiLevels', 0)}, "
+            f"Sheets {sheets_count})\n"
+        )
+        text += f"Union Style Engine (Plasma 6.8): {union_info.get('status', 'ok').upper()} ({union_mode})\n"
+        text += f"Wayland Compositor Target: {wayland_info.get('targetPlasma', '>=6.8')} ({wayland_info.get('sessionType', 'wayland')})\n"
+        text += f"GTK 3/4 & Libadwaita Chain: {gtk_chain.upper()}\n"
+        text += f"Flatpak Themes Override: {flatpak}\n"
+        if "qtStyleLoadable" in data:
+            text += f"Qt 6 Native Style Loadable: {data['qtStyleLoadable'].get('status', 'unknown').upper()}\n"
+        if "kwinBlurStatus" in data:
+            text += f"KWin Blur Status: {data['kwinBlurStatus'].get('status', 'unknown').upper()}\n"
+        if "dayNightTimerStatus" in data:
+            text += f"Day/Night Timer: {data['dayNightTimerStatus'].get('status', 'unknown').upper()}\n"
+        text += f"Missing Components: {len(missing)}\n"
+        if missing:
+            text += "  - " + "\n  - ".join(missing) + "\n"
+        self.info_text.setPlainText(text)
+        self.statusChanged.emit("Health check completed.")
 
     def align_desktop(self) -> None:
-        status = noxforge_ctl.get_current_status()
-        profile = status.get("profile", "graphite")
-        if profile not in ("graphite", "obsidian"):
-            profile = "graphite"
+        def work() -> tuple[str, str, dict[str, Any] | str]:
+            profile = noxforge_ctl.get_current_status().get("profile", "graphite")
+            if profile not in ("graphite", "obsidian"):
+                profile = "graphite"
+            noxforge_ctl.sync_desktop(profile)
+            accent = noxforge_ctl.get_current_status().get("accentHex", "#A3FF47")
+            try:
+                return profile, accent, self.read_doctor_report()
+            except Exception as err:
+                return profile, accent, str(err)
 
-        def _work() -> dict[str, Any]:
-            return noxforge_ctl.sync_desktop(profile)
+        def done(result: tuple[str, str, dict[str, Any] | str]) -> None:
+            profile, accent, report = result
+            self.themeChanged.emit(profile, accent)
+            self.doctor_requested = True
+            if isinstance(report, str):
+                self.show_doctor_error(report)
+            else:
+                self.show_doctor_report(report)
+                self.statusChanged.emit(f"Desktop successfully synchronized to {profile.upper()}!")
 
-        def _done(_res: Any) -> None:
-            self.run_doctor()
-            fresh = noxforge_ctl.get_current_status()
-            self.themeChanged.emit(profile, fresh.get("accentHex", "#A3FF47"))
-            self.statusChanged.emit(f"Desktop successfully synchronized to {profile.upper()}!")
-
-        _run_async(self, _work, _done, lambda err: self.statusChanged.emit(f"Remediation error: {err}"))
+        self.run_operation("Synchronizing desktop…", work, done)
 
 
-class AccessibilityTab(QtWidgets.QWidget):
-    statusChanged = QtCore.Signal(str)
+class AccessibilityTab(OperationTab):
     themeChanged = QtCore.Signal(str, str)
     motionChanged = QtCore.Signal(bool)
 
-    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
-        super().__init__(parent)
+    def __init__(
+        self,
+        parent: QtWidgets.QWidget | None = None,
+        *,
+        operations: OperationRunner | None = None,
+    ) -> None:
+        super().__init__(parent, operations)
         root_layout = QtWidgets.QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
@@ -1527,12 +1593,18 @@ class AccessibilityTab(QtWidgets.QWidget):
             )
 
     def toggle_reduced_motion(self, checked: bool) -> None:
-        if hasattr(noxforge_ctl, "manage_motion"):
-            action = "reduced" if checked else "standard"
-            noxforge_ctl.manage_motion(action)
+        action = "reduced" if checked else "standard"
+
+        def done(_res: dict[str, Any]) -> None:
             self._update_motion_badge(checked)
             self.motionChanged.emit(checked)
             self.statusChanged.emit(f"Motion policy set to: {action.upper()}")
+
+        def failed(error: str) -> None:
+            self.refresh_state()
+            self.statusChanged.emit(f"Could not update motion policy: {error}")
+
+        self.run_operation("Updating motion policy…", partial(noxforge_ctl.manage_motion, action), done, failed)
 
     def open_color_picker(self) -> None:
         initial = QtGui.QColor(self.hex_input.text().strip() or "#A3FF47")
@@ -1606,20 +1678,24 @@ class AccessibilityTab(QtWidgets.QWidget):
 
     def apply_custom_accent(self) -> None:
         clean = self.hex_input.text().strip()
-        try:
-            noxforge_ctl.set_accent("custom", custom_hex=clean)
+
+        def done(_res: dict[str, Any]) -> None:
             status = noxforge_ctl.get_current_status()
             self.themeChanged.emit(status.get("profile", "graphite"), clean.upper())
             self.statusChanged.emit(f"Custom accent applied: {clean}")
-        except Exception as err:
-            self.statusChanged.emit(f"Error applying accent: {err}")
+
+        self.run_operation("Applying custom accent…", partial(noxforge_ctl.set_accent, "custom", custom_hex=clean), done)
 
 
-class EcosystemTab(QtWidgets.QWidget):
-    statusChanged = QtCore.Signal(str)
+class EcosystemTab(OperationTab):
 
-    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
-        super().__init__(parent)
+    def __init__(
+        self,
+        parent: QtWidgets.QWidget | None = None,
+        *,
+        operations: OperationRunner | None = None,
+    ) -> None:
+        super().__init__(parent, operations)
         root_layout = QtWidgets.QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
@@ -1737,13 +1813,11 @@ class EcosystemTab(QtWidgets.QWidget):
 
     def apply_fastfetch_preset(self) -> None:
         preset = str(self.fastfetch_combo.currentData() or "main")
-        if hasattr(noxforge_ctl, "manage_fastfetch"):
-            try:
-                res = noxforge_ctl.manage_fastfetch(preset=preset, action="apply")
-                self.refresh_table()
-                self.statusChanged.emit(f"Fastfetch Kinetic Studio preset applied: {res.get('preset', preset).upper()}")
-            except Exception as err:
-                self.statusChanged.emit(f"Fastfetch preset error: {err}")
+        self.run_operation(
+            "Applying Fastfetch preset…",
+            partial(noxforge_ctl.manage_fastfetch, preset=preset, action="apply"),
+            lambda res: self.show_ecosystem_result(f"Fastfetch preset applied: {res.get('preset', preset).upper()}"),
+        )
 
     def filter_ecosystem_table(self, query: str) -> None:
         needle = query.strip().lower()
@@ -1753,9 +1827,11 @@ class EcosystemTab(QtWidgets.QWidget):
             self.table.setRowHidden(row, bool(needle) and needle not in haystack)
 
     def toggle_flatpak(self, action: str) -> None:
-        res = noxforge_ctl.manage_flatpak(action)
-        self.refresh_table()
-        self.statusChanged.emit(f"Flatpak override {action}: {res.get('status')}")
+        self.run_operation(
+            "Updating Flatpak override…",
+            partial(noxforge_ctl.manage_flatpak, action),
+            lambda res: self.show_ecosystem_result(f"Flatpak override {action}: {res.get('status')}"),
+        )
 
     def refresh_table(self) -> None:
         fp_info = noxforge_ctl.manage_flatpak("status") if hasattr(noxforge_ctl, "manage_flatpak") else {"status": "unknown", "enabled": False}
@@ -1806,41 +1882,49 @@ class EcosystemTab(QtWidgets.QWidget):
             restore_btn.clicked.connect(lambda _, a=app_id: self.restore_app(a))
             self.table.setCellWidget(row, 4, restore_btn)
         if hasattr(self, "search_input") and self.search_input.text():
-            self.filter_table(self.search_input.text())
+            self.filter_ecosystem_table(self.search_input.text())
+
+    def show_ecosystem_result(self, message: str) -> None:
+        self.refresh_table()
+        self.statusChanged.emit(message)
 
     def apply_app(self, app_id: str) -> None:
-        res = noxforge_ctl.ecosystem_apply([app_id])
-        if res.get("errors"):
-            self.statusChanged.emit(f"Error deploying to {app_id}: {res['errors'].get(app_id)}")
-        elif app_id in res.get("applied", []):
-            self.statusChanged.emit(f"Successfully deployed theme to {app_id}!")
-        elif app_id in res.get("skipped", []):
-            self.statusChanged.emit(f"Skipped {app_id} (target configuration not detected).")
-        self.refresh_table()
+        def done(res: dict[str, Any]) -> None:
+            if res.get("errors"):
+                message = f"Error deploying to {app_id}: {res['errors'].get(app_id)}"
+            elif app_id in res.get("applied", []):
+                message = f"Successfully deployed theme to {app_id}!"
+            else:
+                message = f"Skipped {app_id} (target configuration not detected)."
+            self.show_ecosystem_result(message)
+
+        self.run_operation(f"Deploying theme to {app_id}…", partial(noxforge_ctl.ecosystem_apply, [app_id]), done)
 
     def restore_app(self, app_id: str) -> None:
-        if hasattr(noxforge_ctl, "ecosystem_restore"):
-            res = noxforge_ctl.ecosystem_restore([app_id])
+        def done(res: dict[str, Any]) -> None:
             if res.get("errors"):
-                self.statusChanged.emit(f"Error restoring {app_id}: {res['errors'].get(app_id)}")
+                message = f"Error restoring {app_id}: {res['errors'].get(app_id)}"
             elif app_id in res.get("restored", []):
-                self.statusChanged.emit(f"Restored original configuration for {app_id}.")
+                message = f"Restored original configuration for {app_id}."
             else:
-                self.statusChanged.emit(f"No backup to restore for {app_id}.")
-        self.refresh_table()
+                message = f"No backup to restore for {app_id}."
+            self.show_ecosystem_result(message)
+
+        self.run_operation(f"Restoring {app_id}…", partial(noxforge_ctl.ecosystem_restore, [app_id]), done)
 
     def apply_all_detected(self) -> None:
-        res = noxforge_ctl.ecosystem_apply()
-        applied = res.get("applied", [])
-        self.statusChanged.emit(f"Ecosystem themes applied: {len(applied)} applications updated.")
-        self.refresh_table()
+        self.run_operation(
+            "Deploying ecosystem themes…", noxforge_ctl.ecosystem_apply,
+            lambda res: self.show_ecosystem_result(
+                f"Ecosystem themes applied: {len(res.get('applied', []))} applications updated."
+            ),
+        )
 
     def restore_all_backups(self) -> None:
-        if hasattr(noxforge_ctl, "ecosystem_restore"):
-            res = noxforge_ctl.ecosystem_restore()
-            restored = res.get("restored", [])
-            self.statusChanged.emit(f"Restored backups for {len(restored)} applications.")
-        self.refresh_table()
+        self.run_operation(
+            "Restoring ecosystem backups…", noxforge_ctl.ecosystem_restore,
+            lambda res: self.show_ecosystem_result(f"Restored backups for {len(res.get('restored', []))} applications."),
+        )
 
 
 class ControlCenterWindow(QtWidgets.QMainWindow):
@@ -1851,6 +1935,10 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
         self.setMinimumSize(880, 640)
         self.active_profile = "graphite"
         self.active_accent_hex = "#A3FF47"
+        self.operations = OperationRunner(self)
+        self.operations.busyChanged.connect(self.update_operation_status)
+        self.close_pending = False
+        self.operation_message = ""
 
         icon_candidates = [
             ROOT / "icons/hicolor/scalable/apps/io.github.loofiboss.noxforge.controlcenter.svg",
@@ -1902,32 +1990,32 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
         self.tabs = QtWidgets.QTabWidget()
 
         # Tab 1: Profile & Accent Hub
-        self.tab_profile = ProfileAccentTab()
+        self.tab_profile = ProfileAccentTab(operations=self.operations)
         self.tab_profile.statusChanged.connect(self.show_status)
         self.tab_profile.themeChanged.connect(self.refresh_theme)
         self.tabs.addTab(self.tab_profile, "Profile && Accent")
 
         # Tab 2: Opacity & Depth Configurator
-        self.opacity_window = opacity_gui.OpacityConfiguratorWindow()
+        self.opacity_window = opacity_gui.OpacityConfiguratorWindow(operations=self.operations)
         self.tab_opacity = self.opacity_window
         opacity_inner = self.opacity_window.centralWidget()
         self.tabs.addTab(opacity_inner, "Transparency && Depth")
 
         # Tab 3: Accessibility & Motion
-        self.tab_a11y = AccessibilityTab()
+        self.tab_a11y = AccessibilityTab(operations=self.operations)
         self.tab_a11y.statusChanged.connect(self.show_status)
         self.tab_a11y.themeChanged.connect(self.refresh_theme)
         self.tab_a11y.motionChanged.connect(self.tab_profile.set_reduced_motion)
         self.tabs.addTab(self.tab_a11y, "Accessibility && Motion")
 
         # Tab 4: Health & Diagnostics
-        self.tab_health = HealthTab()
+        self.tab_health = HealthTab(operations=self.operations)
         self.tab_health.statusChanged.connect(self.show_status)
         self.tab_health.themeChanged.connect(self.refresh_theme)
         self.tabs.addTab(self.tab_health, "System Health && Doctor")
 
         # Tab 5: Ecosystem & Developer Tools
-        self.tab_eco = EcosystemTab()
+        self.tab_eco = EcosystemTab(operations=self.operations)
         self.tab_eco.statusChanged.connect(self.show_status)
         self.tabs.addTab(self.tab_eco, "Ecosystem && Apps")
 
@@ -1960,6 +2048,23 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
 
         # Status Bar
         self.statusBar().showMessage(f"NoxForge Control Center v{APP_VERSION} ready.")
+        self.tabs.currentChanged.connect(self.load_initial_health_report)
+        self.load_initial_health_report()
+
+    def load_initial_health_report(self) -> None:
+        if self.tabs.currentWidget() is self.tab_health and not self.tab_health.doctor_requested:
+            self.tab_health.run_doctor()
+
+    @QtCore.Slot(str)
+    def update_operation_status(self, message: str) -> None:
+        self.centralWidget().setEnabled(not message)
+        if message:
+            self.statusBar().showMessage(message)
+        elif self.close_pending:
+            self.close()
+        elif self.statusBar().currentMessage() == self.operation_message:
+            self.statusBar().clearMessage()
+        self.operation_message = message
 
     def refresh_theme(self, profile: str = "graphite", accent_hex: str = "#A3FF47") -> None:
         """Dynamically re-skin the Control Center GUI to match the active profile and accent."""
@@ -1994,12 +2099,13 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
         self.tab_eco.refresh_table()
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
-        if hasattr(self.tab_profile, "kinetic_timer") and self.tab_profile.kinetic_timer.isActive():
-            self.tab_profile.kinetic_timer.stop()
-        worker = getattr(self.opacity_window, "worker", None)
-        if worker is not None and worker.isRunning():
-            worker.quit()
-            worker.wait(3000)
+        if self.operations.worker is not None:
+            self.close_pending = True
+            self.statusBar().showMessage("Finishing the current operation before closing…")
+            event.ignore()
+            return
+        self.close_pending = False
+        self.tab_profile.kinetic_timer.stop()
         super().closeEvent(event)
 
     def export_preset_dialog(self) -> None:
@@ -2009,9 +2115,13 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
             str(Path.home() / "noxforge-preset.json"),
             "JSON Files (*.json)",
         )
-        if path and hasattr(noxforge_ctl, "export_preset"):
-            noxforge_ctl.export_preset(path)
-            self.show_status(f"Exported NoxForge preset to {path}")
+        if path:
+            self.operations.run(
+                "Exporting preset…",
+                partial(noxforge_ctl.export_preset, path),
+                lambda _res: self.show_status(f"Exported NoxForge preset to {path}"),
+                lambda err: self.show_status(f"Error exporting preset: {err}"),
+            )
 
     def import_preset_dialog(self) -> None:
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
@@ -2020,13 +2130,17 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
             str(Path.home()),
             "JSON Files (*.json)",
         )
-        if path and hasattr(noxforge_ctl, "import_preset"):
-            try:
-                res = noxforge_ctl.import_preset(path)
+        if path:
+            def done(res: dict[str, Any]) -> None:
                 self.refresh_theme(res.get("profile", "graphite"), res.get("accentHex", "#A3FF47"))
                 self.show_status(f"Imported NoxForge preset from {path}")
-            except Exception as err:
-                self.show_status(f"Error importing preset: {err}")
+
+            self.operations.run(
+                "Importing preset…",
+                partial(noxforge_ctl.import_preset, path),
+                done,
+                lambda err: self.show_status(f"Error importing preset: {err}"),
+            )
 
     def show_status(self, msg: str) -> None:
         self.statusBar().showMessage(msg, 5000)

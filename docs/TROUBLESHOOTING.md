@@ -69,6 +69,25 @@ Close and reopen System Settings, then log out and back in if discovery remains
 stale. Cache removal is not part of installation or diagnosis. Verify the
 selected components individually because KDE stores them in separate roots.
 
+## Dolphin context menu and status bar
+
+The native Qt style in 21.0.6 enables pointer tracking in context menus.
+If hover is missing, compare on Breeze and verify which NoxForge plugin Qt
+loads in a disposable session with `QT_DEBUG_PLUGINS=1`.
+
+If long status text is shortened in Dolphin, choose the full-width status bar
+in Dolphin's Status and Location Bars settings. The compact mode still elides
+text when the view is too narrow. Dolphin also has an
+[upstream compact status bar fix](https://github.com/KDE/dolphin/commit/2eaa4a974a1f5c9fd93188019f67444bbcdb484a)
+after 26.08.3.
+
+Dolphin gets **Open Folder With** and its plural form from KDE KIO. The Swedish
+KIO 6.32 catalog on Fedora 45 falls back to English for this entry. For KDE
+localization triage, start Dolphin in Swedish, select one folder (then two),
+and open the context menu with applications registered to open folders.
+Compare the submenu under Breeze and NoxForge. The relevant KIO translation
+context is `@title:menu`.
+
 ## Login surface is available but not selected
 
 This is not an installation failure. For active PLM, `loginSurface` reports the
@@ -88,6 +107,11 @@ Portable rollback is file-precise:
 ./scripts/uninstall.sh --user --dry-run
 ./scripts/uninstall.sh --user
 ```
+
+If the portable ownership manifest is missing, removal leaves the existing
+files in place. Recover a verified manifest from the original installation
+before removing its components. Inspect files left by older installers
+individually, including icons retained after an earlier upgrade.
 
 Fedora rollback is package-owned:
 
