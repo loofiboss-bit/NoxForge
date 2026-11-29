@@ -344,7 +344,7 @@ class NoxForgeV12ContractsTests(unittest.TestCase):
         for forbidden in ("plasma-apply-", "kwriteconfig", "gsettings set"):
             self.assertNotIn(forbidden, install_sh)
 
-    def test_portable_archive_contains_all_v12_assets(self) -> None:
+    def test_portable_archive_installs_and_contains_all_v12_assets(self) -> None:
         import tarfile
         from scripts import build_store_packages as builder
         from scripts import validate_store_packages as validator
@@ -359,6 +359,33 @@ class NoxForgeV12ContractsTests(unittest.TestCase):
             validator.validate_archive(archive, "portable", manifest)
             with tarfile.open(archive, "r:*") as handle:
                 names = {member.name for member in handle.getmembers()}
+                handle.extractall(output / "extract", filter="data")
+            bundle = output / "extract/noxforge"
+            data = output / "data"
+            config = output / "config"
+            config.mkdir()
+            settings = config / "kdeglobals"
+            settings.write_text("[General]\nuser-setting=preserved\n", encoding="utf-8")
+            env = {**os.environ, "HOME": temp, "XDG_DATA_HOME": str(data), "XDG_CONFIG_HOME": str(config)}
+            installer = bundle / "scripts/install.sh"
+            for args in (("--dry-run",), ()):
+                result = subprocess.run(
+                    ["bash", str(installer), "--user", *args],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=120,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                if args:
+                    self.assertFalse(data.exists())
+            self.assertEqual(settings.read_text(encoding="utf-8"), "[General]\nuser-setting=preserved\n")
+            for theme in ("io.github.loofiboss.noxforge.desktop", "io.github.loofiboss.noxforge.obsidian.desktop"):
+                self.assertTrue((data / "aurorae/themes" / theme / "metadata.json").is_file())
+            self.assertEqual(
+                (data / "noxforge/VERSION").read_text(encoding="utf-8").strip(), builder.release_version(manifest)
+            )
         for required in (
             "noxforge/components/themes/NoxForge/gtk-3.0/gtk.css",
             "noxforge/components/themes/NoxForgeObsidian/gtk-4.0/gtk.css",

@@ -1,4 +1,4 @@
-%global upstream_version 21.0.5
+%global upstream_version 21.0.6
 %global use_source_date_epoch_as_buildtime 1
 %global _buildhost fedora
 %undefine _unique_build_ids
@@ -6,7 +6,7 @@
 %global debug_package %{nil}
 
 Name:           noxforge
-Version:        21.0.5
+Version:        21.0.6
 Release:        1%{?dist}
 Summary:        Ecosystem and app parity KDE Plasma components
 
@@ -109,6 +109,11 @@ display managers.
 %{_datadir}/sddm/themes/NoxForgeObsidian/
 
 %changelog
+* Sun Nov 29 2026 NoxForge Contributors <noxforge@users.noreply.github.com> - 21.0.6-1
+- Restore native Qt menu hover and compact Dolphin status text
+- Preserve portable ownership and Fastfetch originals across upgrades
+- Serialize Control Center operations and run Doctor asynchronously
+
 * Sat Nov 28 2026 NoxForge Contributors <noxforge@users.noreply.github.com> - 21.0.5-1
 - Fix unreadable dark-on-dark selected sidebar items in KDE System Settings, Discover, Dolphin, and QQC2/Qt6 apps by adapting PE_PanelItemViewItem and PE_PanelItemViewRow to QPalette::HighlightedText WCAG luminance, adding SE_ItemViewItemText leading inset, fixing QSettings IniFormat QStringList AccentColor parsing, expanding CT_SpinBox/CT_ComboBox width margins (preventing clipped percentage suffixes), adding visible State_On checked toggle button states, and refining disabled indicators and flat buttons in libnoxforge6.so
 - Upgrade [Colors:Selection] semantic foreground roles (Negative/Neutral/Visited) to WCAG AAA contrast, align Plasma 6.8 Union CSS selectors with real Union 6.8 elements, fix GTK 3/4 checkbutton/radiobutton container fills and missing GTK 3 widget rules with zero Gtk.CssProvider errors, and polish Plasma SVGs, Aurorae v2 corners/close button, icons, Wayland scalable cursors, shared QML session surfaces (LockScreen revealPassword/CapsLock, OSD overdrive, TabBox layout, Logout/SystemDialog keyboard nav, SDDM guards), and ecosystem themes

@@ -494,6 +494,83 @@ class NoxForgeV21ContractsTests(unittest.TestCase):
             self.assertEqual(restore_res.returncode, 0, restore_res.stderr)
             self.assertEqual((ff_dir / "config.jsonc").read_text(encoding="utf-8"), original_ff)
 
+    def test_fastfetch_preset_changes_restore_each_original_file(self) -> None:
+        for has_original_logo in (False, True):
+            with self.subTest(original_logo=has_original_logo), tempfile.TemporaryDirectory(
+                prefix='noxforge-fastfetch "presets"-',
+            ) as tmp:
+                config_home = Path(tmp) / ".config"
+                env = {
+                    **os.environ,
+                    "HOME": tmp,
+                    "XDG_CONFIG_HOME": str(config_home),
+                    "XDG_DATA_HOME": str(Path(tmp) / ".local/share"),
+                    "XDG_CACHE_HOME": str(Path(tmp) / ".cache"),
+                }
+                ff_dir = config_home / "fastfetch"
+                ff_dir.mkdir(parents=True)
+                originals = {
+                    "config.jsonc": b'// @noxforge-version user-edited\r\n{"custom_user_config": true}\r\n',
+                    "notes.txt": b"unmanaged\xff",
+                }
+                if has_original_logo:
+                    originals["logo.txt"] = b"Original logo\r\n\xff"
+                for name, content in originals.items():
+                    (ff_dir / name).write_bytes(content)
+
+                def run_ctl(*args: str) -> dict:
+                    result = subprocess.run(
+                        [sys.executable, str(ROOT / "tools/noxforge-ctl"), *args, "--json"],
+                        cwd=ROOT, env=env, capture_output=True, text=True, check=False,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    return json.loads(result.stdout)
+
+                self.assertEqual(run_ctl("fastfetch", "--preset", "main")["status"], "applied")
+                self.assertIn("fastfetch", run_ctl("ecosystem", "apply", "fastfetch")["applied"])
+                self.assertEqual((ff_dir / "logo.txt.noxforge.bak").is_file(), has_original_logo)
+                self.assertEqual(run_ctl("fastfetch", "--preset", "cyber")["status"], "applied")
+                rendered = (ff_dir / "config.jsonc").read_text(encoding="utf-8")
+                self.assertIn(json.dumps(str(ff_dir / "logo_cyber.txt")), rendered)
+                state_path = config_home / "noxforge/ecosystem-state.json"
+                state = json.loads(state_path.read_text(encoding="utf-8"))
+                tracked = {Path(entry["target"]).name for entry in state["apps"]["fastfetch"]["files"]}
+                self.assertEqual(tracked, {"config.jsonc", "logo.txt", "logo_cyber.txt"})
+
+                self.assertIn("fastfetch", run_ctl("ecosystem", "restore", "fastfetch")["restored"])
+                self.assertIn("fastfetch", run_ctl("ecosystem", "restore", "fastfetch")["skipped"])
+                self.assertEqual({file.name: file.read_bytes() for file in ff_dir.iterdir()}, originals)
+
+    def test_fastfetch_failed_apply_keeps_completed_writes_restorable(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="noxforge-fastfetch-failure-") as tmp:
+            config_home = Path(tmp) / ".config"
+            env = {
+                **os.environ,
+                "HOME": tmp,
+                "XDG_CONFIG_HOME": str(config_home),
+                "XDG_DATA_HOME": str(Path(tmp) / ".local/share"),
+                "XDG_CACHE_HOME": str(Path(tmp) / ".cache"),
+            }
+            ff_dir = config_home / "fastfetch"
+            (ff_dir / "config.jsonc").mkdir(parents=True)
+            ctl = [sys.executable, str(ROOT / "tools/noxforge-ctl")]
+            failed = subprocess.run(
+                [*ctl, "fastfetch", "--preset", "cyber", "--json"],
+                cwd=ROOT, env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(failed.returncode, 1, failed.stderr)
+            self.assertEqual(json.loads(failed.stderr)["status"], "error")
+            self.assertTrue((ff_dir / "logo_cyber.txt").is_file())
+
+            restored = subprocess.run(
+                [*ctl, "ecosystem", "restore", "fastfetch", "--json"],
+                cwd=ROOT, env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(restored.returncode, 0, restored.stderr)
+            self.assertIn("fastfetch", json.loads(restored.stdout)["restored"])
+            self.assertEqual(list(ff_dir.iterdir()), [ff_dir / "config.jsonc"])
+            self.assertTrue((ff_dir / "config.jsonc").is_dir())
+
     def test_doctor_schema_14_and_honest_metadata_version(self) -> None:
         with tempfile.TemporaryDirectory(prefix="noxforge-v21-doc-") as temp:
             root = Path(temp)

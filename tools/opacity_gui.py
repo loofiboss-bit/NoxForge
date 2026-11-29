@@ -9,14 +9,17 @@ asynchronous background application.
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import urllib.parse
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
 if TYPE_CHECKING:
+    from tools.control_center import OperationRunner
     from tools.noxforge_opacity import OpacityRecipe
 else:
     # When imported or executed directly
@@ -77,6 +80,25 @@ import noxforge_core  # noqa: E402
 STYLE_SHEET = noxforge_core.build_qt_stylesheet()
 
 
+def apply_transparency(
+    recipe: OpacityRecipe,
+    theme_filter: str,
+    include_root: bool,
+    include_aurorae: bool,
+    reload_cache: bool,
+    dry_run: bool,
+) -> tuple[list[str], list[str], bool]:
+    modified = apply_opacity(
+        recipe=recipe,
+        theme_filter=theme_filter,
+        include_root=include_root,
+        include_aurorae=include_aurorae,
+        dry_run=dry_run,
+    )
+    reloads = clear_cache_and_reload(dry_run=dry_run) if reload_cache and modified else []
+    return modified, reloads, dry_run
+
+
 class ApplyWorker(QtCore.QThread):
     """Background thread to perform SVG opacity modifications and cache reloads."""
 
@@ -102,17 +124,11 @@ class ApplyWorker(QtCore.QThread):
 
     def run(self) -> None:
         try:
-            modified = apply_opacity(
-                recipe=self.recipe,
-                theme_filter=self.theme_filter,
-                include_root=self.include_root,
-                include_aurorae=self.include_aurorae,
-                dry_run=self.dry_run,
+            result = apply_transparency(
+                self.recipe, self.theme_filter, self.include_root,
+                self.include_aurorae, self.reload_cache, self.dry_run,
             )
-            reload_actions: list[str] = []
-            if self.reload_cache and modified:
-                reload_actions = clear_cache_and_reload(dry_run=self.dry_run)
-            self.finished.emit(modified, reload_actions, self.dry_run)
+            self.finished.emit(*result)
         except Exception as exc:
             self.error.emit(str(exc))
 
@@ -469,8 +485,9 @@ class PreviewCanvasWidget(QtWidgets.QWidget):
 class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
     """Main window for the NoxForge Depth & Transparency Configurator."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, operations: OperationRunner | None = None) -> None:
         super().__init__()
+        self.operations = operations
         self.setWindowTitle("NoxForge Depth & Opacity Configurator")
         self.resize(920, 680)
         self.setMinimumSize(820, 540)
@@ -912,15 +929,27 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
             QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
             QtWidgets.QMessageBox.StandardButton.No,
         )
-        if reply == QtWidgets.QMessageBox.StandardButton.Yes:
-            import subprocess
+        if reply != QtWidgets.QMessageBox.StandardButton.Yes:
+            return
 
-            try:
-                clear_cache_and_reload()
-                subprocess.Popen(["systemctl", "--user", "restart", "plasma-plasmashell"])
-                self.status_lbl.setText("Plasma Shell restart command dispatched.")
-            except Exception as exc:
-                self.status_lbl.setText(f"Could not restart shell: {exc}")
+        def restart() -> None:
+            clear_cache_and_reload()
+            subprocess.run(["systemctl", "--user", "restart", "plasma-plasmashell"], check=True, timeout=15)
+
+        def done(_result: None) -> None:
+            self.status_lbl.setText("Plasma Shell restarted.")
+
+        def failed(error: str) -> None:
+            self.status_lbl.setText(f"Could not restart shell: {error}")
+
+        if self.operations is not None:
+            self.operations.run("Restarting Plasma Shell…", restart, done, failed)
+            return
+        try:
+            restart()
+            done(None)
+        except Exception as exc:
+            failed(str(exc))
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
         if self.worker and self.worker.isRunning():
@@ -947,21 +976,35 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
             "graphite" if self.radio_graphite.isChecked() else "obsidian" if self.radio_obsidian.isChecked() else "all"
         )
 
-        self.btn_apply.setEnabled(False)
-        self.btn_apply.setText("Applying...")
-        self.status_lbl.setText("Modifying theme assets and refreshing caches...")
+        options = {
+            "recipe": recipe,
+            "theme_filter": theme_filter,
+            "include_root": self.chk_include_root.isChecked(),
+            "include_aurorae": self.chk_aurorae.isChecked(),
+            "reload_cache": self.chk_reload.isChecked(),
+            "dry_run": self.chk_dry_run.isChecked(),
+        }
+        if self.operations is not None:
+            started = self.operations.run(
+                "Applying transparency…",
+                partial(apply_transparency, **options),
+                lambda result: self._on_apply_finished(*result),
+                self._on_apply_error,
+            )
+            if started:
+                self._show_applying_status()
+            return
 
-        self.worker = ApplyWorker(
-            recipe=recipe,
-            theme_filter=theme_filter,
-            include_root=self.chk_include_root.isChecked(),
-            include_aurorae=self.chk_aurorae.isChecked(),
-            reload_cache=self.chk_reload.isChecked(),
-            dry_run=self.chk_dry_run.isChecked(),
-        )
+        self._show_applying_status()
+        self.worker = ApplyWorker(**options)
         self.worker.finished.connect(self._on_apply_finished)
         self.worker.error.connect(self._on_apply_error)
         self.worker.start()
+
+    def _show_applying_status(self) -> None:
+        self.btn_apply.setEnabled(False)
+        self.btn_apply.setText("Applying...")
+        self.status_lbl.setText("Modifying theme assets and refreshing caches...")
 
     def _on_apply_finished(self, modified: list[str], reloads: list[str], is_dry_run: bool) -> None:
         self.btn_apply.setEnabled(True)

@@ -19,12 +19,11 @@ if [[ "${user_mode}" != true ]]; then
     exit 2
 fi
 
-data_home=${XDG_DATA_HOME:-${HOME}/.local/share}
-if [[ "${data_home}" != /* || "${data_home}" == "/" ]]; then
-    printf 'XDG_DATA_HOME must be a safe absolute path.\n' >&2
-    exit 2
-fi
-source_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=scripts/uninstall.sh
+source "${script_dir}/uninstall.sh"
+portable_data_root || exit 2
+source_root=$(cd -- "${script_dir}/.." && pwd)
 portable_root="${source_root}"
 has_bundle=false
 [[ -d "${source_root}/components" ]] && has_bundle=true
@@ -48,7 +47,7 @@ if [[ "${has_bundle}" == true ]]; then
     add_component "components/syntax/NoxForge.theme" "org.kde.syntax-highlighting/themes/NoxForge.theme"
     add_component "components/syntax/NoxForgeObsidian.theme" "org.kde.syntax-highlighting/themes/NoxForgeObsidian.theme"
     add_component "components/aurorae/io.github.loofiboss.noxforge.desktop" "aurorae/themes/io.github.loofiboss.noxforge.desktop"
-    add_component "components/aurorae/io.github.loofiboss.noxforge.obsidian.desktop" "aurorae/themes/io.github.loofiboss.noxforge.obsidian.desktop"
+    add_component "components/aurorae-obsidian/io.github.loofiboss.noxforge.obsidian.desktop" "aurorae/themes/io.github.loofiboss.noxforge.obsidian.desktop"
     add_component "components/icons/NoxForge" "icons/NoxForge"
     add_component "components/cursors/NoxForge-Cursors" "icons/NoxForge-Cursors"
     add_component "components/kwin-switcher" "kwin/tabbox/io.github.loofiboss.noxforge.desktop"
@@ -112,7 +111,7 @@ for index in "${!source_paths[@]}"; do
         printf 'Missing source component: %s\n' "${source_paths[index]}" >&2
         exit 1
     fi
-    if [[ -d "${source}" ]] && find "${source}" -type l -print -quit | grep -q .; then
+    if [[ -L "${source}" ]] || { [[ -d "${source}" ]] && find "${source}" -type l -print -quit | grep -q .; }; then
         printf 'Refusing package with symlinks: %s\n' "${source_paths[index]}" >&2
         exit 1
     fi
@@ -130,7 +129,7 @@ if [[ "${migrate}" == true ]]; then
         for target in "${target_paths[@]}"; do
             candidate="${legacy}/${target}"
             [[ -e "${candidate}" ]] || continue
-            if [[ -d "${candidate}" ]] && find "${candidate}" -type l -print -quit | grep -q .; then
+            if [[ -L "${candidate}" ]] || { [[ -d "${candidate}" ]] && find "${candidate}" -type l -print -quit | grep -q .; }; then
                 printf 'Refusing symlinked legacy component: %s\n' "${candidate}" >&2
                 exit 1
             fi
@@ -141,41 +140,70 @@ if [[ "${migrate}" == true ]]; then
 fi
 
 stage_parent="${data_home}"
-temporary_stage_parent=""
-if [[ ! -d "${stage_parent}" ]]; then
+if [[ ! -d "${data_home}" ]]; then
     if [[ "${dry_run}" == true ]]; then
-        # A dry run must not create the user's data root just to stage files.
-        temporary_stage_parent=$(mktemp -d "${TMPDIR:-/tmp}/noxforge-install-parent.XXXXXX")
-        stage_parent="${temporary_stage_parent}"
+        stage_parent=${TMPDIR:-/tmp}
     else
-        mkdir -p -- "${stage_parent}"
+        mkdir -p -- "${data_home}"
     fi
 fi
+if [[ -d "${data_home}" ]]; then
+    exec {lock_fd}<"${data_home}"
+    flock -x "${lock_fd}"
+fi
+declare -a previous_files
+read_portable_manifest
+
 stage=$(mktemp -d "${stage_parent}/.noxforge-install.XXXXXX")
+payload="${stage}/payload"
+backup="${stage}/backup"
+declare -a touched_files=()
+declare -A added_files=()
+committed=false
+rollback_install() {
+    local relative target saved
+    local restored=true
+    for relative in "${touched_files[@]}"; do
+        target="${data_home}/${relative}"
+        saved="${backup}/${relative}"
+        if [[ -f "${saved}" ]]; then
+            mv -fT -- "${saved}" "${target}" || restored=false
+        elif [[ ${added_files["${relative}"]+added} && ! -e "${payload}/${relative}" ]]; then
+            rm -f -- "${target}" || restored=false
+        fi
+    done
+    "${restored}"
+}
 cleanup() {
-    rm -rf -- "${stage}"
-    if [[ -n "${temporary_stage_parent}" ]]; then
-        rmdir -- "${temporary_stage_parent}" 2>/dev/null || true
+    local status=$?
+    if [[ "${committed}" == true ]] || rollback_install; then
+        rm -rf -- "${stage}"
+    else
+        printf 'Could not fully restore the previous installation. Recovery files are in %s\n' "${stage}" >&2
     fi
+    exit "${status}"
 }
 trap cleanup EXIT
-declare -a owned
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
 copy_into_stage() {
     local source="$1"
     local relative="$2"
-    local target="${stage}/${relative}"
+    local target="${payload}/${relative}"
+    local file child child_target
     if [[ -d "${source}" ]]; then
+        find "${source}" -type f -print0 | LC_ALL=C sort -z > "${stage}/source-files"
         while IFS= read -r -d '' file; do
-            local child="${file#"${source}"/}"
-            local child_target="${target}/${child}"
-            mkdir -p -- "$(dirname -- "${child_target}")"
+            child="${file#"${source}"/}"
+            child_target="${target}/${child}"
+            [[ -d "${child_target%/*}" ]] || mkdir -p -- "${child_target%/*}"
             install -m 0644 -- "${file}" "${child_target}"
-            owned+=("${relative}/${child}")
-        done < <(find "${source}" -type f -print0 | sort -z)
+        done < "${stage}/source-files"
     else
-        mkdir -p -- "$(dirname -- "${target}")"
+        mkdir -p -- "${target%/*}"
         install -m 0644 -- "${source}" "${target}"
-        owned+=("${relative}")
     fi
 }
 for index in "${!migration_sources[@]}"; do
@@ -185,68 +213,100 @@ for index in "${!source_paths[@]}"; do
     copy_into_stage "${portable_root}/${source_paths[index]}" "${target_paths[index]}"
 done
 
-mkdir -p "${stage}/noxforge/bin"
+mkdir -p "${payload}/noxforge/bin"
 if [[ -f "${portable_root}/manifest.json" ]]; then
-    install -m 0644 "${portable_root}/manifest.json" "${stage}/noxforge/manifest.json"
-    owned+=("noxforge/manifest.json")
+    install -m 0644 "${portable_root}/manifest.json" "${payload}/noxforge/manifest.json"
 fi
 if [[ -f "${portable_root}/VERSION" ]]; then
-    install -m 0644 "${portable_root}/VERSION" "${stage}/noxforge/VERSION"
-    owned+=("noxforge/VERSION")
+    install -m 0644 "${portable_root}/VERSION" "${payload}/noxforge/VERSION"
 fi
 if [[ -f "${portable_root}/bin/noxforge-doctor" ]]; then
-    install -m 0755 "${portable_root}/bin/noxforge-doctor" "${stage}/noxforge/bin/noxforge-doctor"
+    install -m 0755 "${portable_root}/bin/noxforge-doctor" "${payload}/noxforge/bin/noxforge-doctor"
 else
-    install -m 0755 "${source_root}/tools/noxforge-doctor" "${stage}/noxforge/bin/noxforge-doctor"
+    install -m 0755 "${source_root}/tools/noxforge-doctor" "${payload}/noxforge/bin/noxforge-doctor"
 fi
-owned+=("noxforge/bin/noxforge-doctor")
 if [[ -f "${portable_root}/bin/noxforge-opacity" ]]; then
-    install -m 0755 "${portable_root}/bin/noxforge-opacity" "${stage}/noxforge/bin/noxforge-opacity"
+    install -m 0755 "${portable_root}/bin/noxforge-opacity" "${payload}/noxforge/bin/noxforge-opacity"
 elif [[ -f "${source_root}/tools/noxforge-opacity" ]]; then
-    install -m 0755 "${source_root}/tools/noxforge-opacity" "${stage}/noxforge/bin/noxforge-opacity"
+    install -m 0755 "${source_root}/tools/noxforge-opacity" "${payload}/noxforge/bin/noxforge-opacity"
 fi
-owned+=("noxforge/bin/noxforge-opacity")
 if [[ -f "${portable_root}/bin/opacity_gui.py" ]]; then
-    install -m 0755 "${portable_root}/bin/opacity_gui.py" "${stage}/noxforge/bin/opacity_gui.py"
+    install -m 0755 "${portable_root}/bin/opacity_gui.py" "${payload}/noxforge/bin/opacity_gui.py"
 elif [[ -f "${source_root}/tools/opacity_gui.py" ]]; then
-    install -m 0755 "${source_root}/tools/opacity_gui.py" "${stage}/noxforge/bin/opacity_gui.py"
+    install -m 0755 "${source_root}/tools/opacity_gui.py" "${payload}/noxforge/bin/opacity_gui.py"
 fi
-owned+=("noxforge/bin/opacity_gui.py")
 if [[ -f "${portable_root}/bin/noxforge-ctl" ]]; then
-    install -m 0755 "${portable_root}/bin/noxforge-ctl" "${stage}/noxforge/bin/noxforge-ctl"
+    install -m 0755 "${portable_root}/bin/noxforge-ctl" "${payload}/noxforge/bin/noxforge-ctl"
 elif [[ -f "${source_root}/tools/noxforge-ctl" ]]; then
-    install -m 0755 "${source_root}/tools/noxforge-ctl" "${stage}/noxforge/bin/noxforge-ctl"
+    install -m 0755 "${source_root}/tools/noxforge-ctl" "${payload}/noxforge/bin/noxforge-ctl"
 fi
-owned+=("noxforge/bin/noxforge-ctl")
 if [[ -f "${portable_root}/bin/control_center.py" ]]; then
-    install -m 0755 "${portable_root}/bin/control_center.py" "${stage}/noxforge/bin/control_center.py"
+    install -m 0755 "${portable_root}/bin/control_center.py" "${payload}/noxforge/bin/control_center.py"
 elif [[ -f "${source_root}/tools/control_center.py" ]]; then
-    install -m 0755 "${source_root}/tools/control_center.py" "${stage}/noxforge/bin/control_center.py"
+    install -m 0755 "${source_root}/tools/control_center.py" "${payload}/noxforge/bin/control_center.py"
 fi
-owned+=("noxforge/bin/control_center.py")
 if [[ -f "${portable_root}/bin/noxforge_core.py" ]]; then
-    install -m 0644 "${portable_root}/bin/noxforge_core.py" "${stage}/noxforge/bin/noxforge_core.py"
-    install -m 0644 "${portable_root}/bin/noxforge_core.py" "${stage}/noxforge/noxforge_core.py"
-    owned+=("noxforge/bin/noxforge_core.py")
-    owned+=("noxforge/noxforge_core.py")
+    install -m 0755 "${portable_root}/bin/noxforge_core.py" "${payload}/noxforge/bin/noxforge_core.py"
+    install -m 0644 "${portable_root}/bin/noxforge_core.py" "${payload}/noxforge/noxforge_core.py"
 elif [[ -f "${source_root}/tools/noxforge_core.py" ]]; then
-    install -m 0644 "${source_root}/tools/noxforge_core.py" "${stage}/noxforge/bin/noxforge_core.py"
-    install -m 0644 "${source_root}/tools/noxforge_core.py" "${stage}/noxforge/noxforge_core.py"
-    owned+=("noxforge/bin/noxforge_core.py")
-    owned+=("noxforge/noxforge_core.py")
+    install -m 0755 "${source_root}/tools/noxforge_core.py" "${payload}/noxforge/bin/noxforge_core.py"
+    install -m 0644 "${source_root}/tools/noxforge_core.py" "${payload}/noxforge/noxforge_core.py"
 fi
-printf '%s\n' "${owned[@]}" "noxforge/.owned-files" | LC_ALL=C sort -u > "${stage}/noxforge/.owned-files"
+find "${payload}" -type f -printf '%P\0' | LC_ALL=C sort -z > "${stage}/files"
+mapfile -d '' -t payload_files < "${stage}/files"
+declare -A previous_owned=() candidate_owned=()
+for relative in "${previous_files[@]}"; do
+    previous_owned["${relative}"]=true
+done
+for relative in "${payload_files[@]}"; do
+    check_portable_target "${relative}"
+    if [[ -e "${data_home}/${relative}" && ! ${previous_owned["${relative}"]+owned} ]]; then
+        printf 'Refusing to overwrite an unowned file: %s\n' "${data_home}/${relative}" >&2
+        exit 1
+    fi
+    candidate_owned["${relative}"]=true
+done
+printf '%s\n' "${payload_files[@]}" "${manifest_relative}" | LC_ALL=C sort > "${payload}/${manifest_relative}"
+
+stale_files=()
+for relative in "${previous_files[@]}"; do
+    if [[ ! ${candidate_owned["${relative}"]+owned} && -f "${data_home}/${relative}" ]]; then
+        stale_files+=("${relative}")
+    fi
+done
 
 if [[ "${dry_run}" == true ]]; then
-    printf 'Would install %d owned files below %s\n' "${#owned[@]}" "${data_home}"
+    printf 'Would install %d owned files below %s\n' "${#payload_files[@]}" "${data_home}"
+    printf 'Would remove %d obsolete owned files.\n' "${#stale_files[@]}"
     printf 'Dry run complete; no files or settings were changed.\n'
     exit 0
 fi
-while IFS= read -r file; do
-    [[ -n "${file}" ]] || continue
-    mkdir -p -- "${data_home}/$(dirname -- "${file}")"
-    mode=0644
-    [[ "${file}" == noxforge/bin/* ]] && mode=0755
-    install -m "${mode}" -- "${stage}/${file}" "${data_home}/${file}"
-done < <(find "${stage}" -type f -printf '%P\n' | LC_ALL=C sort)
+
+for relative in "${payload_files[@]}" "${stale_files[@]}"; do
+    target="${data_home}/${relative}"
+    saved="${backup}/${relative}"
+    touched_files+=("${relative}")
+    if [[ -f "${target}" ]]; then
+        [[ -d "${saved%/*}" ]] || mkdir -p -- "${saved%/*}"
+        mv -fT -- "${target}" "${saved}"
+    else
+        added_files["${relative}"]=true
+    fi
+    if [[ -f "${payload}/${relative}" ]]; then
+        [[ -d "${target%/*}" ]] || mkdir -p -- "${target%/*}"
+        mv -fT -- "${payload}/${relative}" "${target}"
+    fi
+done
+
+# The old manifest remains available throughout the transaction.
+target="${data_home}/${manifest_relative}"
+if [[ -f "${target}" ]]; then
+    mkdir -p -- "${backup}/noxforge"
+    cp -p -- "${target}" "${backup}/${manifest_relative}"
+else
+    added_files["${manifest_relative}"]=true
+fi
+touched_files+=("${manifest_relative}")
+mv -fT -- "${payload}/${manifest_relative}" "${target}"
+committed=true
 printf 'Installed NoxForge portable components below %s. No KDE settings were changed.\n' "${data_home}"

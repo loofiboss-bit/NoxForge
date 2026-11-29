@@ -527,7 +527,10 @@ int NoxForgeStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, c
     case PM_MenuButtonIndicator: return 20;
     case PM_SubMenuOverlap: return 0;
     case PM_DockWidgetSeparatorExtent: return 1;
-    case PM_SplitterWidth: return 4;
+    // QSplitter expands a one-pixel handle's grab area into adjacent panes.
+    // Keep the visual metric narrow for other consumers, such as Dolphin's
+    // compact status bar, which uses it to size the clipped border.
+    case PM_SplitterWidth: return 1;
     default: return QCommonStyle::pixelMetric(metric, option, widget);
     }
 }
@@ -539,6 +542,8 @@ int NoxForgeStyle::styleHint(StyleHint hint, const QStyleOption *option,
     case SH_UnderlineShortcut:
     case SH_MenuBar_AltKeyNavigation:
         return QCommonStyle::styleHint(hint, option, widget, returnData);
+    case SH_Menu_MouseTracking:
+        return 1;
     case SH_ItemView_ActivateItemOnSingleClick: {
         const QString path = QStandardPaths::locate(
             QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals"));
@@ -1299,14 +1304,17 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
     case CE_MenuBarItem: {
         const auto *item = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
         if (!item) break;
-        if (option->state.testFlag(State_Selected) || option->state.testFlag(State_Sunken)) {
+        if (enabled(option) && (option->state.testFlag(State_Selected) || option->state.testFlag(State_Sunken))) {
             paintSurface(painter, option->rect.adjusted(2, 2, -2, -2),
                          option->state.testFlag(State_Sunken) ? activeSurfaceSelected(accent, obsidian) : NP::surfaceHover(obsidian),
-                         option->state.testFlag(State_Sunken) ? accent : NP::border());
+                         option->state.testFlag(State_Sunken) ? accent : NP::border(obsidian));
         }
         painter->save();
-        painter->setPen(enabled(option) ? NP::textPrimary() : NP::textDisabled());
-        painter->drawText(option->rect.adjusted(8, 0, -8, 0), Qt::AlignCenter | Qt::TextShowMnemonic, item->text);
+        painter->setFont(item->font);
+        painter->setPen(enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
+        const auto mnemonic = styleHint(SH_UnderlineShortcut, option, widget)
+            ? Qt::TextShowMnemonic : Qt::TextHideMnemonic;
+        painter->drawText(option->rect.adjusted(8, 0, -8, 0), Qt::AlignCenter | mnemonic, item->text);
         painter->restore();
         return;
     }
@@ -1317,10 +1325,10 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
         const auto *item = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
         if (!item) break;
         if (item->menuItemType == QStyleOptionMenuItem::Separator) {
-            painter->fillRect(QRect(option->rect.left() + 10, option->rect.center().y(), option->rect.width() - 20, 1), NP::border());
+            painter->fillRect(QRect(option->rect.left() + 10, option->rect.center().y(), option->rect.width() - 20, 1), NP::border(obsidian));
             return;
         }
-        if (option->state.testFlag(State_Selected))
+        if (enabled(option) && option->state.testFlag(State_Selected))
             paintSelectedSurface(painter, option->rect.adjusted(3, 2, -3, -2),
                                  option->direction, option->state.testFlag(State_HasFocus), obsidian, accent);
         const bool hasLeading = (item->maxIconWidth > 0)
@@ -1365,8 +1373,12 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
         }
         const QRect textRect = visualRect(option->direction, option->rect, logicalText);
         painter->save();
-        painter->setPen(enabled(option) ? NP::textPrimary() : NP::textDisabled());
-        painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeading | Qt::TextShowMnemonic, parts.value(0));
+        painter->setFont(item->font);
+        painter->setLayoutDirection(option->direction);
+        const auto mnemonic = styleHint(SH_UnderlineShortcut, option, widget)
+            ? Qt::TextShowMnemonic : Qt::TextHideMnemonic;
+        painter->setPen(enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
+        painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeading | mnemonic, parts.value(0));
         if (!logicalShortcut.isEmpty()) {
             painter->setPen(enabled(option) ? NP::textSecondary(obsidian) : NP::textDisabled(obsidian));
             painter->drawText(visualRect(option->direction, option->rect, logicalShortcut),
@@ -1377,7 +1389,7 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
             const QRect arrow = visualRect(option->direction, option->rect,
                                            QRect(option->rect.right() - 24, option->rect.top(), 20, option->rect.height()));
             paintArrow(painter, arrow, option->direction == Qt::RightToLeft ? Qt::LeftArrow : Qt::RightArrow,
-                       enabled(option) ? NP::textPrimary() : NP::textDisabled());
+                       enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
         }
         return;
     }

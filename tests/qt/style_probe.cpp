@@ -5,6 +5,7 @@
 #include <QImage>
 #include <QPainter>
 #include <QSettings>
+#include <QSplitter>
 #include <QStyle>
 #include <QStyleFactory>
 #include <QStyleOptionButton>
@@ -482,7 +483,13 @@ int main(int argc, char **argv)
 
         // V21.0.2: verify dock resize handle has crisp 1px metric & no clipped floating lime dot
         if (style->pixelMetric(QStyle::PM_DockWidgetSeparatorExtent) != 1) return 67;
-        if (style->pixelMetric(QStyle::PM_SplitterWidth) != 4) return 68;
+        QSplitter splitter;
+        splitter.addWidget(new QWidget);
+        splitter.addWidget(new QWidget);
+        splitter.resize(320, 80);
+        splitter.show();
+        QApplication::processEvents();
+        if (splitter.handleWidth() != 1 || splitter.handle(1)->width() < 4) return 68;
         QStyleOption dockSepVert;
         dockSepVert.rect = QRect(0, 0, 6, 120);
         dockSepVert.state = QStyle::State_Enabled | QStyle::State_MouseOver;

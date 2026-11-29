@@ -3,36 +3,39 @@
   "releaseState": "release-candidate",
   "releaseReady": false,
   "candidate": {
-    "version": "21.0.5",
-    "sourceRef": "feat/v21-duotone-craft",
+    "version": "21.0.6",
+    "sourceRef": "local-working-tree",
     "sourceCommit": null,
     "baselineCommit": "5be527cc3fae42dfadec2125819cc84afeb89977",
     "worktreeDirty": true,
-    "package": "noxforge-21.0.5-1.fc44.x86_64.rpm",
+    "package": "noxforge-21.0.6-1.fc44.x86_64.rpm",
     "artifacts": [],
-    "runtimeSourceHashes": "runtime-source-hashes.json"
+    "runtimeSourceHashes": "runtime-source-hashes.json",
+    "baseCommit": "6161b982459f75536b923a1005b2b90e7b33ea8d"
   },
   "automatedCases": [
     {
       "id": "python",
       "status": "passed",
-      "passed": 257,
+      "passed": 269,
       "skipped": 0,
       "failures": 0,
       "errors": 0,
-      "log": "/tmp/noxforge-py-report.json"
+      "evidence": "scripts/release-check.py"
     },
     {
       "id": "fedora-ctest",
       "status": "passed",
-      "passed": 75,
-      "runtime": "Qt 6.11.2-3.fc45, Plasma/KWin 6.8.2.fc45",
-      "log": "build/Testing/Temporary/LastTest.log"
+      "passed": 85,
+      "runtime": "Qt 6.11.2-3.fc45, Plasma/KWin 6.8.3-2.fc45",
+      "evidence": "scripts/release-check.py"
     },
     {
       "id": "arch-build-ctest",
-      "status": "pending",
-      "reason": "No Arch container was available in the local gate; offscreen Fedora coverage does not qualify an Arch build."
+      "status": "passed",
+      "passed": 85,
+      "runtime": "Qt 6.12.1-1, Plasma/KWin 6.8.3-1/6.8.3-3",
+      "scope": "isolated archlinux:base-devel container: makepkg, .SRCINFO diff, CTest (85/85), pacman -U/-Qkk/-R with man-page NoExtract disabled for package verification"
     },
     {
       "id": "asan-ubsan",
@@ -46,18 +49,19 @@
       "errors": 0,
       "warnings": 1,
       "badness": 0,
+      "builtPackage": "noxforge-21.0.6-1.fc45.x86_64.rpm",
       "evidence": "scripts/release-check.py"
     },
     {
       "id": "rpm-transactions",
-      "status": "pending",
-      "reason": "Canonical release workflow must qualify Fedora RPM transactions."
+      "status": "passed",
+      "scope": "isolated Fedora 45 container via scripts/check_v10_rpm_lifecycle.py (20.0.0 -> 21.0.6 upgrade, reinstall, 20.0.0 rollback, remove; unsigned digest verification)"
     },
     {
       "id": "final-release-gate",
       "status": "passed",
-      "evidence": "local scripts/release-check.py",
-      "scope": "Full uninterrupted local v21.0.0 gate against the exact public 20.0.0 baseline."
+      "evidence": "local scripts/release-check.py --baseline-source build/baseline-source",
+      "scope": "Full uninterrupted local 21.0.6 candidate gate against the verified 20.0.0 baseline."
     },
     {
       "id": "source-archive-reproducibility",
@@ -67,12 +71,12 @@
     {
       "id": "store-portable-packages",
       "status": "passed",
-      "evidence": "scripts/validate_store_packages.py and scripts/check_store_kpackages.py"
+      "evidence": "scripts/validate_store_packages.py, scripts/check_store_kpackages.py, and unpacked 21.0.6 portable lifecycle transactions (clean, v21.0.0 upgrade, v21.0.5 upgrade, reinstall, repeat uninstall)"
     },
     {
       "id": "qml-and-dry-run-boundary",
       "status": "passed",
-      "evidence": "qmllint plus install.sh/uninstall.sh dry-runs"
+      "evidence": "qmllint plus install.sh, uninstall.sh, install-system.sh, and uninstall-system.sh dry-runs"
     }
   ],
   "liveCases": [
@@ -99,12 +103,12 @@
     {
       "id": "arch-pacman-lifecycle",
       "status": "pending",
-      "reason": "No live Arch pacman upgrade or rollback was performed for this candidate."
+      "reason": "Isolated Arch container makepkg and pacman -U/-Qkk/-R passed for 21.0.6-1; live host Arch upgrade/rollback remains pending."
     },
     {
       "id": "live-scale-rtl-motion",
       "status": "pending",
-      "reason": "Automated coverage does not replace the full live scale, RTL, focus, and motion matrix."
+      "reason": "Isolated virtual KWin Wayland session verified 18 menu hover cases (Graphite/Obsidian, sv/en, 100/125/150/200%, RTL at 150%), Dolphin compact/full-width status bar, and RPM plugin loading; physical host multi-display and full live motion matrix remain pending."
     },
     {
       "id": "loofifaceid-biometric-auth",
@@ -122,20 +126,24 @@
   "review": {
     "status": "review-findings-fixed-local-qualified",
     "fixed": [
-      "Tokens Schema 17 with 6 WCAG-AA accents (incl. Crimson & Ice), duotoneIconography, auroraeV2, wallpaperV2, and ecosystemV4 contracts",
-      "482 scalable and 1052 optical Duotone Surface icons (16..64px), 6 accent folder themes, 5-size 4x AA Xcursors + 96 Plasma 6 scalable Wayland cursor suites, Tactile Forge Audio v2 (27 WAV / 32 OGA), and true PNG24 wallpapers (16:10, 32:9, images_dark/)",
-      "Aurorae v2 (Shadow=true stepped ambient shadows, flush maximized frames, metadata.json, user-local live accent rail), overhauled Plasma widget SVGs, and canonical OSD & SystemDialog Look-and-Feel QML with zero raw hex literals",
-      "Event-driven native Qt 6 style (QFileSystemWatcher replacing 1000ms timer, 6 accents, custom QPalette::Accent, Dial/MDI/TitleBar/SpinBox/Dock/RubberBand controls), 10-module Plasma 6.8 Union CSS, and differentiated GTK 3/4 Libadwaita themes",
-      "Live Control Core: noxforge-ctl hot-reload engine, Wallpaper Accent Extractor, Named Presets, Fastfetch Kinetic Studio v2, Flatpak icon/cursor overrides, and async Control Center v6 with native QStyle dogfooding & Obsidian OLED surface",
-      "Ecosystem v4 covering 25 apps (incl. Bat, Delta, Fzf, Eza, Wofi, Fastfetch v2, 140+ Neovim groups, VS Code semantic highlighting, Firefox userContent, Discord/Vesktop/Equibop)",
-      "Doctor Schema 14 with honest metadata_version verification (no blind fallback), configDrift, qtStyleLoadable, kwinBlurStatus, gtkImportIntegrity, flatpakIconAccess, and dayNightTimerStatus"
-    ]
+      "Native Qt menu hover and Dolphin compact status bar sizing",
+      "Portable file ownership and upgrade reconciliation",
+      "Control Center write serialization and asynchronous Doctor",
+      "Fastfetch original-file preservation across preset changes"
+    ],
+    "isolatedWaylandChecks": {
+      "environment": "Fedora 45, Dolphin 26.08.3, KIO 6.32.0, Plasma/KWin 6.8.3, Qt 6.11.2 (virtual KWin Wayland)",
+      "menuHoverMatrix": "18/18 passed across Graphite and Obsidian, sv and en, 100/125/150/200% scale, and RTL at 150%, plus submenu hover verification",
+      "dolphinStatusBar": "Compact mode displays full short folder text matching Breeze; full-width mode verified",
+      "rpmPluginBinding": "Dolphin loaded libnoxforge6.so (sha256: 1684c27c904edeb5634280bd8480ebcaf312d70545a4b2cbed66c709410e8ca5) directly from unpacked noxforge-21.0.6-1.fc45.x86_64.rpm with working hover",
+      "kioSwedishTriage": "Reproduced 'Open Folder With' / 'Open Folders With' English fallback in sv_SE under both Breeze and NoxForge; upstream KIO triage note prepared"
+    }
   },
   "publicationAuthorized": false,
   "physicalQualificationComplete": false,
   "qualificationLimitations": [
     "Physical and full live matrix checks remain pending.",
-    "Arch pacman lifecycle remains pending.",
+    "Live host Arch pacman lifecycle remains pending.",
     "Biometric face authentication remains pending."
   ]
 }

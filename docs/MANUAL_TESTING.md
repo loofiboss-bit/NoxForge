@@ -1,11 +1,27 @@
 # Manual qualification
 
-Capture evidence for each release candidate. The current visual and versioned
-record is under `docs/evidence/v20/`, with its compact visual index at
-`media/manifest.json`. The canonical v20 automated gate is documented in
-[qualification summary](evidence/v20/automated-gate.md).
+Capture evidence for each release candidate. The current versioned record is
+under `docs/evidence/v21/`, with the visual index at `media/manifest.json`.
+Record automated results in the [qualification summary](evidence/v21/automated-gate.md).
 Offscreen, generated, and composited material is never
 reported as live evidence.
+
+## 21.0.6 maintenance cases
+
+- In an isolated Fedora 45 KWin Wayland session, compare Breeze, NoxForge
+  21.0.5, and the candidate using the same Dolphin folders and text size. In
+  context menus, move between enabled rows and a disabled row, open a submenu
+  by hovering, and navigate with the keyboard. Check label, shortcut, icon, and
+  arrow clearance. Repeat in Graphite and Obsidian at 100%, 125%, 150%, and
+  200%, with Swedish and English labels and an RTL case at 150%.
+- Select short and long folder names with the compact and full-width status
+  bars. Check the Places divider, verify a split pane can still be dragged,
+  and open a folder menu from icon, details, and split views. Smoke-test
+  System Settings and a Qt dialog in the same isolated session.
+- Compare clean portable installation, real 21.0.0 and 21.0.5 upgrades,
+  reinstall, and two consecutive removals. Check retired app icons, private
+  file and configuration sentinels, and retry after an interrupted upgrade.
+  Record package-manager lifecycle and isolated Wayland results separately.
 
 ## Required isolated session
 

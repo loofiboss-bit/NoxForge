@@ -1,5 +1,5 @@
 pkgname=noxforge
-pkgver=21.0.5
+pkgver=21.0.6
 pkgrel=1
 pkgdesc='True Obsidian OLED Parity & Dual-Stack Architecture for Fedora and Arch KDE'
 arch=('x86_64')
@@ -11,8 +11,8 @@ optdepends=(
   'sddm: qualified NoxForge custom login-screen compatibility'
   'plasma-union: KDE Plasma 6.8 Union CSS/QQuick style engine integration'
 )
-source=('https://github.com/loofiboss-bit/NoxForge/releases/download/v21.0.5/noxforge-21.0.5-source.tar.xz')
-sha256sums=('e158a148859f6e448379c34c1e4d036c70598f6f4e3addbde694e1a01f126a69')
+source=('https://github.com/loofiboss-bit/NoxForge/releases/download/v21.0.6/noxforge-21.0.6-source.tar.xz')
+sha256sums=('10c4747eaa279e188363d5abe1c56fa3c6629c5f55324e45e6c6875764e09647')
 
 build() {
   cmake -S "NoxForge-${pkgver}" -B build -G Ninja \

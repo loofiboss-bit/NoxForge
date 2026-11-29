@@ -86,11 +86,17 @@ def lifecycle(
             run(["bash", str(source / "scripts" / script), f"--{mode}"], environment, source)
             metadata_version(installed, (source / "VERSION").read_text().strip())
             manifest = data / "noxforge/.owned-files" if mode == "user" else build / "install_manifest.txt"
+            current_owned = set()
             for entry in manifest.read_text().splitlines():
                 path = data / entry if mode == "user" else stage / entry.lstrip("/")
                 if not path.resolve().is_relative_to(root.resolve()):
                     raise AssertionError("Owned manifest escaped staging root")
-                owned.add(path)
+                current_owned.add(path)
+            if mode == "user" and source == ROOT:
+                stale = sorted(str(path.relative_to(root)) for path in owned - current_owned if path.exists())
+                if stale:
+                    raise AssertionError(f"Obsolete files remain after {phase}: {stale[:10]}")
+            owned.update(current_owned)
             check(phase)
 
         def remove(source: Path, build: Path, phase: str) -> None:
@@ -108,7 +114,7 @@ def lifecycle(
         install(ROOT, current, f"{current_version}-upgrade" if baseline else f"{current_version}-install")
         install(ROOT, current, f"{current_version}-reinstall")
         remove(ROOT, current, f"{current_version}-uninstall")
-        remove(ROOT, current, f"{current_version}-repeat-uninstall") if mode == "system" else check(f"{current_version}-removed")
+        remove(ROOT, current, f"{current_version}-repeat-uninstall")
         if baseline:
             install(baseline, baseline_build, f"{baseline_version}-rollback-install")
             remove(ROOT, baseline_build, f"{baseline_version}-rollback-uninstall-current-tool")
