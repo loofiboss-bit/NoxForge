@@ -31,6 +31,7 @@ else:
             apply_opacity,
             clear_cache_and_reload,
             get_status,
+            save_opacity_preferences,
         )
     except ImportError:
         # Fallback to local import if run from tools or system data directory
@@ -61,6 +62,7 @@ else:
         apply_opacity = mod.apply_opacity
         clear_cache_and_reload = mod.clear_cache_and_reload
         get_status = mod.get_status
+        save_opacity_preferences = mod.save_opacity_preferences
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -770,7 +772,7 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
             ("Ctrl+S", self._on_apply_clicked),
             ("Ctrl+Return", self._on_apply_clicked),
             ("Ctrl+R", self._on_reset_clicked),
-            ("Escape", self.close),
+            ("Escape", lambda: self.close() if central.window() is self else None),
         ):
             sc = QtGui.QShortcut(QtGui.QKeySequence(seq), central)
             sc.setContext(QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -1014,7 +1016,20 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
             self.status_lbl.setText(f"[dry-run] Would update {count} file(s). No files written.")
             self.status_lbl.setStyleSheet("font-size: 12px; color: #22D3EE; padding-top: 4px; font-weight: 600;")
         else:
-            self.status_lbl.setText(f"Successfully applied {self.slider_panel.value()}% opacity to {count} file(s)!")
+            panel_val = self.slider_panel.value()
+            matched_preset = next(
+                (
+                    ("default" if key == "original" else key)
+                    for key, vals in PRESETS.items()
+                    if round(vals["panel"] * 100) == panel_val
+                ),
+                "custom",
+            )
+            try:
+                save_opacity_preferences(matched_preset, panel_val, dry_run=False)
+            except Exception:
+                pass
+            self.status_lbl.setText(f"Successfully applied {panel_val}% opacity to {count} file(s)!")
             self.status_lbl.setStyleSheet("font-size: 12px; color: #A3FF47; padding-top: 4px; font-weight: 600;")
 
     def _on_apply_error(self, err_msg: str) -> None:
@@ -1032,6 +1047,8 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
                 return
             except OSError:
                 continue
+        self.status_lbl.setText("Could not launch KDE Desktop Effects (systemsettings / kcmshell6 not found).")
+        self.status_lbl.setStyleSheet("font-size: 12px; color: #FBBF24; padding-top: 4px;")
 
 
 def main(argv: list[str] | None = None) -> int:
