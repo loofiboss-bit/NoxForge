@@ -130,6 +130,10 @@ def validate_union_css_contracts() -> None:
             rel = css_file.relative_to(ROOT).as_posix()
             _check_balanced_braces(text, rel)
             stripped = _strip_css_comments(text)
+            if re.search(r"\btransition\s*:", stripped):
+                raise ValidationError(f"Unsupported Plasma 6.8.4 Union CSS property 'transition' in {rel}")
+            if re.search(r"\bborder-radius\s*:[^;]*%", stripped):
+                raise ValidationError(f"Unsupported percentage border-radius in Plasma 6.8.4 Union CSS ({rel}; use px)")
             for match in _IMPORT_RE.finditer(stripped):
                 target = (css_file.parent / match.group(1)).resolve()
                 if not target.is_file():

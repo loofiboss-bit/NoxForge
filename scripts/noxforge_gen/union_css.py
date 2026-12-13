@@ -244,7 +244,6 @@ delaybutton {
     background-color: var(--button-active-background-color);
     color: var(--button-active-text-color);
     border: var(--button-border);
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 
     &:hovered {
         background-color: var(--button-active-highlight-color);
@@ -273,7 +272,6 @@ button.highlighted {
     background-color: var(--highlight-color);
     color: var(--highlight-text-color);
     border: 1px solid var(--highlight-color);
-    transition: background-color 140ms ease, border-color 140ms ease;
 
     &:hovered {
         background-color: mix(var(--highlight-color), var(--window-text-color), 0.14);
@@ -330,7 +328,6 @@ radiobutton,
 switch {
     spacing: var(--medium-spacing);
     color: var(--window-text-color);
-    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
 
     &:disabled {
         color: var(--window-disabled-text-color);
@@ -361,7 +358,7 @@ radiobutton > indicator {
 }
 
 radiobutton > indicator {
-    border-radius: 50%;
+    border-radius: 8px;
 }
 
 switch > indicator {
@@ -379,7 +376,7 @@ switch > indicator {
     & > handle {
         width: 16px;
         height: 16px;
-        border-radius: 50%;
+        border-radius: 8px;
         background-color: var(--window-text-color);
     }
 
@@ -410,7 +407,7 @@ slider > fill {
 slider > handle {
     width: 16px;
     height: 16px;
-    border-radius: 50%;
+    border-radius: 8px;
     background-color: var(--window-text-color);
     border: 2px solid var(--highlight-color);
 
@@ -437,7 +434,6 @@ scrollbar {
     & > handle {
         background-color: var(--card-border-color);
         border-radius: var(--corner-radius);
-        transition: background-color 140ms ease;
 
         &:hovered,
         &:pressed {
@@ -458,7 +454,6 @@ tabbar > tabbutton {
     color: var(--view-text-color);
     border: 1px solid var(--window-border-color);
     border-radius: var(--corner-radius);
-    transition: background-color 140ms ease, border-color 140ms ease;
 
     &:hovered {
         background-color: var(--card-hover-color);
@@ -486,7 +481,6 @@ searchfield {
     background-color: var(--view-background-color);
     color: var(--view-text-color);
     border: 1px solid var(--view-border-color);
-    transition: border-color 140ms ease, outline 140ms ease;
 
     &:hovered,
     &:active-focus {
@@ -540,7 +534,6 @@ switchdelegate {
     border: 1px solid transparent;
     border-radius: var(--corner-radius);
     color: var(--window-text-color);
-    transition: background-color 140ms ease, border-color 140ms ease;
 
     &:hovered {
         background-color: var(--card-hover-color);
@@ -760,7 +753,6 @@ swipedelegate {
     color: var(--view-text-color);
     border-radius: var(--corner-radius);
     border-left: var(--selection-rail-width) solid transparent;
-    transition: background-color 140ms ease, border-color 140ms ease;
 
     &:hovered {
         background-color: var(--card-hover-color);
@@ -835,7 +827,6 @@ tabbutton {
     background-color: var(--view-background-color);
     color: var(--view-text-color);
     border-radius: var(--corner-radius);
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 
     &:checked {
         background-color: var(--window-background-color);

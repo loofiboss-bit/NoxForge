@@ -288,7 +288,8 @@ class NoxForgeV19ContractsTests(unittest.TestCase):
             css_dir = ROOT / f"union/styles/{style_id}/contents/css"
             css = "\n".join(p.read_text(encoding="utf-8") for p in sorted(css_dir.glob("*.css")))
             self.assertIn("border-bottom: var(--forge-notch-size) solid var(--highlight-color);", css)
-            self.assertIn("transition: background-color 140ms ease", css)
+            self.assertNotIn("transition:", css)
+            self.assertNotIn("border-radius: 50%", css)
             self.assertIn("scrollbar {", css)
             self.assertIn("& > handle {", css)
             self.assertIn("tooltip {", css)

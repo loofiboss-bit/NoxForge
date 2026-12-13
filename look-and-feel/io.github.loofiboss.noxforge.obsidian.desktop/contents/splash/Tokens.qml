@@ -28,6 +28,7 @@ QtObject {
     readonly property color neutral: "#FBBF24"
     readonly property color shadowAmbient: "#000000"
     readonly property color shadowOverlay: "#000000"
+    readonly property var accents: ({"amber": {"accent": "#FBBF24", "name": "Molten Amber"}, "crimson": {"accent": "#FF8FA3", "name": "Forge Crimson"}, "cyan": {"accent": "#22D3EE", "name": "Forge Cyan"}, "ice": {"accent": "#93C5FD", "name": "Titanium Ice"}, "lime": {"accent": "#A3FF47", "name": "Electric Lime"}, "violet": {"accent": "#A78BFA", "name": "Cyber Violet"}})
     readonly property int radius: 6
     readonly property int compactRadius: 4
     readonly property int overlayRadius: 8

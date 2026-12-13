@@ -25,7 +25,6 @@ switchdelegate {
     border: 1px solid transparent;
     border-radius: var(--corner-radius);
     color: var(--window-text-color);
-    transition: background-color 140ms ease, border-color 140ms ease;
 
     &:hovered {
         background-color: var(--card-hover-color);

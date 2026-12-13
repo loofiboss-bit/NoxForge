@@ -9,7 +9,6 @@ radiobutton,
 switch {
     spacing: var(--medium-spacing);
     color: var(--window-text-color);
-    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
 
     &:disabled {
         color: var(--window-disabled-text-color);
@@ -40,7 +39,7 @@ radiobutton > indicator {
 }
 
 radiobutton > indicator {
-    border-radius: 50%;
+    border-radius: 8px;
 }
 
 switch > indicator {
@@ -58,7 +57,7 @@ switch > indicator {
     & > handle {
         width: 16px;
         height: 16px;
-        border-radius: 50%;
+        border-radius: 8px;
         background-color: var(--window-text-color);
     }
 

@@ -178,7 +178,7 @@ PlasmoidItem {
                     delegate: MouseArea {
                         id: swatchArea
                         required property string modelData
-                        readonly property var accentEntry: tokens.tokens.accents[modelData]
+                        readonly property var accentEntry: tokens.accents[modelData]
                         readonly property bool selected: backend.activeAccentKey === modelData
 
                         Layout.fillWidth: true
@@ -283,6 +283,10 @@ PlasmoidItem {
                 PlasmaComponents.ComboBox {
                     id: presetBox
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 120
+                    Layout.preferredWidth: 160
+                    implicitWidth: 160
+                    implicitHeight: tokens.controlHeight
                     model: backend.presetNames
                     Accessible.name: qsTr("Saved NoxForge presets")
                 }

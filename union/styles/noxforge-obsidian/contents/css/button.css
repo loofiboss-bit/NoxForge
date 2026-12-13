@@ -17,7 +17,6 @@ delaybutton {
     background-color: var(--button-active-background-color);
     color: var(--button-active-text-color);
     border: var(--button-border);
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 
     &:hovered {
         background-color: var(--button-active-highlight-color);
@@ -46,7 +45,6 @@ button.highlighted {
     background-color: var(--highlight-color);
     color: var(--highlight-text-color);
     border: 1px solid var(--highlight-color);
-    transition: background-color 140ms ease, border-color 140ms ease;
 
     &:hovered {
         background-color: mix(var(--highlight-color), var(--window-text-color), 0.14);

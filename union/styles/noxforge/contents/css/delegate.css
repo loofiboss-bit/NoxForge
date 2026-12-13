@@ -15,7 +15,6 @@ swipedelegate {
     color: var(--view-text-color);
     border-radius: var(--corner-radius);
     border-left: var(--selection-rail-width) solid transparent;
-    transition: background-color 140ms ease, border-color 140ms ease;
 
     &:hovered {
         background-color: var(--card-hover-color);

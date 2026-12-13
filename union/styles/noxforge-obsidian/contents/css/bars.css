@@ -26,7 +26,7 @@ slider > fill {
 slider > handle {
     width: 16px;
     height: 16px;
-    border-radius: 50%;
+    border-radius: 8px;
     background-color: var(--window-text-color);
     border: 2px solid var(--highlight-color);
 
@@ -53,7 +53,6 @@ scrollbar {
     & > handle {
         background-color: var(--card-border-color);
         border-radius: var(--corner-radius);
-        transition: background-color 140ms ease;
 
         &:hovered,
         &:pressed {

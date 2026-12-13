@@ -32,8 +32,10 @@
     },
     {
       "id": "arch-build-ctest",
-      "status": "pending",
-      "reason": "Isolated Arch container makepkg and CTest verification has not yet been executed for 22.0.0."
+      "status": "passed",
+      "passed": 91,
+      "runtime": "Qt 6.12.1-1, KDecoration 6.8.3-1, KCoreAddons 6.32.0-1, Plasma/KWin 6.8.3-1/6.8.3-3",
+      "scope": "isolated Arch container: makepkg, .SRCINFO exact diff, CTest (91/91), pacman -U/-Qkk (2537 files, 0 altered)/-R with NoExtract disabled"
     },
     {
       "id": "asan-ubsan",
@@ -52,8 +54,8 @@
     },
     {
       "id": "rpm-transactions",
-      "status": "pending",
-      "reason": "Isolated Fedora container RPM upgrade/rollback lifecycle (21.0.6 -> 22.0.0) has not yet been executed for this candidate."
+      "status": "passed",
+      "scope": "isolated Fedora 45 container via scripts/check_v10_rpm_lifecycle.py (21.0.6-install, 22.0.0-upgrade, 22.0.0-reinstall, 21.0.6-rollback, uninstall; %_pkgverify_level digest)"
     },
     {
       "id": "final-release-gate",
@@ -101,12 +103,12 @@
     {
       "id": "arch-pacman-lifecycle",
       "status": "pending",
-      "reason": "Arch container and live host pacman upgrade/rollback checks remain pending for 22.0.0."
+      "reason": "Isolated Arch container makepkg and pacman -U/-Qkk/-R passed for 22.0.0-1; live host Arch upgrade/rollback remains pending."
     },
     {
       "id": "live-scale-rtl-motion",
       "status": "pending",
-      "reason": "Live/isolated virtual KWin Wayland verification of KDecoration3, Plasma 6.8.4 Union 16-module + RTL styling, and Panel-Plasmoid remains pending for 22.0.0."
+      "reason": "Isolated virtual KWin Wayland session verified KDecoration3 live loading & Obsidian reconfigure, Dolphin/Qt6 libnoxforge6.so binding & RTL switch, Panel-Plasmoid libnoxforgeappletplugin.so with zero QML/binding errors, and all 4 Plasma 6.8.4 Union styles with zero CSS parse errors; physical multi-display and full live motion matrix remain pending."
     },
     {
       "id": "loofifaceid-biometric-auth",
@@ -122,21 +124,28 @@
   },
   "releaseBlockers": [],
   "review": {
-    "status": "v22-local-automated-gate-passed",
+    "status": "v22-container-wayland-and-gate-qualified",
     "delivered": [
       "Native C++20 KDecoration3 plugin with live noxforgerc/kdeglobals reactivity and automatic Aurorae v2 fallback for Portable/Store editions",
-      "Plasma 6.8.4 Union Style Engine full 16-module CSS parity, SVG vector masks, and hidden RTL variants",
-      "Opt-in Plasma 6 Panel-Plasmoid backed by a pure Qt 6 C++ QML backend plugin (zero plasma5support)",
+      "Plasma 6.8.4 Union Style Engine full 16-module CSS parity, SVG vector masks, and hidden RTL variants with zero libUnion 6.8.4 parse errors",
+      "Opt-in Plasma 6 Panel-Plasmoid backed by a pure Qt 6 C++ QML backend plugin (zero plasma5support, zero QML TypeError/binding loops)",
       "Modularized scripts/noxforge_gen, scripts/noxforge_checks, and tools/noxforge_lib packages",
       "Strictly read-only noxforge-doctor Schema 15 with structured remediations, noxforge-ctl decoration/applet/repair, Control Center v7, and Ecosystem v4 6-accent atomic propagation",
       "Zero-Hotfix C++/Qt6 regression probes (kdecoration3_probe, applet_backend_probe, widget_behavior_probe) and CSS/KF6Svg/SVGZ validators"
-    ]
+    ],
+    "isolatedWaylandChecks": {
+      "environment": "Fedora 45, Qt 6.12.1-1.fc45, Plasma 6.8.4-2.fc45, KWin 6.8.4-2.fc45, KDecoration3 6.8.4-1.fc45, plasma-union 6.8.4-2.fc45, Dolphin 26.12.0 (virtual KWin Wayland)",
+      "kdecoration3": "Loaded org.kde.kdecoration3/io.github.loofiboss.noxforge.so from built RPM; KWin supportInformation confirmed Plugin: io.github.loofiboss.noxforge, Theme: NoxForge, Tiny border; survived live Obsidian reconfigure",
+      "qt6StyleAndDolphin": "Loaded libnoxforge6.so from built RPM in Dolphin and Qt6 test window; verified SH_Menu_MouseTracking=1, PM_SplitterWidth=1, PM_DockWidgetSeparatorExtent=1, and LTR/RTL switch",
+      "panelPlasmoid": "plasmawindowed io.github.loofiboss.noxforge.applet loaded libnoxforgeappletplugin.so from built RPM with zero QML errors or binding loops",
+      "unionStyles": "org.kde.union loaded noxforge, noxforge-rtl, noxforge-obsidian, and noxforge-obsidian-rtl with zero union.css parse errors"
+    }
   },
   "publicationAuthorized": false,
   "physicalQualificationComplete": false,
   "qualificationLimitations": [
-    "Physical and live Wayland session checks remain pending.",
-    "Isolated Fedora RPM transaction and Arch container/host pacman lifecycle checks remain pending.",
+    "Physical and full live motion matrix checks remain pending.",
+    "Live host Arch pacman lifecycle remains pending.",
     "Biometric face authentication remains pending."
   ]
 }
