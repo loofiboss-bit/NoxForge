@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "noxforgedecorationconfig.h"
 
+#include <kdecoration3/scalehelpers.h>
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -72,14 +74,19 @@ DecorationConfig::DecorationConfig(const QString &themeName,
     , m_configDirOverride(configDirOverride)
 {
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString &) {
-        reload();
+        if (hasWatchedFilesChanged()) {
+            reload();
+        }
         ensureWatchedPaths();
     });
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString &) {
-        reload();
+        if (hasWatchedFilesChanged()) {
+            reload();
+        }
         ensureWatchedPaths();
     });
 
+    hasWatchedFilesChanged();
     reload();
     ensureWatchedPaths();
 }
@@ -106,11 +113,42 @@ QString DecorationConfig::effectiveConfigDir() const
     return standard.isEmpty() ? (QDir::homePath() + QStringLiteral("/.config")) : standard;
 }
 
+bool DecorationConfig::hasWatchedFilesChanged()
+{
+    const QString dirPath = effectiveConfigDir();
+    const QFileInfo noxInfo(dirPath + QStringLiteral("/noxforgerc"));
+    const QFileInfo kdeInfo(dirPath + QStringLiteral("/kdeglobals"));
+
+    const QDateTime nextNoxMtime = noxInfo.exists() ? noxInfo.lastModified() : QDateTime();
+    const qint64 nextNoxSize = noxInfo.exists() ? noxInfo.size() : -1;
+    const QDateTime nextKdeMtime = kdeInfo.exists() ? kdeInfo.lastModified() : QDateTime();
+    const qint64 nextKdeSize = kdeInfo.exists() ? kdeInfo.size() : -1;
+
+    const bool changed = (nextNoxMtime != m_noxrcMtime) || (nextNoxSize != m_noxrcSize)
+        || (nextKdeMtime != m_kdeglobalsMtime) || (nextKdeSize != m_kdeglobalsSize);
+
+    m_noxrcMtime = nextNoxMtime;
+    m_noxrcSize = nextNoxSize;
+    m_kdeglobalsMtime = nextKdeMtime;
+    m_kdeglobalsSize = nextKdeSize;
+    return changed;
+}
+
 void DecorationConfig::ensureWatchedPaths()
 {
     const QString dirPath = effectiveConfigDir();
-    if (QFileInfo::exists(dirPath) && !m_watcher.directories().contains(dirPath)) {
-        m_watcher.addPath(dirPath);
+    if (QFileInfo::exists(dirPath)) {
+        if (!m_watcher.directories().contains(dirPath)) {
+            m_watcher.addPath(dirPath);
+        }
+    } else {
+        QDir probe(dirPath);
+        while (!probe.exists() && probe.cdUp()) {
+        }
+        const QString ancestor = probe.absolutePath();
+        if (!ancestor.isEmpty() && QFileInfo::exists(ancestor) && !m_watcher.directories().contains(ancestor)) {
+            m_watcher.addPath(ancestor);
+        }
     }
     const QStringList files = {
         dirPath + QStringLiteral("/noxforgerc"),
@@ -207,7 +245,8 @@ void DecorationConfig::reload()
     bool nextReducedMotion = qEnvironmentVariableIntValue("NOXFORGE_REDUCED_MOTION") > 0;
     QColor nextAccent;
 
-    if (m_themeName.contains(QStringLiteral("obsidian"), Qt::CaseInsensitive)) {
+    const bool themeExplicitObsidian = m_themeName.contains(QStringLiteral("obsidian"), Qt::CaseInsensitive);
+    if (themeExplicitObsidian) {
         nextObsidian = true;
     } else if (configuredVariant == QStringLiteral("obsidian")) {
         nextObsidian = true;
@@ -219,7 +258,9 @@ void DecorationConfig::reload()
         const auto ini = readKdeIni(kdeglobalsPath);
         const auto general = ini.value(QStringLiteral("General"));
         const QString colorScheme = general.value(QStringLiteral("ColorScheme"));
-        if (configuredVariant == QStringLiteral("auto") && m_themeName.isEmpty()) {
+        // When Variant=auto and theme is not explicitly pinned to Obsidian (e.g. default "NoxForge" or empty),
+        // follow kdeglobals[General]ColorScheme so Graphite <-> Obsidian switches apply live.
+        if (configuredVariant == QStringLiteral("auto") && !themeExplicitObsidian) {
             nextObsidian = colorScheme.contains(QStringLiteral("obsidian"), Qt::CaseInsensitive);
         }
 
@@ -294,10 +335,14 @@ DecorationMetrics DecorationConfig::computeMetrics(qreal fontHeight,
                                                    bool maximized,
                                                    Qt::Edges adjacentEdges,
                                                    bool resizeable,
-                                                   int titlebarOpacity)
+                                                   int titlebarOpacity,
+                                                   qreal scale,
+                                                   bool shaded)
 {
     DecorationMetrics m;
-    const qreal titleHeight = std::max(kMinTitlebarHeight, std::ceil(fontHeight) + 10.0);
+    const qreal safeScale = (scale > 0.0) ? scale : 1.0;
+    const qreal rawTitleHeight = std::max(kMinTitlebarHeight, std::ceil(fontHeight) + 10.0);
+    const qreal titleHeight = KDecoration3::snapToPixelGrid(rawTitleHeight, safeScale);
     m.titlebarHeight = titleHeight;
     m.forgeNotchPx = kForgeNotchPx;
     m.accentRailWidth = kAccentRailWidth;
@@ -318,19 +363,24 @@ DecorationMetrics DecorationConfig::computeMetrics(qreal fontHeight,
         baseBorder = 4.0;
         break;
     }
+    if (baseBorder > 0.0) {
+        baseBorder = std::max(KDecoration3::pixelSize(safeScale),
+                              KDecoration3::snapToPixelGrid(baseBorder, safeScale));
+    }
 
-    const bool flushLeft = maximized || adjacentEdges.testFlag(Qt::LeftEdge);
-    const bool flushRight = maximized || adjacentEdges.testFlag(Qt::RightEdge);
-    const bool flushBottom = maximized || adjacentEdges.testFlag(Qt::BottomEdge);
+    const bool flushLeft = maximized || shaded || adjacentEdges.testFlag(Qt::LeftEdge);
+    const bool flushRight = maximized || shaded || adjacentEdges.testFlag(Qt::RightEdge);
+    const bool flushBottom = maximized || shaded || adjacentEdges.testFlag(Qt::BottomEdge);
     const bool flushTop = maximized || adjacentEdges.testFlag(Qt::TopEdge);
 
-    m.borderWidth = maximized ? 0.0 : baseBorder;
+    // Suppress KWin BorderOutline on maximized or tiled windows so flush edges never get an outline bleed.
+    m.borderWidth = (maximized || adjacentEdges != Qt::Edges()) ? 0.0 : baseBorder;
     const qreal left = flushLeft ? 0.0 : baseBorder;
     const qreal right = flushRight ? 0.0 : baseBorder;
     const qreal bottom = flushBottom ? 0.0 : baseBorder;
     m.borders = QMarginsF(left, titleHeight, right, bottom);
 
-    if (maximized || !resizeable) {
+    if (maximized || shaded || !resizeable) {
         m.resizeOnlyBorders = QMarginsF(0.0, 0.0, 0.0, 0.0);
     } else {
         m.resizeOnlyBorders = QMarginsF(
@@ -345,10 +395,13 @@ DecorationMetrics DecorationConfig::computeMetrics(qreal fontHeight,
         m.cornerRadiusBottom = 0.0;
     } else {
         m.cornerRadiusTop = 6.0;
-        m.cornerRadiusBottom = 4.0;
+        m.cornerRadiusBottom = shaded ? 6.0 : 4.0;
     }
 
-    m.opaque = maximized || titlebarOpacity >= 100;
+    // Per KDecoration3 contract, setOpaque(true) is only valid when there are no transparent corner cutouts
+    // and the titlebar surface itself is fully opaque.
+    m.opaque = (m.cornerRadiusTop <= 0.0 && m.cornerRadiusBottom <= 0.0)
+        && (maximized || titlebarOpacity >= 100);
     return m;
 }
 

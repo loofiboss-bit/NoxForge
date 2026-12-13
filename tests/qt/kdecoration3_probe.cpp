@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPluginLoader>
+#include <QSaveFile>
 #include <QTemporaryDir>
 #include <QTextStream>
 #include <QTimer>
@@ -109,22 +110,29 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    // Test live watcher reload on Obsidian + Forge Crimson accent switch
+    // Test live watcher reload on Obsidian + Forge Crimson accent switch via atomic QSaveFile rename
     int changeCount = 0;
     QObject::connect(&cfg, &NoxForge::DecorationConfig::configChanged, &app, [&changeCount]() {
         ++changeCount;
     });
-    if (!require(writeTextFile(kdeglobals,
-                               QStringLiteral("[General]\nColorScheme=NoxForgeObsidian\nAccentColor=#FF8FA3\n"
-                                              "[KDE]\nAnimationDurationFactor=0\n")),
-                 "rewrite kdeglobals for Obsidian + Crimson + reduced motion")) {
-        return 1;
+    {
+        QSaveFile sf(kdeglobals);
+        if (!require(sf.open(QIODevice::WriteOnly | QIODevice::Text), "open kdeglobals QSaveFile")) {
+            return 1;
+        }
+        sf.write("[General]\nColorScheme=NoxForgeObsidian\nAccentColor=#FF8FA3\n"
+                 "[KDE]\nAnimationDurationFactor=0\n");
+        if (!require(sf.commit(), "commit kdeglobals QSaveFile atomically")) {
+            return 1;
+        }
     }
 
     QEventLoop loop;
-    QTimer::singleShot(250, &loop, &QEventLoop::quit);
+    QTimer::singleShot(350, &loop, &QEventLoop::quit);
     loop.exec();
-    cfg.reload();
+    if (!require(changeCount >= 1, "QFileSystemWatcher must emit configChanged on atomic QSaveFile rename")) {
+        return 1;
+    }
 
     if (!require(cfg.isObsidian(), "Obsidian ColorScheme should resolve obsidian=true")) {
         return 1;
@@ -142,13 +150,20 @@ int main(int argc, char *argv[])
     if (!require(resolved.titlebarInactive == QColor(QStringLiteral("#05080A")), "Obsidian inactive titlebar must be #05080A")) {
         return 1;
     }
-    if (!require(changeCount >= 1, "QFileSystemWatcher or reload must emit configChanged")) {
+
+    // Verify themeName="NoxForge" with Variant=auto still follows kdeglobals[General]ColorScheme
+    NoxForge::DecorationConfig namedCfg(QStringLiteral("NoxForge"), cfgDir);
+    if (!require(namedCfg.isObsidian(), "themeName=NoxForge with Variant=auto must follow Obsidian kdeglobals")) {
+        return 1;
+    }
+    NoxForge::DecorationConfig explicitObs(QStringLiteral("NoxForgeObsidian"), cfgDir);
+    if (!require(explicitObs.isObsidian(), "themeName=NoxForgeObsidian must remain obsidian")) {
         return 1;
     }
 
-    // 3. Verify border metrics across floating, maximized, and tiled states
+    // 3. Verify border metrics across floating (100% & translucent), maximized, tiled, shaded, and HiDPI states
     const auto floating = NoxForge::DecorationConfig::computeMetrics(
-        16.0, NoxForge::DecorationBorderMode::Tiny, false, Qt::Edges(), true, 90);
+        16.0, NoxForge::DecorationBorderMode::Tiny, false, Qt::Edges(), true, 90, 1.0, false);
     if (!require(floating.titlebarHeight >= 28.0, "Floating titlebar height must be >= 28px")) {
         return 1;
     }
@@ -163,9 +178,14 @@ int main(int argc, char *argv[])
     if (!require(floating.cornerRadiusTop == 6.0 && !floating.opaque, "Floating translucent window metrics")) {
         return 1;
     }
+    const auto floatingOpaque = NoxForge::DecorationConfig::computeMetrics(
+        16.0, NoxForge::DecorationBorderMode::Tiny, false, Qt::Edges(), true, 100, 1.5, false);
+    if (!require(!floatingOpaque.opaque, "Floating rounded window must never claim setOpaque(true)")) {
+        return 1;
+    }
 
     const auto maximized = NoxForge::DecorationConfig::computeMetrics(
-        16.0, NoxForge::DecorationBorderMode::Tiny, true, Qt::LeftEdge | Qt::RightEdge | Qt::TopEdge | Qt::BottomEdge, true, 75);
+        16.0, NoxForge::DecorationBorderMode::Tiny, true, Qt::LeftEdge | Qt::RightEdge | Qt::TopEdge | Qt::BottomEdge, true, 75, 1.0, false);
     if (!require(maximized.borders.left() == 0.0 && maximized.borders.right() == 0.0 && maximized.borders.bottom() == 0.0,
                  "Maximized window must have flush 0px side/bottom borders")) {
         return 1;
@@ -176,9 +196,19 @@ int main(int argc, char *argv[])
     }
 
     const auto tiledLeft = NoxForge::DecorationConfig::computeMetrics(
-        16.0, NoxForge::DecorationBorderMode::Normal, false, Qt::LeftEdge | Qt::TopEdge | Qt::BottomEdge, true, 100);
+        16.0, NoxForge::DecorationBorderMode::Normal, false, Qt::LeftEdge | Qt::TopEdge | Qt::BottomEdge, true, 100, 1.0, false);
     if (!require(tiledLeft.borders.left() == 0.0 && tiledLeft.borders.right() == 2.0 && tiledLeft.borders.bottom() == 0.0,
                  "Left-tiled window must flush screen-adjacent edges while preserving inner border")) {
+        return 1;
+    }
+    if (!require(tiledLeft.borderWidth == 0.0, "Tiled window must suppress BorderOutline bleed")) {
+        return 1;
+    }
+
+    const auto shaded = NoxForge::DecorationConfig::computeMetrics(
+        16.0, NoxForge::DecorationBorderMode::Normal, false, Qt::Edges(), true, 100, 1.0, true);
+    if (!require(shaded.borders.left() == 0.0 && shaded.borders.right() == 0.0 && shaded.borders.bottom() == 0.0,
+                 "Shaded window must flush side and bottom borders")) {
         return 1;
     }
 

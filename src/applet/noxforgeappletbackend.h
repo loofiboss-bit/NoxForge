@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include <QDateTime>
 #include <QFileSystemWatcher>
+#include <QHash>
 #include <QObject>
 #include <QProcess>
 #include <QString>
@@ -72,8 +74,11 @@ private:
     QString effectiveConfigDir() const;
     QString resolveExecutable(const QString &name, const QString &overridePath) const;
     void ensureWatchedPaths();
+    bool hasWatchedFilesChanged();
     void setBusy(bool value);
     void setLastError(const QString &message);
+    void detachProcess();
+    void settleAction(const QString &action, bool ok, const QString &payloadOrError);
     void handleProcessFinished(int exitCode, QProcess::ExitStatus exitStatus);
     void handleProcessTimeout();
 
@@ -81,6 +86,7 @@ private:
     QString m_ctlExecutable;
     QString m_doctorExecutable;
     QFileSystemWatcher m_watcher;
+    QHash<QString, QPair<QDateTime, qint64>> m_watchedStats;
 
     QString m_activeProfile = QStringLiteral("graphite");
     QString m_activeAccentHex = QStringLiteral("#A3FF47");
@@ -93,6 +99,7 @@ private:
     int m_doctorIssueCount = 0;
 
     bool m_busy = false;
+    bool m_actionSettled = true;
     QString m_lastError;
     QString m_currentAction;
     QProcess *m_process = nullptr;

@@ -32,6 +32,7 @@ public:
 private:
     void reconfigure();
     void recalculateBorders();
+    void updateBorderOutline();
     void updateButtonsGeometry();
     void updateShadow();
 

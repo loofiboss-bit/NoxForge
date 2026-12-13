@@ -6,6 +6,8 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QPluginLoader>
+#include <QQmlComponent>
+#include <QQmlEngine>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTextStream>
@@ -42,7 +44,7 @@ int main(int argc, char *argv[])
 {
     QCoreApplication app(argc, argv);
 
-    // 1. Verify QML extension plugin shared object loads cleanly if path provided
+    // 1. Verify QML extension plugin shared object loads cleanly AND QQmlEngine imports module via QML_IMPORT_PATH
     if (argc > 1) {
         QPluginLoader loader(QString::fromLocal8Bit(argv[1]));
         if (!require(loader.load(), "Qt 6 applet QML extension plugin must load cleanly")) {
@@ -50,6 +52,15 @@ int main(int argc, char *argv[])
             return 1;
         }
         loader.unload();
+
+        QQmlEngine engine;
+        QQmlComponent comp(&engine);
+        comp.setData(QByteArrayLiteral("import io.github.loofiboss.noxforge.applet 1.0\nAppletBackend {}\n"),
+                     QUrl());
+        if (!require(comp.status() == QQmlComponent::Ready, "QQmlEngine must import io.github.loofiboss.noxforge.applet via build-tree qmldir")) {
+            std::cerr << "QML errors: " << comp.errorString().toStdString() << "\n";
+            return 1;
+        }
     }
 
     // 2. Verify strict security allowlist
@@ -80,6 +91,18 @@ int main(int argc, char *argv[])
     }
     if (!require(!NoxForge::AppletBackend::isAllowedAction(QStringLiteral("preset"), {QStringLiteral("apply"), QStringLiteral("../evil;id")}, &reason),
                  "unsafe preset name with path/shell characters must be rejected")) {
+        return 1;
+    }
+    if (!require(!NoxForge::AppletBackend::isAllowedAction(QStringLiteral("preset"), {QStringLiteral("apply"), QStringLiteral("--help")}, &reason),
+                 "leading-dash preset name must be rejected")) {
+        return 1;
+    }
+    if (!require(NoxForge::AppletBackend::isAllowedAction(QStringLiteral("opacity"), {QStringLiteral("--preset"), QStringLiteral("default")}),
+                 "opacity --preset default should be allowed")) {
+        return 1;
+    }
+    if (!require(NoxForge::AppletBackend::isAllowedAction(QStringLiteral("opacity"), {QStringLiteral("--preset"), QStringLiteral("original")}),
+                 "opacity --preset original should be allowed")) {
         return 1;
     }
     if (!require(!NoxForge::AppletBackend::isAllowedAction(QStringLiteral("accent"), {QStringLiteral("custom"), QStringLiteral("nothex")}, &reason),
@@ -199,6 +222,57 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    std::cout << "applet_backend_probe passed (plugin, security allowlist, state watcher, async QProcess)\n";
+    // Verify non-NoxForge kwinrc decoration library maps to "other" and "original" opacity normalizes to "default"
+    {
+        QFile f(cfg + QStringLiteral("/kwinrc"));
+        if (!require(f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text), "open kwinrc for Breeze test")) {
+            return 1;
+        }
+        f.write("[org.kde.kdecoration2]\nlibrary=org.kde.breeze\n");
+    }
+    {
+        QFile f(cfg + QStringLiteral("/noxforge/preferences.json"));
+        if (!require(f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text), "open preferences.json for original test")) {
+            return 1;
+        }
+        f.write("{\"opacityPreset\":\"original\"}\n");
+    }
+    backend.reloadState();
+    if (!require(backend.decorationMode() == QStringLiteral("other"), "Breeze decoration must report decorationMode=other")) {
+        return 1;
+    }
+    if (!require(backend.opacityPreset() == QStringLiteral("default"), "original opacityPreset must normalize to default")) {
+        return 1;
+    }
+
+    // Verify malformed Doctor JSON fails cleanly with single actionFinished signal & FailedToStart single emission
+    const QString badDoc = tmp.path() + QStringLiteral("/bad-doctor");
+    if (!require(writeExecutable(badDoc, QStringLiteral("#!/usr/bin/env sh\necho '{\"error\":\"broken\"}'\n")),
+                 "write bad doctor")) {
+        return 1;
+    }
+    NoxForge::AppletBackend errBackend(cfg, tmp.path() + QStringLiteral("/nonexistent-ctl"), badDoc);
+    QSignalSpy badDocSpy(&errBackend, &NoxForge::AppletBackend::actionFinished);
+    errBackend.refreshDoctor();
+    QEventLoop errLoop;
+    QObject::connect(&errBackend, &NoxForge::AppletBackend::actionFinished, &errLoop, &QEventLoop::quit);
+    QTimer::singleShot(3000, &errLoop, &QEventLoop::quit);
+    errLoop.exec();
+    if (!require(badDocSpy.count() == 1 && !badDocSpy.at(0).at(1).toBool(), "Doctor JSON without status must fail cleanly once")) {
+        return 1;
+    }
+
+    QSignalSpy missingBinSpy(&errBackend, &NoxForge::AppletBackend::actionFinished);
+    errBackend.switchProfile(QStringLiteral("graphite"));
+    QEventLoop failLoop;
+    QObject::connect(&errBackend, &NoxForge::AppletBackend::actionFinished, &failLoop, &QEventLoop::quit);
+    QTimer::singleShot(3000, &failLoop, &QEventLoop::quit);
+    failLoop.exec();
+    if (!require(missingBinSpy.count() == 1 && !missingBinSpy.at(0).at(1).toBool() && !errBackend.busy(),
+                 "FailedToStart must emit actionFinished exactly once and clear busy")) {
+        return 1;
+    }
+
+    std::cout << "applet_backend_probe passed (plugin, QQmlEngine import, security allowlist, state watcher, QProcess lifecycle)\n";
     return 0;
 }

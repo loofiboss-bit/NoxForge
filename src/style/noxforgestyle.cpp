@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <sys/stat.h>
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QDateTime>
@@ -303,14 +304,35 @@ void NoxForgeStyle::refreshConfigCache() const
         QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals"));
     const QFileInfo info(path);
     const bool exists = !path.isEmpty() && info.exists();
-    const QDateTime mtime = exists ? info.lastModified() : QDateTime();
-    const QDateTime ctime = exists ? info.metadataChangeTime() : QDateTime();
-    const qint64 sz = exists ? info.size() : -1;
+    qint64 inode = 0;
+    qint64 mtimeSec = 0;
+    qint64 mtimeNsec = 0;
+    qint64 ctimeSec = 0;
+    qint64 ctimeNsec = 0;
+    qint64 sz = -1;
+    if (exists) {
+        struct stat st {};
+        if (::stat(QFile::encodeName(path).constData(), &st) == 0) {
+            inode = static_cast<qint64>(st.st_ino);
+            mtimeSec = static_cast<qint64>(st.st_mtim.tv_sec);
+            mtimeNsec = static_cast<qint64>(st.st_mtim.tv_nsec);
+            ctimeSec = static_cast<qint64>(st.st_ctim.tv_sec);
+            ctimeNsec = static_cast<qint64>(st.st_ctim.tv_nsec);
+            sz = static_cast<qint64>(st.st_size);
+        } else {
+            mtimeSec = info.lastModified().toMSecsSinceEpoch();
+            ctimeSec = info.metadataChangeTime().toMSecsSinceEpoch();
+            sz = info.size();
+        }
+    }
 
     if (!m_configDirty
         && path == m_cachedConfigPath
-        && mtime == m_cachedConfigMtime
-        && ctime == m_cachedConfigCtime
+        && inode == m_cachedConfigInode
+        && mtimeSec == m_cachedConfigMtimeSec
+        && mtimeNsec == m_cachedConfigMtimeNsec
+        && ctimeSec == m_cachedConfigCtimeSec
+        && ctimeNsec == m_cachedConfigCtimeNsec
         && sz == m_cachedConfigSize) {
         return;
     }
@@ -334,42 +356,79 @@ void NoxForgeStyle::refreshConfigCache() const
     }
 
     m_cachedConfigPath = path;
-    m_cachedConfigMtime = mtime;
-    m_cachedConfigCtime = ctime;
+    m_cachedConfigInode = inode;
+    m_cachedConfigMtimeSec = mtimeSec;
+    m_cachedConfigMtimeNsec = mtimeNsec;
+    m_cachedConfigCtimeSec = ctimeSec;
+    m_cachedConfigCtimeNsec = ctimeNsec;
     m_cachedConfigSize = sz;
     m_configDirty = false;
     m_cachedScheme.clear();
     m_cachedAccent = QColor();
+    m_cachedMotionScale = 1.0;
+    m_cachedHasSingleClick = false;
+    m_cachedSingleClick = false;
 
     if (!exists) {
         return;
     }
 
+    auto parseColorVariant = [](const QVariant &val) -> QColor {
+        if (!val.isValid()) {
+            return {};
+        }
+        if (val.metaType().id() != QMetaType::QStringList) {
+            const QString s = val.toString().trimmed();
+            if (s.startsWith(QLatin1Char('#'))) {
+                const QColor c(s);
+                return c.isValid() ? c : QColor();
+            }
+        }
+        QStringList parts;
+        if (val.metaType().id() == QMetaType::QStringList) {
+            parts = val.toStringList();
+        } else {
+            const QString accentStr = val.toString().trimmed();
+            if (!accentStr.isEmpty()) {
+                parts = accentStr.split(QLatin1Char(','));
+            }
+        }
+        if (parts.size() >= 3) {
+            bool okR = false, okG = false, okB = false;
+            const int r = parts[0].trimmed().toInt(&okR);
+            const int g = parts[1].trimmed().toInt(&okG);
+            const int b = parts[2].trimmed().toInt(&okB);
+            if (okR && okG && okB
+                && r >= 0 && r <= 255
+                && g >= 0 && g <= 255
+                && b >= 0 && b <= 255) {
+                return QColor(r, g, b);
+            }
+        }
+        return {};
+    };
+
     QSettings settings(path, QSettings::IniFormat);
     settings.beginGroup(QStringLiteral("General"));
     m_cachedScheme = settings.value(QStringLiteral("ColorScheme")).toString();
-    const QVariant accentVal = settings.value(QStringLiteral("AccentColor"));
-    QStringList parts;
-    if (accentVal.metaType().id() == QMetaType::QStringList) {
-        parts = accentVal.toStringList();
-    } else {
-        const QString accentStr = accentVal.toString().trimmed();
-        if (!accentStr.isEmpty()) {
-            parts = accentStr.split(QLatin1Char(','));
-        }
+    m_cachedAccent = parseColorVariant(settings.value(QStringLiteral("AccentColor")));
+    settings.endGroup();
+
+    if (!m_cachedAccent.isValid()) {
+        settings.beginGroup(QStringLiteral("Colors:Selection"));
+        m_cachedAccent = parseColorVariant(settings.value(QStringLiteral("DecorationFocus")));
+        settings.endGroup();
     }
-    if (parts.size() >= 3) {
-        bool okR = false, okG = false, okB = false;
-        const int r = parts[0].trimmed().toInt(&okR);
-        const int g = parts[1].trimmed().toInt(&okG);
-        const int b = parts[2].trimmed().toInt(&okB);
-        if (okR && okG && okB
-            && r >= 0 && r <= 255
-            && g >= 0 && g <= 255
-            && b >= 0 && b <= 255) {
-            m_cachedAccent = QColor(r, g, b);
-        }
+
+    settings.beginGroup(QStringLiteral("KDE"));
+    bool validAnim = false;
+    const qreal factor = settings.value(QStringLiteral("AnimationDurationFactor"), 1.0).toDouble(&validAnim);
+    m_cachedMotionScale = validAnim ? qBound(0.0, factor, 4.0) : 1.0;
+    if (settings.contains(QStringLiteral("SingleClick"))) {
+        m_cachedHasSingleClick = true;
+        m_cachedSingleClick = settings.value(QStringLiteral("SingleClick")).toBool();
     }
+    settings.endGroup();
 }
 
 bool NoxForgeStyle::isObsidianConfig() const
@@ -484,16 +543,8 @@ void NoxForgeStyle::unpolish(QWidget *widget)
 qreal NoxForgeStyle::motionScale(const QWidget *widget) const
 {
     Q_UNUSED(widget)
-    const QString path = QStandardPaths::locate(
-        QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals"));
-    if (path.isEmpty())
-        return 1.0;
-    QSettings settings(path, QSettings::IniFormat);
-    settings.beginGroup(QStringLiteral("KDE"));
-    bool valid = false;
-    const qreal factor = settings.value(
-        QStringLiteral("AnimationDurationFactor"), 1.0).toDouble(&valid);
-    return valid ? qBound(0.0, factor, 4.0) : 1.0;
+    refreshConfigCache();
+    return m_cachedMotionScale;
 }
 
 qreal NoxForgeStyle::motionValue(
@@ -545,13 +596,9 @@ int NoxForgeStyle::styleHint(StyleHint hint, const QStyleOption *option,
     case SH_Menu_MouseTracking:
         return 1;
     case SH_ItemView_ActivateItemOnSingleClick: {
-        const QString path = QStandardPaths::locate(
-            QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals"));
-        if (!path.isEmpty()) {
-            QSettings settings(path, QSettings::IniFormat);
-            settings.beginGroup(QStringLiteral("KDE"));
-            if (settings.contains(QStringLiteral("SingleClick")))
-                return settings.value(QStringLiteral("SingleClick")).toBool();
+        refreshConfigCache();
+        if (m_cachedHasSingleClick) {
+            return m_cachedSingleClick ? 1 : 0;
         }
         return QCommonStyle::styleHint(hint, option, widget, returnData);
     }

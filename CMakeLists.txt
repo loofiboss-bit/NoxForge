@@ -167,6 +167,11 @@ set_target_properties(noxforge_applet_plugin PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/io/github/loofiboss/noxforge/applet"
     OUTPUT_NAME "noxforgeappletplugin"
 )
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/applet/qmldir"
+    "${CMAKE_BINARY_DIR}/qml/io/github/loofiboss/noxforge/applet/qmldir"
+    COPYONLY
+)
 
 add_executable(noxforge_applet_backend_probe
     tests/qt/applet_backend_probe.cpp
@@ -175,7 +180,7 @@ add_executable(noxforge_applet_backend_probe
     src/applet/noxforgeappletbackend.cpp
 )
 target_include_directories(noxforge_applet_backend_probe PRIVATE src/style src/applet)
-target_link_libraries(noxforge_applet_backend_probe PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
+target_link_libraries(noxforge_applet_backend_probe PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Test)
 target_compile_definitions(noxforge_applet_backend_probe PRIVATE QT_NO_KEYWORDS)
 
 add_executable(noxforge_style_probe tests/qt/style_probe.cpp)
@@ -218,6 +223,7 @@ if(NOXFORGE_ENABLE_SANITIZERS)
         target
         noxforge_style
         noxforge_style_probe
+        noxforge_menu_probe
         noxforge_motion_probe
         noxforge_motion_qualification_probe
         noxforge_accessibility_probe

@@ -4,6 +4,7 @@
 
 #include <kdecoration3/decoratedwindow.h>
 #include <kdecoration3/decorationsettings.h>
+#include <kdecoration3/scalehelpers.h>
 
 #include <QFontMetricsF>
 #include <QGuiApplication>
@@ -64,6 +65,7 @@ bool Decoration::init()
         &DecorationButton::create);
 
     connect(win, &KDecoration3::DecoratedWindow::activeChanged, this, [this]() {
+        updateBorderOutline();
         updateShadow();
         update();
     });
@@ -74,9 +76,26 @@ bool Decoration::init()
     });
     connect(win, &KDecoration3::DecoratedWindow::heightChanged, this, [this]() { update(); });
     connect(win, &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::reconfigure);
+    connect(win, &KDecoration3::DecoratedWindow::maximizedHorizontallyChanged, this, &Decoration::reconfigure);
+    connect(win, &KDecoration3::DecoratedWindow::maximizedVerticallyChanged, this, &Decoration::reconfigure);
+    connect(win, &KDecoration3::DecoratedWindow::shadedChanged, this, &Decoration::reconfigure);
+    connect(win, &KDecoration3::DecoratedWindow::scaleChanged, this, &Decoration::reconfigure);
     connect(win, &KDecoration3::DecoratedWindow::adjacentScreenEdgesChanged, this, &Decoration::reconfigure);
     connect(win, &KDecoration3::DecoratedWindow::resizeableChanged, this, &Decoration::reconfigure);
-    connect(win, &KDecoration3::DecoratedWindow::paletteChanged, this, [this]() { update(); });
+    connect(win, &KDecoration3::DecoratedWindow::providesContextHelpChanged, this, &Decoration::updateButtonsGeometry);
+    connect(win, &KDecoration3::DecoratedWindow::hasApplicationMenuChanged, this, &Decoration::updateButtonsGeometry);
+
+    if (m_leftButtons) {
+        connect(m_leftButtons.get(), &KDecoration3::DecorationButtonGroup::geometryChanged, this, [this]() {
+            update();
+        });
+    }
+    if (m_rightButtons) {
+        connect(m_rightButtons.get(), &KDecoration3::DecorationButtonGroup::geometryChanged, this, [this]() {
+            updateButtonsGeometry();
+            update();
+        });
+    }
 
     if (const auto s = settings()) {
         connect(s.get(), &KDecoration3::DecorationSettings::reconfigured, this, &Decoration::reconfigure);
@@ -132,7 +151,9 @@ void Decoration::recalculateBorders()
     }
 
     const int opacity = m_config ? m_config->titlebarOpacity() : 100;
-    m_metrics = DecorationConfig::computeMetrics(fontH, mode, maximized, edges, resizeable, opacity);
+    const qreal scale = (win && win->scale() > 0.0) ? win->scale() : 1.0;
+    const bool shaded = win && win->isShaded();
+    m_metrics = DecorationConfig::computeMetrics(fontH, mode, maximized, edges, resizeable, opacity, scale, shaded);
 
     setBorders(m_metrics.borders);
     setResizeOnlyBorders(m_metrics.resizeOnlyBorders);
@@ -143,6 +164,12 @@ void Decoration::recalculateBorders()
         m_metrics.cornerRadiusBottom,
         m_metrics.cornerRadiusBottom));
 
+    updateBorderOutline();
+}
+
+void Decoration::updateBorderOutline()
+{
+    const auto *win = window();
     const auto colors = m_config ? m_config->resolveColors() : DecorationResolvedColors{};
     const bool active = !win || win->isActive();
     setBorderOutline(KDecoration3::BorderOutline(
@@ -153,11 +180,13 @@ void Decoration::recalculateBorders()
 
 void Decoration::updateButtonsGeometry()
 {
+    const auto *win = window();
+    const qreal scale = (win && win->scale() > 0.0) ? win->scale() : 1.0;
     const qreal titleH = m_metrics.titlebarHeight;
-    const qreal btnSize = std::max(20.0, titleH - 6.0);
-    const qreal topOffset = std::floor((titleH - btnSize) * 0.5);
-    const qreal sidePad = 6.0;
-    const qreal spacing = 2.0;
+    const qreal btnSize = KDecoration3::snapToPixelGrid(std::max(20.0, titleH - 6.0), scale);
+    const qreal topOffset = KDecoration3::snapToPixelGrid((titleH - btnSize) * 0.5, scale);
+    const qreal sidePad = KDecoration3::snapToPixelGrid(6.0, scale);
+    const qreal spacing = KDecoration3::snapToPixelGrid(2.0, scale);
 
     auto configureGroup = [&](KDecoration3::DecorationButtonGroup *group) {
         if (!group) {
@@ -173,12 +202,17 @@ void Decoration::updateButtonsGeometry()
     configureGroup(m_rightButtons.get());
 
     const qreal totalWidth = size().width();
+    qreal leftEnd = m_metrics.borders.left() + sidePad;
     if (m_leftButtons) {
-        m_leftButtons->setPos(QPointF(m_metrics.borders.left() + sidePad, topOffset));
+        const qreal leftX = KDecoration3::snapToPixelGrid(m_metrics.borders.left() + sidePad, scale);
+        m_leftButtons->setPos(QPointF(leftX, topOffset));
+        leftEnd = leftX + m_leftButtons->geometry().width();
     }
     if (m_rightButtons) {
         const qreal rightWidth = m_rightButtons->geometry().width();
-        m_rightButtons->setPos(QPointF(totalWidth - m_metrics.borders.right() - sidePad - rightWidth, topOffset));
+        const qreal idealRightX = totalWidth - m_metrics.borders.right() - sidePad - rightWidth;
+        const qreal clampedRightX = std::max(leftEnd + spacing, std::max(0.0, idealRightX));
+        m_rightButtons->setPos(QPointF(KDecoration3::snapToPixelGrid(clampedRightX, scale), topOffset));
     }
 
     setTitleBar(QRectF(m_metrics.borders.left(), 0.0,
@@ -257,57 +291,106 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintArea)
     const auto colors = m_config ? m_config->resolveColors() : DecorationResolvedColors{};
     const bool active = !win || win->isActive();
     const bool maximized = win && win->isMaximized();
+    const bool shaded = win && win->isShaded();
     const bool rtl = QGuiApplication::layoutDirection() == Qt::RightToLeft;
+    const qreal scale = (win && win->scale() > 0.0) ? win->scale() : 1.0;
+    const qreal px = KDecoration3::pixelSize(scale);
 
     const QRectF frameRect = rect();
     const qreal titleH = m_metrics.titlebarHeight;
     const qreal rTop = m_metrics.cornerRadiusTop;
+    const qreal rBottom = m_metrics.cornerRadiusBottom;
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setLayoutDirection(rtl ? Qt::RightToLeft : Qt::LeftToRight);
 
     // 1. Titlebar background surface
     QColor titleBg = active ? colors.titlebarActive : colors.titlebarInactive;
-    if (!maximized && m_config && m_config->titlebarOpacity() < 100) {
-        titleBg.setAlphaF(static_cast<qreal>(m_config->titlebarOpacity()) / 100.0);
-    }
+    const qreal titleAlpha = (!maximized && m_config && m_config->titlebarOpacity() < 100)
+        ? (static_cast<qreal>(m_config->titlebarOpacity()) / 100.0)
+        : 1.0;
+    titleBg.setAlphaF(titleAlpha);
 
     QPainterPath titlePath;
     if (rTop > 0.0) {
-        titlePath.moveTo(frameRect.left(), titleH);
-        titlePath.lineTo(frameRect.left(), frameRect.top() + rTop);
-        titlePath.quadTo(frameRect.topLeft(), QPointF(frameRect.left() + rTop, frameRect.top()));
-        titlePath.lineTo(frameRect.right() - rTop, frameRect.top());
-        titlePath.quadTo(frameRect.topRight(), QPointF(frameRect.right(), frameRect.top() + rTop));
-        titlePath.lineTo(frameRect.right(), titleH);
-        titlePath.closeSubpath();
+        if (shaded && rBottom > 0.0) {
+            titlePath.addRoundedRect(QRectF(frameRect.left(), frameRect.top(), frameRect.width(), titleH), rTop, rTop);
+        } else {
+            titlePath.moveTo(frameRect.left(), titleH);
+            titlePath.lineTo(frameRect.left(), frameRect.top() + rTop);
+            titlePath.quadTo(frameRect.topLeft(), QPointF(frameRect.left() + rTop, frameRect.top()));
+            titlePath.lineTo(frameRect.right() - rTop, frameRect.top());
+            titlePath.quadTo(frameRect.topRight(), QPointF(frameRect.right(), frameRect.top() + rTop));
+            titlePath.lineTo(frameRect.right(), titleH);
+            titlePath.closeSubpath();
+        }
     } else {
         titlePath.addRect(QRectF(frameRect.left(), frameRect.top(), frameRect.width(), titleH));
     }
 
     painter->fillPath(titlePath, titleBg);
 
-    // 2. Side & bottom 1px+ frame borders when floating
+    // 2. Side & bottom frame borders when floating (rounded bottom corners matching BorderRadius)
     const QColor borderColor = active ? colors.borderActive : colors.borderInactive;
-    if (m_metrics.borders.left() > 0.0) {
-        painter->fillRect(QRectF(frameRect.left(), titleH, m_metrics.borders.left(), frameRect.height() - titleH), borderColor);
-    }
-    if (m_metrics.borders.right() > 0.0) {
-        painter->fillRect(QRectF(frameRect.right() - m_metrics.borders.right(), titleH, m_metrics.borders.right(), frameRect.height() - titleH), borderColor);
-    }
-    if (m_metrics.borders.bottom() > 0.0) {
-        painter->fillRect(QRectF(frameRect.left(), frameRect.bottom() - m_metrics.borders.bottom(), frameRect.width(), m_metrics.borders.bottom()), borderColor);
+    if (!shaded && (m_metrics.borders.left() > 0.0 || m_metrics.borders.right() > 0.0 || m_metrics.borders.bottom() > 0.0)) {
+        if (rBottom > 0.0 && m_metrics.borders.left() > 0.0 && m_metrics.borders.right() > 0.0 && m_metrics.borders.bottom() > 0.0) {
+            QPainterPath outerPath;
+            outerPath.moveTo(frameRect.left(), titleH);
+            outerPath.lineTo(frameRect.left(), frameRect.bottom() - rBottom);
+            outerPath.quadTo(frameRect.bottomLeft(), QPointF(frameRect.left() + rBottom, frameRect.bottom()));
+            outerPath.lineTo(frameRect.right() - rBottom, frameRect.bottom());
+            outerPath.quadTo(frameRect.bottomRight(), QPointF(frameRect.right(), frameRect.bottom() - rBottom));
+            outerPath.lineTo(frameRect.right(), titleH);
+            outerPath.closeSubpath();
+
+            const QRectF clientRect(
+                frameRect.left() + m_metrics.borders.left(),
+                titleH,
+                std::max(0.0, frameRect.width() - m_metrics.borders.left() - m_metrics.borders.right()),
+                std::max(0.0, frameRect.height() - titleH - m_metrics.borders.bottom()));
+            const qreal innerR = std::max(0.0, rBottom - m_metrics.borders.bottom());
+            QPainterPath innerPath;
+            if (innerR > 0.0) {
+                innerPath.moveTo(clientRect.left(), clientRect.top());
+                innerPath.lineTo(clientRect.left(), clientRect.bottom() - innerR);
+                innerPath.quadTo(clientRect.bottomLeft(), QPointF(clientRect.left() + innerR, clientRect.bottom()));
+                innerPath.lineTo(clientRect.right() - innerR, clientRect.bottom());
+                innerPath.quadTo(clientRect.bottomRight(), QPointF(clientRect.right(), clientRect.bottom() - innerR));
+                innerPath.lineTo(clientRect.right(), clientRect.top());
+                innerPath.closeSubpath();
+            } else {
+                innerPath.addRect(clientRect);
+            }
+            painter->fillPath(outerPath.subtracted(innerPath), borderColor);
+        } else {
+            if (m_metrics.borders.left() > 0.0) {
+                painter->fillRect(QRectF(frameRect.left(), titleH, m_metrics.borders.left(), frameRect.height() - titleH), borderColor);
+            }
+            if (m_metrics.borders.right() > 0.0) {
+                painter->fillRect(QRectF(frameRect.right() - m_metrics.borders.right(), titleH, m_metrics.borders.right(), frameRect.height() - titleH), borderColor);
+            }
+            if (m_metrics.borders.bottom() > 0.0) {
+                painter->fillRect(QRectF(frameRect.left(), frameRect.bottom() - m_metrics.borders.bottom(), frameRect.width(), m_metrics.borders.bottom()), borderColor);
+            }
+        }
     }
 
-    // 3. Subtle top edgeHighlight keyline + bottom titlebar hairline separator
-    painter->setPen(QPen(colors.edgeHighlight, 1.0));
-    painter->drawLine(QPointF(frameRect.left() + rTop, frameRect.top() + 0.5),
-                      QPointF(frameRect.right() - rTop, frameRect.top() + 0.5));
-    painter->setPen(QPen(borderColor, 1.0));
-    painter->drawLine(QPointF(frameRect.left(), titleH - 0.5),
-                      QPointF(frameRect.right(), titleH - 0.5));
+    // 3. Subtle pixel-snapped top edgeHighlight keyline + bottom titlebar hairline separator
+    QColor edgeCol = colors.edgeHighlight;
+    edgeCol.setAlphaF((active ? 0.85 : 0.40) * titleAlpha);
+    const qreal topLineY = KDecoration3::snapToPixelGrid(frameRect.top() + px * 0.5, scale);
+    painter->setPen(QPen(edgeCol, px));
+    painter->drawLine(QPointF(frameRect.left() + rTop, topLineY),
+                      QPointF(frameRect.right() - rTop, topLineY));
+    if (!shaded) {
+        const qreal sepY = KDecoration3::snapToPixelGrid(titleH - px * 0.5, scale);
+        painter->setPen(QPen(borderColor, px));
+        painter->drawLine(QPointF(frameRect.left(), sepY),
+                          QPointF(frameRect.right(), sepY));
+    }
 
-    // 4. Signature 4px Forge Notch chamfer (active only, RTL-mirrored, razor-sharp vector)
+    // 4. Signature 4px Forge Notch chamfer (active only, clipped to titlePath, RTL-mirrored)
     if (active && (!m_config || m_config->forgeNotchEnabled())) {
         const qreal notch = m_metrics.forgeNotchPx;
         QPolygonF poly;
@@ -320,16 +403,21 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintArea)
                  << QPointF(frameRect.right() - notch - 2.0, frameRect.top())
                  << QPointF(frameRect.right(), frameRect.top() + notch + 2.0);
         }
+        painter->save();
+        painter->setClipPath(titlePath);
         painter->setPen(Qt::NoPen);
         painter->setBrush(colors.accent);
         painter->drawPolygon(poly);
+        painter->restore();
     }
 
-    // 5. Active precision accent rail (16x2px centered along top edge; vanishes on inactive windows)
+    // 5. Active precision accent rail (16x2px centered cleanly below edgeHighlight; vanishes on inactive windows)
     if (active && (!m_config || m_config->accentRailEnabled())) {
         const qreal railW = m_metrics.accentRailWidth;
         const qreal railH = m_metrics.accentRailHeight;
-        const QRectF railRect(frameRect.center().x() - railW * 0.5, frameRect.top() + 1.0, railW, railH);
+        const qreal railY = KDecoration3::snapToPixelGrid(frameRect.top() + std::max(1.5, px * 1.5), scale);
+        const QRectF railRect(KDecoration3::snapToPixelGrid(frameRect.center().x() - railW * 0.5, scale),
+                              railY, railW, railH);
         painter->setPen(Qt::NoPen);
         painter->setBrush(colors.accent);
         painter->drawRoundedRect(railRect, 1.0, 1.0);
@@ -347,7 +435,7 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintArea)
             painter->setFont(titleFont);
             painter->setPen(active ? colors.textActive : colors.textInactive);
             const QFontMetricsF fm(titleFont);
-            const QString elided = fm.elidedText(win->caption(), Qt::ElideRight, availW);
+            const QString elided = fm.elidedText(win->caption(), rtl ? Qt::ElideLeft : Qt::ElideRight, availW);
             painter->drawText(QRectF(leftBound, frameRect.top(), availW, titleH),
                               Qt::AlignCenter | Qt::TextSingleLine,
                               elided);

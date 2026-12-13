@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonParseError>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTextStream>
@@ -95,20 +96,39 @@ AppletBackend::AppletBackend(const QString &configDirOverride,
     connect(&m_timeoutTimer, &QTimer::timeout, this, &AppletBackend::handleProcessTimeout);
 
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString &) {
-        reloadState();
+        if (hasWatchedFilesChanged()) {
+            reloadState();
+        }
         ensureWatchedPaths();
     });
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString &) {
-        reloadState();
+        if (hasWatchedFilesChanged()) {
+            reloadState();
+        }
         ensureWatchedPaths();
     });
 
+    hasWatchedFilesChanged();
     reloadState();
     ensureWatchedPaths();
+
+    // Populate initial Doctor health automatically in live Plasma sessions without blocking startup.
+    if (m_configDirOverride.isEmpty() && qEnvironmentVariableIntValue("NOXFORGE_APPLET_NO_AUTO_DOCTOR") == 0) {
+        QTimer::singleShot(0, this, [this]() {
+            if (!m_busy && m_doctorStatus == QStringLiteral("unknown")) {
+                const bool docExists = QFileInfo(m_doctorExecutable).isExecutable()
+                    || !QStandardPaths::findExecutable(m_doctorExecutable).isEmpty();
+                if (docExists) {
+                    refreshDoctor();
+                }
+            }
+        });
+    }
 }
 
 AppletBackend::~AppletBackend()
 {
+    m_timeoutTimer.stop();
     if (m_process) {
         m_process->disconnect(this);
         if (m_process->state() != QProcess::NotRunning) {
@@ -140,6 +160,7 @@ QString AppletBackend::resolveExecutable(const QString &name, const QString &ove
     const QString dataHome = xdgData.isEmpty() ? (QDir::homePath() + QStringLiteral("/.local/share")) : xdgData;
     const QStringList candidates = {
         QStringLiteral("/usr/bin/") + name,
+        QStringLiteral("/usr/local/bin/") + name,
         dataHome + QStringLiteral("/noxforge/bin/") + name,
         QDir::homePath() + QStringLiteral("/.local/bin/") + name,
     };
@@ -152,19 +173,50 @@ QString AppletBackend::resolveExecutable(const QString &name, const QString &ove
     return fromPath.isEmpty() ? name : fromPath;
 }
 
+bool AppletBackend::hasWatchedFilesChanged()
+{
+    const QString cfg = effectiveConfigDir();
+    const QStringList files = {
+        cfg + QStringLiteral("/kdeglobals"),
+        cfg + QStringLiteral("/kwinrc"),
+        cfg + QStringLiteral("/noxforge/preferences.json"),
+    };
+    bool changed = false;
+    for (const QString &file : files) {
+        const QFileInfo info(file);
+        const QPair<QDateTime, qint64> stat = info.exists()
+            ? QPair<QDateTime, qint64>(info.lastModified(), info.size())
+            : QPair<QDateTime, qint64>(QDateTime(), -1);
+        if (!m_watchedStats.contains(file) || m_watchedStats.value(file) != stat) {
+            m_watchedStats.insert(file, stat);
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 void AppletBackend::ensureWatchedPaths()
 {
     const QString cfg = effectiveConfigDir();
     const QString nfDir = cfg + QStringLiteral("/noxforge");
     for (const QString &dir : {cfg, nfDir}) {
-        if (QFileInfo::exists(dir) && !m_watcher.directories().contains(dir)) {
-            m_watcher.addPath(dir);
+        if (QFileInfo::exists(dir)) {
+            if (!m_watcher.directories().contains(dir)) {
+                m_watcher.addPath(dir);
+            }
+        } else {
+            QDir probe(dir);
+            while (!probe.exists() && probe.cdUp()) {
+            }
+            const QString ancestor = probe.absolutePath();
+            if (!ancestor.isEmpty() && QFileInfo::exists(ancestor) && !m_watcher.directories().contains(ancestor)) {
+                m_watcher.addPath(ancestor);
+            }
         }
     }
     const QStringList files = {
         cfg + QStringLiteral("/kdeglobals"),
         cfg + QStringLiteral("/kwinrc"),
-        cfg + QStringLiteral("/noxforgerc"),
         nfDir + QStringLiteral("/preferences.json"),
     };
     for (const QString &file : files) {
@@ -197,21 +249,25 @@ void AppletBackend::reloadState()
     const QString nextAccentHex = accent.name(QColor::HexRgb).toUpper();
     const QString nextAccentKey = accentKeyForHex(nextAccentHex);
 
-    const QString decoLib = kwinrc.value(QStringLiteral("org.kde.kdecoration2")).value(QStringLiteral("library"));
-    const QString nextDecoMode = decoLib.contains(QStringLiteral("aurorae"), Qt::CaseInsensitive)
-        ? QStringLiteral("aurorae")
-        : QStringLiteral("kdecoration3");
+    const QString decoLib = kwinrc.value(QStringLiteral("org.kde.kdecoration2")).value(QStringLiteral("library")).trimmed();
+    QString nextDecoMode = QStringLiteral("other");
+    if (decoLib.compare(QStringLiteral("io.github.loofiboss.noxforge"), Qt::CaseInsensitive) == 0) {
+        nextDecoMode = QStringLiteral("kdecoration3");
+    } else if (decoLib.contains(QStringLiteral("aurorae"), Qt::CaseInsensitive)) {
+        nextDecoMode = QStringLiteral("aurorae");
+    }
 
     QString nextOpacity = QStringLiteral("default");
     QStringList nextPresets;
     QFile prefsFile(cfg + QStringLiteral("/noxforge/preferences.json"));
     if (prefsFile.open(QIODevice::ReadOnly)) {
-        const QJsonDocument doc = QJsonDocument::fromJson(prefsFile.readAll());
-        if (doc.isObject()) {
+        QJsonParseError parseErr;
+        const QJsonDocument doc = QJsonDocument::fromJson(prefsFile.readAll(), &parseErr);
+        if (parseErr.error == QJsonParseError::NoError && doc.isObject()) {
             const QJsonObject obj = doc.object();
-            const QString op = obj.value(QStringLiteral("opacityPreset")).toString();
+            const QString op = obj.value(QStringLiteral("opacityPreset")).toString().trimmed().toLower();
             if (!op.isEmpty()) {
-                nextOpacity = op;
+                nextOpacity = (op == QStringLiteral("original")) ? QStringLiteral("default") : op;
             }
             const QJsonObject presetsObj = obj.value(QStringLiteral("presets")).toObject();
             nextPresets = presetsObj.keys();
@@ -247,7 +303,7 @@ bool AppletBackend::isAllowedAction(const QString &action, const QStringList &ar
     };
 
     static const QRegularExpression kHexRe(QStringLiteral("^#[0-9A-Fa-f]{6}$"));
-    static const QRegularExpression kPresetNameRe(QStringLiteral("^[A-Za-z0-9_.-]{1,64}$"));
+    static const QRegularExpression kPresetNameRe(QStringLiteral("^[A-Za-z0-9_.][A-Za-z0-9_.-]{0,63}$"));
 
     if (action == QStringLiteral("switch")) {
         if (args.size() == 1 && (args[0] == QStringLiteral("graphite") || args[0] == QStringLiteral("obsidian"))) {
@@ -271,13 +327,13 @@ bool AppletBackend::isAllowedAction(const QString &action, const QStringList &ar
     }
     if (action == QStringLiteral("opacity")) {
         static const QStringList kOpPresets = {
-            QStringLiteral("solid"), QStringLiteral("default"), QStringLiteral("frost"),
-            QStringLiteral("glass"), QStringLiteral("ultra"),
+            QStringLiteral("solid"), QStringLiteral("default"), QStringLiteral("original"),
+            QStringLiteral("frost"), QStringLiteral("glass"), QStringLiteral("ultra"),
         };
         if (args.size() == 2 && args[0] == QStringLiteral("--preset") && kOpPresets.contains(args[1])) {
             return true;
         }
-        return fail(QStringLiteral("opacity requires --preset <solid|default|frost|glass|ultra>"));
+        return fail(QStringLiteral("opacity requires --preset <solid|default|original|frost|glass|ultra>"));
     }
     if (action == QStringLiteral("decoration")) {
         if (args.size() == 2 && args[0] == QStringLiteral("--mode")
@@ -332,6 +388,31 @@ void AppletBackend::setLastError(const QString &message)
     Q_EMIT lastErrorChanged();
 }
 
+void AppletBackend::detachProcess()
+{
+    if (!m_process) {
+        return;
+    }
+    m_process->disconnect(this);
+    m_process->deleteLater();
+    m_process = nullptr;
+}
+
+void AppletBackend::settleAction(const QString &action, bool ok, const QString &payloadOrError)
+{
+    if (m_actionSettled) {
+        return;
+    }
+    m_actionSettled = true;
+    m_timeoutTimer.stop();
+    setBusy(false);
+    if (!ok) {
+        setLastError(payloadOrError);
+    }
+    reloadState();
+    Q_EMIT actionFinished(action, ok, ok ? payloadOrError : m_lastError);
+}
+
 bool AppletBackend::runAction(const QString &action, const QStringList &args)
 {
     QString reason;
@@ -341,7 +422,9 @@ bool AppletBackend::runAction(const QString &action, const QStringList &args)
     }
 
     if (action == QStringLiteral("gui")) {
-        const bool launched = QProcess::startDetached(m_ctlExecutable, {QStringLiteral("gui")});
+        const bool exists = QFileInfo(m_ctlExecutable).isExecutable()
+            || !QStandardPaths::findExecutable(m_ctlExecutable).isEmpty();
+        const bool launched = exists && QProcess::startDetached(m_ctlExecutable, {QStringLiteral("gui")});
         if (!launched) {
             setLastError(QStringLiteral("Failed to launch NoxForge Control Center"));
         }
@@ -355,25 +438,31 @@ bool AppletBackend::runAction(const QString &action, const QStringList &args)
 
     setLastError(QString());
     setBusy(true);
+    m_actionSettled = false;
     m_currentAction = action;
 
-    if (m_process) {
-        m_process->deleteLater();
-        m_process = nullptr;
-    }
+    detachProcess();
 
-    m_process = new QProcess(this);
-    connect(m_process, &QProcess::finished, this, &AppletBackend::handleProcessFinished);
-    connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
-        if (!m_process) {
+    QProcess *proc = new QProcess(this);
+    m_process = proc;
+    connect(proc, &QProcess::finished, this, [this, proc](int exitCode, QProcess::ExitStatus exitStatus) {
+        if (proc != m_process || m_actionSettled) {
             return;
         }
-        m_timeoutTimer.stop();
-        const QString err = m_process->errorString();
+        handleProcessFinished(exitCode, exitStatus);
+    });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError errCode) {
+        if (proc != m_process || m_actionSettled) {
+            return;
+        }
+        // Crashed processes also emit finished(..., CrashExit); handle them solely in handleProcessFinished.
+        if (errCode == QProcess::Crashed) {
+            return;
+        }
+        const QString err = proc->errorString();
         const QString act = m_currentAction;
-        setBusy(false);
-        setLastError(err);
-        Q_EMIT actionFinished(act, false, err);
+        detachProcess();
+        settleAction(act, false, err);
     });
 
     QString program = m_ctlExecutable;
@@ -387,14 +476,14 @@ bool AppletBackend::runAction(const QString &action, const QStringList &args)
         m_timeoutTimer.start(30000);
     }
 
-    m_process->start(program, fullArgs);
+    proc->start(program, fullArgs);
     return true;
 }
 
 void AppletBackend::handleProcessFinished(int exitCode, QProcess::ExitStatus exitStatus)
 {
     m_timeoutTimer.stop();
-    if (!m_process) {
+    if (!m_process || m_actionSettled) {
         setBusy(false);
         return;
     }
@@ -402,36 +491,74 @@ void AppletBackend::handleProcessFinished(int exitCode, QProcess::ExitStatus exi
     const QString stdoutText = QString::fromUtf8(m_process->readAllStandardOutput());
     const QString stderrText = QString::fromUtf8(m_process->readAllStandardError());
     const QString act = m_currentAction;
+    detachProcess();
 
     bool ok = (exitStatus == QProcess::NormalExit && exitCode == 0);
+    QString errorMessage;
+
     if (act == QStringLiteral("doctor")) {
-        const QJsonDocument doc = QJsonDocument::fromJson(stdoutText.toUtf8());
-        if (doc.isObject()) {
+        QJsonParseError parseErr;
+        const QJsonDocument doc = QJsonDocument::fromJson(stdoutText.toUtf8(), &parseErr);
+        if (parseErr.error == QJsonParseError::NoError && doc.isObject()) {
             const QJsonObject obj = doc.object();
-            m_doctorStatus = obj.value(QStringLiteral("status")).toString(QStringLiteral("unknown"));
-            m_doctorIssueCount = static_cast<int>(obj.value(QStringLiteral("issues")).toArray().size());
-            ok = true;
-            Q_EMIT stateChanged();
+            const QJsonValue statusVal = obj.value(QStringLiteral("status"));
+            if (statusVal.isString() && !statusVal.toString().isEmpty()) {
+                m_doctorStatus = statusVal.toString();
+                m_doctorIssueCount = static_cast<int>(obj.value(QStringLiteral("issues")).toArray().size());
+                ok = true;
+                Q_EMIT stateChanged();
+            } else {
+                ok = false;
+                errorMessage = obj.value(QStringLiteral("error")).toString(
+                    QStringLiteral("Doctor returned JSON without status"));
+            }
+        } else {
+            ok = false;
+            errorMessage = stderrText.trimmed().isEmpty()
+                ? QStringLiteral("Invalid Doctor JSON output")
+                : stderrText.trimmed();
         }
     }
 
-    setBusy(false);
-    if (!ok) {
-        setLastError(stderrText.isEmpty() ? stdoutText.trimmed() : stderrText.trimmed());
+    if (!ok && errorMessage.isEmpty()) {
+        if (!stderrText.trimmed().isEmpty()) {
+            errorMessage = stderrText.trimmed();
+        } else {
+            QJsonParseError parseErr;
+            const QJsonDocument errDoc = QJsonDocument::fromJson(stdoutText.toUtf8(), &parseErr);
+            if (parseErr.error == QJsonParseError::NoError && errDoc.isObject()) {
+                const QJsonObject obj = errDoc.object();
+                errorMessage = obj.value(QStringLiteral("error")).toString();
+                if (errorMessage.isEmpty()) {
+                    errorMessage = obj.value(QStringLiteral("message")).toString();
+                }
+            }
+            if (errorMessage.isEmpty()) {
+                errorMessage = stdoutText.trimmed().isEmpty()
+                    ? QStringLiteral("Operation failed (exit %1)").arg(exitCode)
+                    : stdoutText.trimmed();
+            }
+        }
     }
-    reloadState();
-    Q_EMIT actionFinished(act, ok, ok ? stdoutText : m_lastError);
+
+    settleAction(act, ok, ok ? stdoutText : errorMessage);
 }
 
 void AppletBackend::handleProcessTimeout()
 {
-    if (m_process && m_process->state() != QProcess::NotRunning) {
-        m_process->kill();
+    if (m_actionSettled) {
+        return;
     }
     const QString act = m_currentAction;
-    setBusy(false);
-    setLastError(QStringLiteral("Operation timed out: ") + act);
-    Q_EMIT actionFinished(act, false, m_lastError);
+    if (m_process) {
+        m_process->disconnect(this);
+        if (m_process->state() != QProcess::NotRunning) {
+            m_process->kill();
+        }
+        m_process->deleteLater();
+        m_process = nullptr;
+    }
+    settleAction(act, false, QStringLiteral("Operation timed out: ") + act);
 }
 
 bool AppletBackend::switchProfile(const QString &profile)

@@ -4,6 +4,7 @@
 #include "noxforgepalette.h"
 
 #include <QColor>
+#include <QDateTime>
 #include <QFileSystemWatcher>
 #include <QMarginsF>
 #include <QObject>
@@ -79,7 +80,9 @@ public:
                                             bool maximized,
                                             Qt::Edges adjacentEdges,
                                             bool resizeable,
-                                            int titlebarOpacity);
+                                            int titlebarOpacity,
+                                            qreal scale = 1.0,
+                                            bool shaded = false);
 
     static DecorationBorderMode parseBorderMode(const QString &value);
     static QColor parseColorValue(const QString &raw);
@@ -90,11 +93,16 @@ Q_SIGNALS:
 
 private:
     void ensureWatchedPaths();
+    bool hasWatchedFilesChanged();
     QString effectiveConfigDir() const;
 
     QString m_themeName;
     QString m_configDirOverride;
     QFileSystemWatcher m_watcher;
+    QDateTime m_noxrcMtime;
+    qint64 m_noxrcSize = -1;
+    QDateTime m_kdeglobalsMtime;
+    qint64 m_kdeglobalsSize = -1;
 
     DecorationBorderMode m_borderMode = DecorationBorderMode::Tiny;
     int m_titlebarOpacity = 100;

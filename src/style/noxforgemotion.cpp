@@ -141,8 +141,12 @@ void NoxForgeMotion::unpolish(QWidget *widget)
 
 void NoxForgeMotion::setDurationScale(qreal scale)
 {
+    const qreal clamped = qMax(0.0, scale);
+    if (qFuzzyCompare(1.0 + m_durationScale, 1.0 + clamped)) {
+        return;
+    }
     const bool wasReduced = m_durationScale <= 0.0;
-    m_durationScale = qMax(0.0, scale);
+    m_durationScale = clamped;
     if (m_durationScale > 0.0) {
         if (wasReduced) {
             for (auto state = m_states.begin(); state != m_states.end(); ++state) {

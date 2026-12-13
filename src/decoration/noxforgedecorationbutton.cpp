@@ -9,6 +9,9 @@
 #include <QPainterPath>
 #include <QPen>
 
+#include <algorithm>
+#include <cmath>
+
 namespace NoxForge
 {
 
@@ -52,6 +55,8 @@ void DecorationButton::updateHoverAnimation(bool hovered)
         return;
     }
     m_hoverAnim.stop();
+    const int remainingMs = std::max(1, static_cast<int>(std::lround(120.0 * std::abs(target - m_hoverProgress))));
+    m_hoverAnim.setDuration(remainingMs);
     m_hoverAnim.setStartValue(m_hoverProgress);
     m_hoverAnim.setEndValue(target);
     m_hoverAnim.start();
@@ -78,6 +83,10 @@ void DecorationButton::paint(QPainter *painter, const QRectF &repaintArea)
     painter->setRenderHint(QPainter::Antialiasing, true);
 
     const QRectF r = geometry().adjusted(2.0, 2.0, -2.0, -2.0);
+    if (r.width() <= 0.0 || r.height() <= 0.0) {
+        painter->restore();
+        return;
+    }
     if (isPressed()) {
         QColor bg = isClose ? colors.closeDanger : colors.buttonPressed;
         if (isClose) {

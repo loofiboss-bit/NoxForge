@@ -576,6 +576,16 @@ int main(int argc, char **argv)
             delete freshStyle;
             if (resolvedAccent != QStringLiteral("#22d3ee")) return 78;
         }
+
+        // V22: #RRGGBB hex AccentColor parsing regression
+        {
+            QSettings settings(kdeglobals, QSettings::IniFormat);
+            settings.setValue(QStringLiteral("General/AccentColor"), QStringLiteral("#FF8FA3"));
+            settings.sync();
+            QPalette hexPal;
+            style->polish(hexPal);
+            if (hexPal.color(QPalette::Accent).name().toLower() != QStringLiteral("#ff8fa3")) return 79;
+        }
     }
 
     QTextStream(stdout) << "QStyleFactory key: NoxForge\n"
