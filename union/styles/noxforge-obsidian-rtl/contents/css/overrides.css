@@ -8,11 +8,6 @@ menuitem > arrow {
     icon-name: "arrow-left-symbolic";
 }
 
-scrollview.vertical-scroll {
-    padding-right: 0px;
-    padding-left: var(--scrollbar-size);
-}
-
 scrollbar.vertical {
     border-left: none;
     border-right: 1px solid var(--bar-active-border-color);
@@ -33,9 +28,36 @@ swipedelegate {
     }
 }
 
+spinbox > indicator {
+    &.decrease {
+        border-right: none;
+        border-left: 1px solid var(--input-border-color);
+    }
+
+    &.increase {
+        border-left: none;
+        border-right: 1px solid var(--input-border-color);
+    }
+}
+
 inlinemessage {
     border-left: 1px solid var(--highlight-color);
     border-right: var(--forge-notch-size) solid var(--highlight-color);
+
+    &[type="positive"] {
+        border-left: 1px solid var(--positive-text);
+        border-right: var(--forge-notch-size) solid var(--positive-text);
+    }
+
+    &[type="warning"] {
+        border-left: 1px solid var(--neutral-text);
+        border-right: var(--forge-notch-size) solid var(--neutral-text);
+    }
+
+    &[type="error"] {
+        border-left: 1px solid var(--negative-text);
+        border-right: var(--forge-notch-size) solid var(--negative-text);
+    }
 }
 
 overlaydrawer,

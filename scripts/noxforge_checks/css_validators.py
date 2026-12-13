@@ -164,10 +164,15 @@ def validate_union_css_contracts() -> None:
             raise ValidationError(f"{style_id}/contents/css/variables.css missing kcolorscheme binding")
 
         images_dir = union_root / style_id / "contents/images"
+        check_css_text = (style_dir / "check.css").read_text(encoding="utf-8")
         for img_name in expected_images:
             img_path = images_dir / img_name
             if not img_path.is_file():
                 raise ValidationError(f"Missing Union vector mask: {img_path.relative_to(ROOT)}")
+            if f"../images/{img_name}" not in check_css_text:
+                raise ValidationError(
+                    f"{style_id}/contents/css/check.css does not bind vector mask ../images/{img_name}"
+                )
             img_text = img_path.read_text(encoding="utf-8")
             if "filter=" in img_text:
                 raise ValidationError(f"Forbidden SVG filter in {img_path.relative_to(ROOT)}")
