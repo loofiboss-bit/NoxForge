@@ -143,7 +143,8 @@ class NoxForgeV15ContractsTests(unittest.TestCase):
     def test_control_center_live_preview_and_shake(self) -> None:
         cc_path = ROOT / "tools/control_center.py"
         self.assertTrue(cc_path.is_file())
-        content = cc_path.read_text(encoding="utf-8")
+        tab_files = [cc_path, *sorted((ROOT / "tools/noxforge_lib/gui_tabs").glob("*.py"))]
+        content = "\n".join(p.read_text(encoding="utf-8") for p in tab_files if p.is_file())
 
         self.assertTrue(
             "Live Icon & Kinetic Motion Preview" in content or "Kinetic Icon && Level Studio" in content

@@ -515,6 +515,12 @@ install(
     DESTINATION "${CMAKE_INSTALL_DATADIR}/noxforge"
 )
 install(
+    DIRECTORY tools/noxforge_lib/
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/noxforge/noxforge_lib"
+    PATTERN "__pycache__" EXCLUDE
+    PATTERN "*.pyc" EXCLUDE
+)
+install(
     FILES
         distribution/io.github.loofiboss.noxforge.opacity.desktop
         distribution/io.github.loofiboss.noxforge.controlcenter.desktop

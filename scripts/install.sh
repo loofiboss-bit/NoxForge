@@ -252,6 +252,12 @@ elif [[ -f "${source_root}/tools/noxforge_core.py" ]]; then
     install -m 0755 "${source_root}/tools/noxforge_core.py" "${payload}/noxforge/bin/noxforge_core.py"
     install -m 0644 "${source_root}/tools/noxforge_core.py" "${payload}/noxforge/noxforge_core.py"
 fi
+if [[ -d "${portable_root}/bin/noxforge_lib" ]]; then
+    copy_into_stage "${portable_root}/bin/noxforge_lib" "noxforge/noxforge_lib"
+elif [[ -d "${source_root}/tools/noxforge_lib" ]]; then
+    copy_into_stage "${source_root}/tools/noxforge_lib" "noxforge/noxforge_lib"
+fi
+find "${payload}/noxforge/noxforge_lib" \( -name '__pycache__' -o -name '*.pyc' \) -exec rm -rf {} + 2>/dev/null || true
 find "${payload}" -type f -printf '%P\0' | LC_ALL=C sort -z > "${stage}/files"
 mapfile -d '' -t payload_files < "${stage}/files"
 declare -A previous_owned=() candidate_owned=()

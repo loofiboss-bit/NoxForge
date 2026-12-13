@@ -72,6 +72,7 @@ display managers.
 %{_datadir}/noxforge/VERSION
 %{_datadir}/noxforge/release-manifest.json
 %{_datadir}/noxforge/noxforge_core.py
+%{_datadir}/noxforge/noxforge_lib/
 %{_datadir}/noxforge/opacity_gui.py
 %{_datadir}/noxforge/control_center.py
 %{_datadir}/color-schemes/NoxForgeDark.colors

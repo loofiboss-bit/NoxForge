@@ -102,6 +102,7 @@ while IFS= read -r installed_path || [[ -n "${installed_path}" ]]; do
         /usr/bin/noxforge-opacity|\
         /usr/bin/noxforge-ctl|\
         /usr/share/noxforge/noxforge_core.py|\
+        /usr/share/noxforge/noxforge_lib/*|\
         /usr/share/noxforge/opacity_gui.py|\
         /usr/share/noxforge/control_center.py|\
         /usr/share/applications/io.github.loofiboss.noxforge.opacity.desktop|\

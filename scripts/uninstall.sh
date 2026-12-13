@@ -43,7 +43,7 @@ check_portable_target() {
         noxforge/bin/noxforge-doctor|noxforge/bin/noxforge-opacity|\
         noxforge/bin/opacity_gui.py|noxforge/bin/noxforge-ctl|\
         noxforge/bin/control_center.py|noxforge/bin/noxforge_core.py|\
-        noxforge/noxforge_core.py|noxforge/manifest.json|noxforge/VERSION|\
+        noxforge/noxforge_core.py|noxforge/noxforge_lib/*|noxforge/manifest.json|noxforge/VERSION|\
         noxforge/.owned-files|union/styles/noxforge/*|union/styles/noxforge-obsidian/*)
             ;;
         *)
