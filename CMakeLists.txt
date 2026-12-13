@@ -510,8 +510,16 @@ install(
     DESTINATION "${CMAKE_INSTALL_DATADIR}/union/styles/noxforge"
 )
 install(
+    DIRECTORY union/styles/noxforge-rtl/
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/union/styles/noxforge-rtl"
+)
+install(
     DIRECTORY union/styles/noxforge-obsidian/
     DESTINATION "${CMAKE_INSTALL_DATADIR}/union/styles/noxforge-obsidian"
+)
+install(
+    DIRECTORY union/styles/noxforge-obsidian-rtl/
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/union/styles/noxforge-obsidian-rtl"
 )
 install(
     DIRECTORY "plasma/desktoptheme/${NOXFORGE_THEME_ID}/"

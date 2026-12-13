@@ -62,8 +62,12 @@ from noxforge_gen import (  # noqa: E402,F401
     starship_theme,
     systemmonitor_page,
     tmux_theme,
+    union_image_assets,
     union_metadata_json,
     union_modular_css,
+    union_rtl_metadata_json,
+    union_rtl_overrides_css,
+    union_rtl_style_css,
     union_style_css,
     union_variables_css,
     vscode_package_json,
@@ -134,6 +138,13 @@ def outputs(tokens: dict[str, object]) -> dict[Path, str]:
             ROOT / f"union/styles/noxforge/contents/css/{fname}": content
             for fname, content in union_modular_css(tokens, "standard").items()
         },
+        **{
+            ROOT / f"union/styles/noxforge/contents/images/{fname}": content
+            for fname, content in union_image_assets(tokens, "standard").items()
+        },
+        ROOT / "union/styles/noxforge-rtl/metadata.json": union_rtl_metadata_json(tokens, "standard"),
+        ROOT / "union/styles/noxforge-rtl/contents/css/style.css": union_rtl_style_css(tokens, "standard"),
+        ROOT / "union/styles/noxforge-rtl/contents/css/overrides.css": union_rtl_overrides_css(tokens, "standard"),
         ROOT / "union/styles/noxforge-obsidian/metadata.json": union_metadata_json(tokens, "obsidian"),
         ROOT / "union/styles/noxforge-obsidian/contents/css/variables.css": union_variables_css(tokens, "obsidian"),
         ROOT / "union/styles/noxforge-obsidian/contents/css/style.css": union_style_css(tokens, "obsidian"),
@@ -141,6 +152,13 @@ def outputs(tokens: dict[str, object]) -> dict[Path, str]:
             ROOT / f"union/styles/noxforge-obsidian/contents/css/{fname}": content
             for fname, content in union_modular_css(tokens, "obsidian").items()
         },
+        **{
+            ROOT / f"union/styles/noxforge-obsidian/contents/images/{fname}": content
+            for fname, content in union_image_assets(tokens, "obsidian").items()
+        },
+        ROOT / "union/styles/noxforge-obsidian-rtl/metadata.json": union_rtl_metadata_json(tokens, "obsidian"),
+        ROOT / "union/styles/noxforge-obsidian-rtl/contents/css/style.css": union_rtl_style_css(tokens, "obsidian"),
+        ROOT / "union/styles/noxforge-obsidian-rtl/contents/css/overrides.css": union_rtl_overrides_css(tokens, "obsidian"),
         ROOT / "apps/systemmonitor/noxforge-telemetry.page": systemmonitor_page(tokens),
         ROOT / "apps/obsidian/noxforge.css": obsidian_css(tokens, "standard"),
         ROOT / "apps/obsidian/noxforge_obsidian.css": obsidian_css(tokens, "obsidian"),

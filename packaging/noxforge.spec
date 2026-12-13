@@ -93,7 +93,9 @@ display managers.
 %{_datadir}/noxforge/apps/
 %{_datadir}/noxforge/fastfetch/
 %{_datadir}/union/styles/noxforge/
+%{_datadir}/union/styles/noxforge-rtl/
 %{_datadir}/union/styles/noxforge-obsidian/
+%{_datadir}/union/styles/noxforge-obsidian-rtl/
 %{_datadir}/plasma/desktoptheme/io.github.loofiboss.noxforge.desktop/
 %{_datadir}/plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop/
 %{_datadir}/aurorae/themes/io.github.loofiboss.noxforge.desktop/

@@ -65,8 +65,12 @@ from .terminals import (
     zellij_theme,
 )
 from .union_css import (
+    union_image_assets,
     union_metadata_json,
     union_modular_css,
+    union_rtl_metadata_json,
+    union_rtl_overrides_css,
+    union_rtl_style_css,
     union_style_css,
     union_variables_css,
 )
@@ -122,8 +126,12 @@ __all__ = [
     "starship_theme",
     "systemmonitor_page",
     "tmux_theme",
+    "union_image_assets",
     "union_metadata_json",
     "union_modular_css",
+    "union_rtl_metadata_json",
+    "union_rtl_overrides_css",
+    "union_rtl_style_css",
     "union_style_css",
     "union_variables_css",
     "vscode_package_json",

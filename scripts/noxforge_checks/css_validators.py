@@ -77,25 +77,111 @@ def validate_gtk_css_contracts() -> None:
                 seen_rule = True
 
 
+_VAR_DEF_RE = re.compile(r"(--[A-Za-z0-9_-]+)\s*:")
+_VAR_USE_RE = re.compile(r"var\(\s*(--[A-Za-z0-9_-]+)\s*(?:,[^)]+)?\)")
+
+
 def validate_union_css_contracts() -> None:
-    """Validate Plasma 6.8 Union CSS styles for syntax, @import resolution, and kcolorscheme bindings."""
+    """Validate Plasma 6.8.4 Union CSS 16-module, SVG mask, and RTL contracts."""
+    import json
+    import defusedxml.ElementTree as ET
+
+    expected_modules = (
+        "variables.css",
+        "defaults.css",
+        "global.css",
+        "application.css",
+        "button.css",
+        "tabs.css",
+        "delegate.css",
+        "text.css",
+        "check.css",
+        "popup.css",
+        "bars.css",
+        "kirigami.css",
+        "tables.css",
+        "calendar.css",
+        "widgets.css",
+        "style.css",
+    )
+    expected_images = ("checkmark.svg", "indeterminate.svg", "radio.svg")
     union_root = ROOT / "union/styles"
+
     for style_id in ("noxforge", "noxforge-obsidian"):
         style_dir = union_root / style_id / "contents/css"
         style_css = style_dir / "style.css"
         if not style_css.is_file():
             raise ValidationError(f"Missing Union style entrypoint: {style_css.relative_to(ROOT)}")
+        actual_css = sorted(p.name for p in style_dir.glob("*.css"))
+        if set(expected_modules) != set(actual_css):
+            raise ValidationError(
+                f"{style_id} Union CSS module mismatch: missing={sorted(set(expected_modules) - set(actual_css))}, "
+                f"extra={sorted(set(actual_css) - set(expected_modules))}"
+            )
+        style_text = _strip_css_comments(style_css.read_text(encoding="utf-8"))
+        imported_names = [m.group(1) for m in _IMPORT_RE.finditer(style_text)]
+        for mod in expected_modules:
+            if mod != "style.css" and mod not in imported_names:
+                raise ValidationError(f"{style_id}/contents/css/style.css does not import {mod}")
+
+        defined_vars: set[str] = set()
+        used_vars: list[tuple[str, str]] = []
         for css_file in sorted(style_dir.glob("*.css")):
             text = css_file.read_text(encoding="utf-8")
             rel = css_file.relative_to(ROOT).as_posix()
             _check_balanced_braces(text, rel)
-            for match in _IMPORT_RE.finditer(_strip_css_comments(text)):
+            stripped = _strip_css_comments(text)
+            for match in _IMPORT_RE.finditer(stripped):
                 target = (css_file.parent / match.group(1)).resolve()
                 if not target.is_file():
                     raise ValidationError(f"Broken Union @import {match.group(1)!r} in {rel}")
+            defined_vars.update(m.group(1) for m in _VAR_DEF_RE.finditer(stripped))
+            for m in _VAR_USE_RE.finditer(stripped):
+                used_vars.append((rel, m.group(1)))
+
+        unresolved = sorted({var for _, var in used_vars if var not in defined_vars})
+        if unresolved:
+            raise ValidationError(f"Unresolved Union CSS custom properties in {style_id}: {unresolved}")
+
         vars_css = (style_dir / "variables.css").read_text(encoding="utf-8")
         if 'custom-color("kcolorscheme"' not in vars_css:
             raise ValidationError(f"{style_id}/contents/css/variables.css missing kcolorscheme binding")
+
+        images_dir = union_root / style_id / "contents/images"
+        for img_name in expected_images:
+            img_path = images_dir / img_name
+            if not img_path.is_file():
+                raise ValidationError(f"Missing Union vector mask: {img_path.relative_to(ROOT)}")
+            img_text = img_path.read_text(encoding="utf-8")
+            if "filter=" in img_text:
+                raise ValidationError(f"Forbidden SVG filter in {img_path.relative_to(ROOT)}")
+            try:
+                ET.fromstring(img_text)
+            except Exception as error:
+                raise ValidationError(f"Invalid SVG in {img_path.relative_to(ROOT)}: {error}") from error
+
+    for rtl_id, base_id in (("noxforge-rtl", "noxforge"), ("noxforge-obsidian-rtl", "noxforge-obsidian")):
+        rtl_dir = union_root / rtl_id
+        meta_path = rtl_dir / "metadata.json"
+        if not meta_path.is_file():
+            raise ValidationError(f"Missing Union RTL metadata: {meta_path.relative_to(ROOT)}")
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if meta.get("hidden") is not True or meta.get("input-type") != "css":
+            raise ValidationError(f"Invalid Union RTL metadata in {rtl_id}")
+        for css_name in ("style.css", "overrides.css"):
+            css_path = rtl_dir / "contents/css" / css_name
+            if not css_path.is_file():
+                raise ValidationError(f"Missing Union RTL CSS: {css_path.relative_to(ROOT)}")
+            text = css_path.read_text(encoding="utf-8")
+            rel = css_path.relative_to(ROOT).as_posix()
+            _check_balanced_braces(text, rel)
+            for match in _IMPORT_RE.finditer(_strip_css_comments(text)):
+                target = (css_path.parent / match.group(1)).resolve()
+                if not target.is_file():
+                    raise ValidationError(f"Broken Union RTL @import {match.group(1)!r} in {rel}")
+        rtl_style = (rtl_dir / "contents/css/style.css").read_text(encoding="utf-8")
+        if f'../../../{base_id}/contents/css/style.css' not in rtl_style:
+            raise ValidationError(f"{rtl_id}/contents/css/style.css must import {base_id}")
 
 
 def validate_kf6svg_and_svgz_contracts() -> None:

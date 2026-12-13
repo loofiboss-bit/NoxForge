@@ -44,7 +44,8 @@ check_portable_target() {
         noxforge/bin/opacity_gui.py|noxforge/bin/noxforge-ctl|\
         noxforge/bin/control_center.py|noxforge/bin/noxforge_core.py|\
         noxforge/noxforge_core.py|noxforge/noxforge_lib/*|noxforge/manifest.json|noxforge/VERSION|\
-        noxforge/.owned-files|union/styles/noxforge/*|union/styles/noxforge-obsidian/*)
+        noxforge/.owned-files|union/styles/noxforge/*|union/styles/noxforge-rtl/*|\
+        union/styles/noxforge-obsidian/*|union/styles/noxforge-obsidian-rtl/*)
             ;;
         *)
             printf 'Refusing unmanaged portable path: %s\n' "${relative}" >&2

@@ -285,7 +285,8 @@ class NoxForgeV19ContractsTests(unittest.TestCase):
 
     def test_union_css_transitions_and_forge_notch(self) -> None:
         for style_id in ("noxforge", "noxforge-obsidian"):
-            css = (ROOT / f"union/styles/{style_id}/contents/css/style.css").read_text(encoding="utf-8")
+            css_dir = ROOT / f"union/styles/{style_id}/contents/css"
+            css = "\n".join(p.read_text(encoding="utf-8") for p in sorted(css_dir.glob("*.css")))
             self.assertIn("border-bottom: var(--forge-notch-size) solid var(--highlight-color);", css)
             self.assertIn("transition: background-color 140ms ease", css)
             self.assertIn("scrollbar {", css)

@@ -1,0 +1,13 @@
+{
+    "input-type": "css",
+    "input-version": 1,
+    "name": "NoxForge Right-to-Left (Union)",
+    "description": "Right-to-left override variant for NoxForge Graphite Plasma 6.8.4 Union style.",
+    "version": "22.0.0",
+    "license": "MIT",
+    "url": "https://github.com/loofiboss-bit/NoxForge",
+    "authors": [
+        "Loofi"
+    ],
+    "hidden": true
+}

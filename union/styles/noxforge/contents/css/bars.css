@@ -44,3 +44,20 @@ slider > handle {
 busyindicator {
     color: var(--highlight-color);
 }
+
+scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+    background-color: transparent;
+
+    & > handle {
+        background-color: var(--card-border-color);
+        border-radius: var(--corner-radius);
+        transition: background-color 140ms ease;
+
+        &:hovered,
+        &:pressed {
+            background-color: var(--highlight-color);
+        }
+    }
+}

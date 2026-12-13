@@ -113,4 +113,15 @@
 
     --focus-outline: 2px solid var(--focus-color);
     --dialog-shadow: 0px 2px 32px 0px rgba(0, 0, 0, 0.25);
+
+    /* Plasma 6.8.4 Union Extended Semantic Metrics */
+    --bar-active-border-color: var(--window-border-color);
+    --edge-highlight-color: #4B606A;
+    --selection-rail-width: 3px;
+    --delegate-padding: var(--medium-spacing) var(--large-spacing);
+    --dialog-padding: 12px;
+    --input-border-color: var(--view-border-color);
+    --input-focus-border-color: var(--highlight-color);
+    --switch-track-width: 38px;
+    --switch-track-height: 20px;
 }
