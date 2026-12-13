@@ -118,6 +118,14 @@ display managers.
 %{_datadir}/sddm/themes/NoxForgeObsidian/
 
 %changelog
+* Sun Dec 13 2026 NoxForge Contributors <noxforge@users.noreply.github.com> - 22.0.0-1
+- Release v22.0.0 Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality
+- Add native C++20 KDecoration3 window decoration plugin (org.kde.kdecoration3/io.github.loofiboss.noxforge.so) with live noxforgerc/kdeglobals reactivity and automatic Aurorae v2 rewrite for Portable/Store editions
+- Expand Plasma 6.8.4 Union Style Engine to full 16-module CSS parity, generated SVG vector masks, and hidden RTL variants (noxforge-rtl, noxforge-obsidian-rtl)
+- Add opt-in Plasma 6 Panel-Plasmoid (io.github.loofiboss.noxforge.applet) backed by a pure Qt 6 C++ QML backend module (libnoxforgeappletplugin.so)
+- Modularize Python generator, validator, and tooling packages (scripts/noxforge_gen, scripts/noxforge_checks, tools/noxforge_lib)
+- Upgrade noxforge-doctor to Schema 15 (strictly read-only with structured remediations), noxforge-ctl (decoration, applet, safe repair), Control Center v7, Ecosystem v4 6-accent atomic propagation, and Zero-Hotfix C++/Qt6 regression probes
+
 * Sun Nov 29 2026 NoxForge Contributors <noxforge@users.noreply.github.com> - 21.0.6-1
 - Restore native Qt menu hover and compact Dolphin status text
 - Preserve portable ownership and Fastfetch originals across upgrades

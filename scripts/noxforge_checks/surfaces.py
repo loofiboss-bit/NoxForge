@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import configparser
 import gzip
 import hashlib
 import json
@@ -10,7 +9,6 @@ import math
 import re
 import struct
 import wave
-from pathlib import Path
 
 import defusedxml.ElementTree as ET
 

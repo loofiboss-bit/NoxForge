@@ -184,6 +184,9 @@ target_link_libraries(noxforge_style_probe PRIVATE Qt6::Core Qt6::Widgets)
 add_executable(noxforge_menu_probe tests/qt/menu_probe.cpp)
 target_link_libraries(noxforge_menu_probe PRIVATE Qt6::Test Qt6::Widgets)
 
+add_executable(noxforge_widget_behavior_probe tests/qt/widget_behavior_probe.cpp)
+target_link_libraries(noxforge_widget_behavior_probe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+
 add_executable(
     noxforge_motion_probe
     tests/qt/motion_probe.cpp
@@ -218,6 +221,7 @@ if(NOXFORGE_ENABLE_SANITIZERS)
         noxforge_motion_probe
         noxforge_motion_qualification_probe
         noxforge_accessibility_probe
+        noxforge_widget_behavior_probe
         noxforge_applet_plugin
         noxforge_applet_backend_probe
     )
@@ -285,6 +289,13 @@ foreach(variant graphite obsidian)
     add_noxforge_menu_test(menu-${variant}-150 1.5 ${variant})
     add_noxforge_menu_test(menu-${variant}-200 2.0 ${variant})
     add_noxforge_menu_test(menu-${variant}-rtl-150 1.5 ${variant} --rtl)
+
+    add_test(NAME widget-behavior-${variant}-100 COMMAND noxforge_widget_behavior_probe)
+    set_tests_properties(widget-behavior-${variant}-100 PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins;QT_SCALE_FACTOR=1.0;NOXFORGE_VARIANT=${variant}")
+    add_test(NAME widget-behavior-${variant}-150-rtl COMMAND noxforge_widget_behavior_probe --rtl)
+    set_tests_properties(widget-behavior-${variant}-150-rtl PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins;QT_SCALE_FACTOR=1.5;NOXFORGE_VARIANT=${variant}")
 endforeach()
 
 function(add_noxforge_gallery_test name scale rtl page)

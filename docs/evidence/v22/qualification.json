@@ -4,7 +4,7 @@
   "releaseReady": false,
   "candidate": {
     "version": "22.0.0",
-    "sourceRef": "local-working-tree",
+    "sourceRef": "feat/v22-native-plasma-craft",
     "sourceCommit": null,
     "baselineCommit": "13f38f661998f5b0a94a3ccf841eca29ce0780f5",
     "worktreeDirty": true,
@@ -17,7 +17,7 @@
     {
       "id": "python",
       "status": "passed",
-      "passed": 269,
+      "passed": 277,
       "skipped": 0,
       "failures": 0,
       "errors": 0,
@@ -26,42 +26,40 @@
     {
       "id": "fedora-ctest",
       "status": "passed",
-      "passed": 85,
-      "runtime": "Qt 6.11.2-3.fc45, Plasma/KWin 6.8.3-2.fc45",
+      "passed": 91,
+      "runtime": "Qt 6.12.1-1.fc45, Plasma 6.8.4-2.fc45, KWin 6.8.4-2.fc45, KDecoration3 6.8.4-1.fc45, plasma-union 6.8.4-2.fc45",
       "evidence": "scripts/release-check.py"
     },
     {
       "id": "arch-build-ctest",
-      "status": "passed",
-      "passed": 85,
-      "runtime": "Qt 6.12.1-1, Plasma/KWin 6.8.3-1/6.8.3-3",
-      "scope": "isolated archlinux:base-devel container: makepkg, .SRCINFO diff, CTest (85/85), pacman -U/-Qkk/-R with man-page NoExtract disabled for package verification"
+      "status": "pending",
+      "reason": "Isolated Arch container makepkg and CTest verification has not yet been executed for 22.0.0."
     },
     {
       "id": "asan-ubsan",
       "status": "passed",
-      "passed": 4,
+      "passed": 7,
       "evidence": "scripts/check_v6_phase3_sanitizers.py"
     },
     {
       "id": "rpm-package-validation",
       "status": "passed",
       "errors": 0,
-      "warnings": 1,
+      "warnings": 3,
       "badness": 0,
-      "builtPackage": "noxforge-21.0.6-1.fc45.x86_64.rpm",
+      "builtPackage": "noxforge-22.0.0-1.fc45.x86_64.rpm",
       "evidence": "scripts/release-check.py"
     },
     {
       "id": "rpm-transactions",
-      "status": "passed",
-      "scope": "isolated Fedora 45 container via scripts/check_v10_rpm_lifecycle.py (20.0.0 -> 21.0.6 upgrade, reinstall, 20.0.0 rollback, remove; unsigned digest verification)"
+      "status": "pending",
+      "reason": "Isolated Fedora container RPM upgrade/rollback lifecycle (21.0.6 -> 22.0.0) has not yet been executed for this candidate."
     },
     {
       "id": "final-release-gate",
       "status": "passed",
-      "evidence": "local scripts/release-check.py --baseline-source build/baseline-source",
-      "scope": "Full uninterrupted local 21.0.6 candidate gate against the verified 20.0.0 baseline."
+      "evidence": "QT_QPA_PLATFORM=offscreen python3 scripts/release-check.py --baseline-source /tmp/noxforge-v21.0.6-baseline",
+      "scope": "Full uninterrupted local 22.0.0 candidate gate against the verified v21.0.6 baseline."
     },
     {
       "id": "source-archive-reproducibility",
@@ -71,12 +69,12 @@
     {
       "id": "store-portable-packages",
       "status": "passed",
-      "evidence": "scripts/validate_store_packages.py, scripts/check_store_kpackages.py, and unpacked 21.0.6 portable lifecycle transactions (clean, v21.0.0 upgrade, v21.0.5 upgrade, reinstall, repeat uninstall)"
+      "evidence": "scripts/validate_store_packages.py, scripts/check_store_kpackages.py, tests/test_portable_lifecycle.py, and scripts/check_v10_migration.py (v21.0.6 -> v22.0.0)"
     },
     {
       "id": "qml-and-dry-run-boundary",
       "status": "passed",
-      "evidence": "qmllint plus install.sh, uninstall.sh, install-system.sh, and uninstall-system.sh dry-runs"
+      "evidence": "qmllint (including io.github.loofiboss.noxforge.applet) plus install.sh, uninstall.sh, install-system.sh, and uninstall-system.sh dry-runs"
     }
   ],
   "liveCases": [
@@ -103,12 +101,12 @@
     {
       "id": "arch-pacman-lifecycle",
       "status": "pending",
-      "reason": "Isolated Arch container makepkg and pacman -U/-Qkk/-R passed for 21.0.6-1; live host Arch upgrade/rollback remains pending."
+      "reason": "Arch container and live host pacman upgrade/rollback checks remain pending for 22.0.0."
     },
     {
       "id": "live-scale-rtl-motion",
       "status": "pending",
-      "reason": "Isolated virtual KWin Wayland session verified 18 menu hover cases (Graphite/Obsidian, sv/en, 100/125/150/200%, RTL at 150%), Dolphin compact/full-width status bar, and RPM plugin loading; physical host multi-display and full live motion matrix remain pending."
+      "reason": "Live/isolated virtual KWin Wayland verification of KDecoration3, Plasma 6.8.4 Union 16-module + RTL styling, and Panel-Plasmoid remains pending for 22.0.0."
     },
     {
       "id": "loofifaceid-biometric-auth",
@@ -124,26 +122,21 @@
   },
   "releaseBlockers": [],
   "review": {
-    "status": "review-findings-fixed-local-qualified",
-    "fixed": [
-      "Native Qt menu hover and Dolphin compact status bar sizing",
-      "Portable file ownership and upgrade reconciliation",
-      "Control Center write serialization and asynchronous Doctor",
-      "Fastfetch original-file preservation across preset changes"
-    ],
-    "isolatedWaylandChecks": {
-      "environment": "Fedora 45, Dolphin 26.08.3, KIO 6.32.0, Plasma/KWin 6.8.3, Qt 6.11.2 (virtual KWin Wayland)",
-      "menuHoverMatrix": "18/18 passed across Graphite and Obsidian, sv and en, 100/125/150/200% scale, and RTL at 150%, plus submenu hover verification",
-      "dolphinStatusBar": "Compact mode displays full short folder text matching Breeze; full-width mode verified",
-      "rpmPluginBinding": "Dolphin loaded libnoxforge6.so (sha256: 1684c27c904edeb5634280bd8480ebcaf312d70545a4b2cbed66c709410e8ca5) directly from unpacked noxforge-21.0.6-1.fc45.x86_64.rpm with working hover",
-      "kioSwedishTriage": "Reproduced 'Open Folder With' / 'Open Folders With' English fallback in sv_SE under both Breeze and NoxForge; upstream KIO triage note prepared"
-    }
+    "status": "v22-local-automated-gate-passed",
+    "delivered": [
+      "Native C++20 KDecoration3 plugin with live noxforgerc/kdeglobals reactivity and automatic Aurorae v2 fallback for Portable/Store editions",
+      "Plasma 6.8.4 Union Style Engine full 16-module CSS parity, SVG vector masks, and hidden RTL variants",
+      "Opt-in Plasma 6 Panel-Plasmoid backed by a pure Qt 6 C++ QML backend plugin (zero plasma5support)",
+      "Modularized scripts/noxforge_gen, scripts/noxforge_checks, and tools/noxforge_lib packages",
+      "Strictly read-only noxforge-doctor Schema 15 with structured remediations, noxforge-ctl decoration/applet/repair, Control Center v7, and Ecosystem v4 6-accent atomic propagation",
+      "Zero-Hotfix C++/Qt6 regression probes (kdecoration3_probe, applet_backend_probe, widget_behavior_probe) and CSS/KF6Svg/SVGZ validators"
+    ]
   },
   "publicationAuthorized": false,
   "physicalQualificationComplete": false,
   "qualificationLimitations": [
-    "Physical and full live matrix checks remain pending.",
-    "Live host Arch pacman lifecycle remains pending.",
+    "Physical and live Wayland session checks remain pending.",
+    "Isolated Fedora RPM transaction and Arch container/host pacman lifecycle checks remain pending.",
     "Biometric face authentication remains pending."
   ]
 }

@@ -179,6 +179,10 @@ def check_rpm(temporary: Path, source_archive: Path) -> None:
     ).stdout
     for expected in (
         "/usr/lib64/qt6/plugins/styles/libnoxforge6.so",
+        "/usr/lib64/qt6/plugins/org.kde.kdecoration3/io.github.loofiboss.noxforge.so",
+        "/usr/lib64/qt6/qml/io/github/loofiboss/noxforge/applet/libnoxforgeappletplugin.so",
+        "/usr/share/plasma/plasmoids/io.github.loofiboss.noxforge.applet",
+        "/usr/share/union/styles/noxforge-rtl",
         "/usr/share/plasma/look-and-feel/io.github.loofiboss.noxforge.desktop",
         "/usr/share/sddm/themes/NoxForge",
     ):

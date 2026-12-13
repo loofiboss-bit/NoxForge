@@ -9,8 +9,6 @@ import shutil
 import signal
 import subprocess
 import sys
-import tempfile
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +48,7 @@ write_kconfig = noxforge_core.write_kconfig
 delete_kconfig = noxforge_core.delete_kconfig
 resolve_accent_palette = noxforge_core.resolve_accent_palette
 
-from .ecosystem import (
+from .ecosystem import (  # noqa: F401
     FASTFETCH_PRESETS,
     SUPPORTED_ECOSYSTEM_APPS,
     ecosystem_apply,

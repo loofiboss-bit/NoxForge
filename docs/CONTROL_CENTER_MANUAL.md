@@ -1,6 +1,6 @@
 # NoxForge Control Center & Unified CLI Manual
 
-`noxforge-ctl` and **NoxForge Control Center v6** provide a unified orchestration suite for switching palettes, customizing 6 signature Forge accents (plus WCAG-AA Wallpaper Accent Extraction), managing named presets, configuring Duotone & Kinetic Iconography, tuning transparency, deploying Ecosystem v4 (25 tools) and Fastfetch Kinetic Studio v2, managing diurnal schedules, and verifying system health across KDE Plasma 6.8+.
+`noxforge-ctl` and **NoxForge Control Center v7** provide a unified orchestration suite for switching palettes, customizing 6 signature Forge accents (plus WCAG-AA Wallpaper Accent Extraction), managing native C++ KDecoration3 vs Aurorae v2 window decorations, toggling Plasma 6.8.4 Union 16-module + RTL styles, inspecting the opt-in Plasma 6 Panel-Plasmoid, running safe opt-in repairs (`noxforge-ctl repair`), managing named presets, configuring Duotone & Kinetic Iconography, tuning transparency, deploying hardened Ecosystem v4 (25 tools) and Fastfetch Kinetic Studio v2, managing diurnal schedules, and verifying system health via Doctor Schema 15 across KDE Plasma 6.8.4+.
 
 ---
 
@@ -24,7 +24,23 @@ Key capabilities:
 ### Synopsis
 
 ```bash
-noxforge-ctl {switch,apply,sync,accent,preset,fastfetch,icons,union,kwin-csd,flatpak,ecosystem,motion,wallpaper,export,import,status,opacity,doctor,schedule,completion,gui} [options]
+noxforge-ctl {switch,apply,sync,accent,preset,fastfetch,icons,union,kwin-csd,decoration,applet,repair,flatpak,ecosystem,motion,wallpaper,export,import,status,opacity,doctor,schedule,completion,gui} [options]
+```
+
+### V22 Subcommands (`decoration`, `applet`, `repair`)
+
+```bash
+# Inspect or configure native KDecoration3 vs Aurorae v2 window decorations
+noxforge-ctl decoration --json
+noxforge-ctl decoration --mode kdecoration --border-size tiny --opacity 100
+noxforge-ctl decoration --mode aurorae --dry-run
+
+# Inspect the opt-in Plasma 6 Panel-Plasmoid (never auto-added to panels)
+noxforge-ctl applet --status --json
+
+# Preview or execute safe, reversible repairs based on Doctor Schema 15 findings
+noxforge-ctl repair --dry-run --json
+noxforge-ctl repair --only gtk-import-order,ecosystem-drift
 ```
 
 ### Subcommands

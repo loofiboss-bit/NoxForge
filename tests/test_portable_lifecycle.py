@@ -68,7 +68,9 @@ class PortableLifecycleTests(unittest.TestCase):
             "apps/config",
             "fastfetch/config",
             "union/styles/noxforge/metadata.json",
+            "union/styles/noxforge-rtl/metadata.json",
             "union/styles/noxforge-obsidian/metadata.json",
+            "union/styles/noxforge-obsidian-rtl/metadata.json",
             STALE_ICON,
         ):
             self.write(self.bundle / "components" / path, f"Fixture for {path}\n")

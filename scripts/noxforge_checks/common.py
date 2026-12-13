@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import configparser
-import gzip
 import json
-import math
 import re
 import struct
 from pathlib import Path

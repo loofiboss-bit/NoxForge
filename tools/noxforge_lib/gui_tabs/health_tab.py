@@ -6,14 +6,13 @@ import json
 import shutil
 import subprocess
 import sys
-from functools import partial
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
-from PySide6 import QtCore, QtGui, QtSvg, QtWidgets
+from PySide6 import QtCore, QtWidgets
 
-from .runtime import APP_VERSION, ROOT, SCRIPT_DIR, STYLE_SHEET, noxforge_core, noxforge_ctl, opacity_gui
-from .workers import CommandWorker, OperationRunner, OperationTab
+from .runtime import ROOT, SCRIPT_DIR, noxforge_ctl
+from .workers import OperationRunner, OperationTab
 
 
 class HealthTab(OperationTab):
