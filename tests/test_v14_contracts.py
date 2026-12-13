@@ -41,7 +41,7 @@ class NoxForgeV14ContractsTests(unittest.TestCase):
 
     def test_tokens_schema_10_and_accents_matrix(self) -> None:
         tokens = json.loads((ROOT / "design/tokens.json").read_text(encoding="utf-8"))
-        self.assertIn(tokens["schemaVersion"], (10, 11, 12, 13, 14, 15, 16, 17))
+        self.assertIn(tokens["schemaVersion"], (10, 11, 12, 13, 14, 15, 16, 17, 18))
         self.assertTrue(tokens["version"] >= "14.0.0")
 
         self.assertIn("accents", tokens)

@@ -168,8 +168,34 @@ def validate_tokens(version: str) -> dict[str, object]:
         "shadowAmbient": "#090C0F",
         "shadowOverlay": "#050708",
     }
-    if tokens.get("schemaVersion") not in (7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17) or tokens.get("colors") != required_colors:
+    if tokens.get("schemaVersion") not in (7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18) or tokens.get("colors") != required_colors:
         raise ValidationError("design tokens do not match the locked NoxForge palette")
+    if tokens.get("schemaVersion") >= 18:
+        kdec_cfg = tokens.get("kdecoration3", {})
+        union2_cfg = tokens.get("unionV2", {})
+        plasmoid_cfg = tokens.get("plasmoid", {})
+        if (
+            kdec_cfg.get("pluginId") != "io.github.loofiboss.noxforge"
+            or kdec_cfg.get("configFile") != "noxforgerc"
+            or kdec_cfg.get("maximizedFlat") is not True
+            or kdec_cfg.get("liveWatcher") is not True
+            or kdec_cfg.get("portableFallback") != "aurorae-v2"
+        ):
+            raise ValidationError("kdecoration3 token contract (Schema 18) is invalid")
+        if (
+            union2_cfg.get("engineVersion") != "6.8.4"
+            or len(union2_cfg.get("modules", [])) != 16
+            or union2_cfg.get("rtlVariants") != ["noxforge-rtl", "noxforge-obsidian-rtl"]
+            or union2_cfg.get("imageAssets") != ["checkmark.svg", "indeterminate.svg", "radio.svg"]
+        ):
+            raise ValidationError("unionV2 token contract (Schema 18) is invalid")
+        if (
+            plasmoid_cfg.get("id") != "io.github.loofiboss.noxforge.applet"
+            or plasmoid_cfg.get("backendType") != "qt6-qml-cpp"
+            or plasmoid_cfg.get("usesPlasma5Support") is not False
+            or plasmoid_cfg.get("optInOnly") is not True
+        ):
+            raise ValidationError("plasmoid token contract (Schema 18) is invalid")
     if tokens.get("schemaVersion") >= 17:
         duotone_cfg = tokens.get("duotoneIconography", {})
         aurorae_cfg = tokens.get("auroraeV2", {})

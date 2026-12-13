@@ -1,4 +1,4 @@
-# Troubleshooting NoxForge 21
+# Troubleshooting NoxForge 22
 
 ## Collect a read-only report
 

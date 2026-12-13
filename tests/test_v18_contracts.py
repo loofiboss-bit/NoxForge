@@ -37,7 +37,7 @@ class NoxForgeV18ContractsTests(unittest.TestCase):
         self.assertTrue(version >= "18.0.0")
 
         tokens = json.loads((ROOT / "design/tokens.json").read_text(encoding="utf-8"))
-        self.assertIn(tokens["schemaVersion"], (14, 15, 16, 17))
+        self.assertIn(tokens["schemaVersion"], (14, 15, 16, 17, 18))
         self.assertEqual(tokens["version"], version)
         self.assertIn("gtk", tokens)
         self.assertTrue(tokens["gtk"]["dynamicCssVariables"])

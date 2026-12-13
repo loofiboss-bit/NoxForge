@@ -15,7 +15,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-DEFAULT_VERSION = "21.0.6"
+DEFAULT_VERSION = "22.0.0"
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_DIR = Path(__file__).resolve().parent
