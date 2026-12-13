@@ -25,6 +25,7 @@ QML_TARGETS = (
     (ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/systemdialog/Tokens.qml", "obsidian"),
     (ROOT / f"kwin/tabbox/{THEME_OBSIDIAN_ID}/contents/ui/Tokens.qml", "obsidian"),
     (ROOT / "sddm/NoxForgeObsidian/Tokens.qml", "obsidian"),
+    (ROOT / "plasma/plasmoids/io.github.loofiboss.noxforge.applet/contents/ui/Tokens.qml", "standard"),
 )
 
 MOTION_POLICY_TARGETS = (
@@ -40,6 +41,7 @@ MOTION_POLICY_TARGETS = (
     ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/osd/MotionPolicy.qml",
     ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/systemdialog/MotionPolicy.qml",
     ROOT / f"kwin/tabbox/{THEME_OBSIDIAN_ID}/contents/ui/MotionPolicy.qml",
+    ROOT / "plasma/plasmoids/io.github.loofiboss.noxforge.applet/contents/ui/MotionPolicy.qml",
 )
 
 MARK_TARGETS = (

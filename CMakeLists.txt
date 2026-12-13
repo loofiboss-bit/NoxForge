@@ -141,6 +141,43 @@ if(NOT NOXFORGE_BUILD_KDECORATION STREQUAL "OFF")
     endif()
 endif()
 
+set(NOXFORGE_APPLET_SOURCES
+    src/style/noxforgepalette.h
+    src/applet/noxforgeappletbackend.h
+    src/applet/noxforgeappletbackend.cpp
+    src/applet/noxforgeappletplugin.cpp
+)
+set(NOXFORGE_APPLET_BUILD_ID_INPUT
+    "NoxForgeApplet-${NOXFORGE_PUBLIC_VERSION}|${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}|Qt-${Qt6_VERSION}|${CMAKE_CXX_FLAGS}|${CMAKE_CXX_FLAGS_RELEASE}|${CMAKE_SHARED_LINKER_FLAGS}"
+)
+foreach(source IN LISTS NOXFORGE_APPLET_SOURCES)
+    file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/${source}" source_sha256)
+    string(APPEND NOXFORGE_APPLET_BUILD_ID_INPUT "|${source}:${source_sha256}")
+endforeach()
+string(SHA1 NOXFORGE_APPLET_BUILD_ID "${NOXFORGE_APPLET_BUILD_ID_INPUT}")
+
+add_library(noxforge_applet_plugin MODULE ${NOXFORGE_APPLET_SOURCES})
+target_include_directories(noxforge_applet_plugin PRIVATE src/style src/applet)
+target_link_libraries(noxforge_applet_plugin PRIVATE Qt6::Core Qt6::Gui Qt6::Qml)
+target_compile_definitions(noxforge_applet_plugin PRIVATE QT_NO_KEYWORDS)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_link_options(noxforge_applet_plugin PRIVATE "-Wl,--build-id=0x${NOXFORGE_APPLET_BUILD_ID}")
+endif()
+set_target_properties(noxforge_applet_plugin PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/io/github/loofiboss/noxforge/applet"
+    OUTPUT_NAME "noxforgeappletplugin"
+)
+
+add_executable(noxforge_applet_backend_probe
+    tests/qt/applet_backend_probe.cpp
+    src/style/noxforgepalette.h
+    src/applet/noxforgeappletbackend.h
+    src/applet/noxforgeappletbackend.cpp
+)
+target_include_directories(noxforge_applet_backend_probe PRIVATE src/style src/applet)
+target_link_libraries(noxforge_applet_backend_probe PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
+target_compile_definitions(noxforge_applet_backend_probe PRIVATE QT_NO_KEYWORDS)
+
 add_executable(noxforge_style_probe tests/qt/style_probe.cpp)
 target_link_libraries(noxforge_style_probe PRIVATE Qt6::Core Qt6::Widgets)
 
@@ -181,6 +218,8 @@ if(NOXFORGE_ENABLE_SANITIZERS)
         noxforge_motion_probe
         noxforge_motion_qualification_probe
         noxforge_accessibility_probe
+        noxforge_applet_plugin
+        noxforge_applet_backend_probe
     )
         target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(${target} PRIVATE -fsanitize=address,undefined)
@@ -217,6 +256,13 @@ enable_testing()
 add_test(NAME style-plugin-discovery COMMAND noxforge_style_probe)
 set_tests_properties(style-plugin-discovery PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins")
+
+add_test(
+    NAME applet-backend-probe
+    COMMAND noxforge_applet_backend_probe "$<TARGET_FILE:noxforge_applet_plugin>"
+)
+set_tests_properties(applet-backend-probe PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QML_IMPORT_PATH=${CMAKE_BINARY_DIR}/qml")
 
 if(NOXFORGE_KDECORATION_BUILT)
     add_test(
@@ -520,6 +566,17 @@ install(
 install(
     DIRECTORY union/styles/noxforge-obsidian-rtl/
     DESTINATION "${CMAKE_INSTALL_DATADIR}/union/styles/noxforge-obsidian-rtl"
+)
+install(TARGETS noxforge_applet_plugin
+    LIBRARY DESTINATION "${QT6_INSTALL_QML}/io/github/loofiboss/noxforge/applet"
+)
+install(
+    FILES src/applet/qmldir
+    DESTINATION "${QT6_INSTALL_QML}/io/github/loofiboss/noxforge/applet"
+)
+install(
+    DIRECTORY plasma/plasmoids/io.github.loofiboss.noxforge.applet/
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/plasma/plasmoids/io.github.loofiboss.noxforge.applet"
 )
 install(
     DIRECTORY "plasma/desktoptheme/${NOXFORGE_THEME_ID}/"

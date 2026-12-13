@@ -67,6 +67,7 @@ display managers.
 %{_mandir}/man1/noxforge-ctl.1*
 %{_qt6_plugindir}/styles/libnoxforge6.so
 %{_qt6_plugindir}/org.kde.kdecoration3/io.github.loofiboss.noxforge.so
+%{_qt6_qmldir}/io/github/loofiboss/noxforge/applet/
 %{_datadir}/applications/io.github.loofiboss.noxforge.opacity.desktop
 %{_datadir}/applications/io.github.loofiboss.noxforge.controlcenter.desktop
 %{_datadir}/icons/hicolor/scalable/apps/io.github.loofiboss.noxforge.opacity.svg
@@ -98,6 +99,7 @@ display managers.
 %{_datadir}/union/styles/noxforge-obsidian-rtl/
 %{_datadir}/plasma/desktoptheme/io.github.loofiboss.noxforge.desktop/
 %{_datadir}/plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop/
+%{_datadir}/plasma/plasmoids/io.github.loofiboss.noxforge.applet/
 %{_datadir}/aurorae/themes/io.github.loofiboss.noxforge.desktop/
 %{_datadir}/aurorae/themes/io.github.loofiboss.noxforge.obsidian.desktop/
 %{_datadir}/icons/NoxForge/

@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Loofi"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Opt-in Plasma 6 quick-switch panel widget for NoxForge Graphite/Obsidian profiles, 6-accent matrix, opacity presets, KDecoration3/Union toggles, and Doctor health",
+        "EnabledByDefault": false,
+        "Icon": "io.github.loofiboss.noxforge.controlcenter",
+        "Id": "io.github.loofiboss.noxforge.applet",
+        "License": "MIT",
+        "Name": "NoxForge Quick Control",
+        "Version": "22.0.0",
+        "Website": "https://github.com/loofiboss-bit/NoxForge"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "SystemServices"
+}

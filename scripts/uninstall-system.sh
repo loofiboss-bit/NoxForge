@@ -67,6 +67,8 @@ while IFS= read -r installed_path || [[ -n "${installed_path}" ]]; do
         /usr/lib64/qt6/plugins/styles/libnoxforge6.so|\
         /usr/lib/qt6/plugins/org.kde.kdecoration3/io.github.loofiboss.noxforge.so|\
         /usr/lib64/qt6/plugins/org.kde.kdecoration3/io.github.loofiboss.noxforge.so|\
+        /usr/lib/qt6/qml/io/github/loofiboss/noxforge/applet/*|\
+        /usr/lib64/qt6/qml/io/github/loofiboss/noxforge/applet/*|\
         /usr/share/color-schemes/NoxForgeDark.colors|\
         /usr/share/color-schemes/NoxForgeObsidian.colors|\
         /usr/share/konsole/NoxForge.colorscheme|\
@@ -86,6 +88,7 @@ while IFS= read -r installed_path || [[ -n "${installed_path}" ]]; do
         /usr/share/union/styles/noxforge-obsidian-rtl/*|\
         /usr/share/plasma/desktoptheme/io.github.loofiboss.noxforge.desktop/*|\
         /usr/share/plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop/*|\
+        /usr/share/plasma/plasmoids/io.github.loofiboss.noxforge.applet/*|\
         /usr/share/aurorae/themes/io.github.loofiboss.noxforge.desktop/*|\
         /usr/share/aurorae/themes/io.github.loofiboss.noxforge.obsidian.desktop/*|\
         /usr/share/icons/NoxForge/*|\

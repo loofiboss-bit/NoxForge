@@ -54,6 +54,7 @@ QML_SURFACES = (
     "look-and-feel/io.github.loofiboss.noxforge.desktop/contents/systemdialog/SystemDialog.qml",
     "kwin/tabbox/io.github.loofiboss.noxforge.desktop/contents/ui/main.qml",
     "kwin/tabbox/io.github.loofiboss.noxforge.desktop/contents/ui/Switcher.qml",
+    "plasma/plasmoids/io.github.loofiboss.noxforge.applet/contents/ui/main.qml",
 )
 
 
