@@ -10,7 +10,7 @@ def generate_completion(shell: str) -> str:
     subcommands = [
         "switch", "apply", "setup", "sync", "accent", "status", "flatpak",
         "motion", "wallpaper", "preset", "fastfetch", "export", "import", "opacity", "doctor",
-        "schedule", "ecosystem", "gui", "union", "kwin-csd", "icons", "completion",
+        "schedule", "ecosystem", "gui", "union", "kwin-csd", "decoration", "applet", "repair", "icons", "completion",
     ]
     subcmds_str = " ".join(subcommands)
     accents_str = "lime cyan violet amber crimson ice system custom"
@@ -108,6 +108,9 @@ _noxforge_ctl() {{
         'gui:Launch the NoxForge Control Center GUI'
         'union:Manage KDE Plasma 6.8 Union Style Engine'
         'kwin-csd:Manage reversible KWin 6.8 CSD window rules'
+        'decoration:Configure native KDecoration3 vs Aurorae v2 window decorations'
+        'applet:Inspect opt-in Plasma 6 Panel-Plasmoid status'
+        'repair:Preview or apply safe reversible Doctor Schema 15 repairs'
         'icons:Inspect, verify, or sync Kinetic Iconography'
         'completion:Generate shell autocompletion script'
     )
@@ -175,6 +178,9 @@ _noxforge_ctl "$@"
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from motion" -a "status standard reduced"')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from union" -l enable -l disable -l status')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from kwin-csd" -l enable -l disable -l status')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from decoration" -l mode -l border-size -l opacity -l dry-run -l json')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from applet" -l status -l json')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from repair" -l only -l dry-run -l json')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from icons" -l status -l sync-accent -l verify')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from ecosystem" -a "status list apply restore"')
         for app in SUPPORTED_ECOSYSTEM_APPS.keys():

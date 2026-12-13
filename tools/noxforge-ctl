@@ -52,10 +52,13 @@ from noxforge_lib.desktop import (  # noqa: E402,F401
     apply_setup,
     export_preset,
     find_gtk_theme_css,
+    find_kdecoration3_plugin,
     find_wallpaper_image,
     get_active_accent_hex,
     get_current_status,
     import_preset,
+    manage_applet,
+    manage_decoration,
     manage_flatpak,
     manage_icons,
     manage_kwin_csd,
@@ -73,6 +76,12 @@ from noxforge_lib.desktop import (  # noqa: E402,F401
     sync_gtk_accent,
     sync_gtk_config,
     sync_konsole_profile,
+)
+from noxforge_lib.repair import (  # noqa: E402,F401
+    SAFE_REPAIR_IDS,
+    collect_doctor_report,
+    plan_repairs,
+    run_repairs,
 )
 from noxforge_lib.ecosystem import (  # noqa: E402,F401
     BACKUP_SUFFIX,
@@ -328,6 +337,40 @@ def main() -> int:
     icons_group.add_argument("--verify", action="store_true", help="Verify battery, Wi-Fi, audio, brightness, and sprite coverage")
     icons_parser.add_argument("-n", "--dry-run", action="store_true", help="Simulate without mutating icon cache or files")
     icons_parser.add_argument("--json", action="store_true", help="Output result as JSON")
+
+    # decoration (Native KDecoration3 vs Aurorae v2)
+    deco_parser = subparsers.add_parser(
+        "decoration",
+        help="Inspect or configure native KDecoration3 vs Aurorae v2 window decorations",
+    )
+    deco_parser.add_argument("--mode", choices=["status", "kdecoration", "aurorae"], default="status", help="Decoration engine mode")
+    deco_parser.add_argument("--border-size", choices=["none", "tiny", "normal", "large"], default=None, help="Window border width")
+    deco_parser.add_argument("--opacity", type=int, default=None, help="Floating titlebar opacity (45-100)")
+    deco_parser.add_argument("--shadow-strength", type=int, default=None, help="Ambient shadow strength (0-100)")
+    deco_parser.add_argument("--profile", choices=["graphite", "obsidian"], default=None, help="Target profile")
+    deco_parser.add_argument("-n", "--dry-run", action="store_true", help="Simulate without applying")
+    deco_parser.add_argument("--json", action="store_true", help="Output result as JSON")
+
+    # applet (Opt-in Plasma 6 Panel-Plasmoid)
+    applet_parser = subparsers.add_parser(
+        "applet",
+        help="Inspect opt-in Plasma 6 Panel-Plasmoid status and activation guide",
+    )
+    applet_parser.add_argument("--status", action="store_true", help="Show Panel-Plasmoid installation status")
+    applet_parser.add_argument("--json", action="store_true", help="Output result as JSON")
+
+    # repair (Safe opt-in repair engine for Doctor Schema 15 findings)
+    repair_parser = subparsers.add_parser(
+        "repair",
+        help="Preview or apply safe, reversible repairs based on Doctor Schema 15 findings",
+    )
+    repair_parser.add_argument(
+        "--only",
+        default=None,
+        help="Comma-separated repair IDs (e.g. gtk-import-order,palette-sync,ecosystem-drift)",
+    )
+    repair_parser.add_argument("-n", "--dry-run", action="store_true", help="Preview planned repairs without modifying files")
+    repair_parser.add_argument("--json", action="store_true", help="Output result as JSON")
 
     # completion (Shell autocompletion generator)
     comp_parser = subparsers.add_parser(
@@ -675,6 +718,47 @@ def main() -> int:
                 f"sheets={res['plasmaIconSheets']['standard']}/{res['plasmaIconSheets']['obsidian']})"
             )
         return 0 if (action != "verify" or res["verified"]) else 1
+
+    if args.command == "decoration":
+        res = manage_decoration(
+            mode=args.mode,
+            border_size=args.border_size,
+            opacity=args.opacity,
+            shadow_strength=args.shadow_strength,
+            profile=args.profile,
+            dry_run=args.dry_run,
+        )
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(
+                f"[NoxForge Decoration] {res['status'].upper()} "
+                f"(mode={res['mode']}, border={res['borderSize']}, opacity={res['titlebarOpacity']}%)"
+            )
+        return 0
+
+    if args.command == "applet":
+        res = manage_applet("status")
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(
+                f"[NoxForge Applet] installed={'yes' if res['installed'] else 'no'}, "
+                f"backend={'yes' if res['backendAvailable'] else 'no'}"
+            )
+            print(f"  {res['installHint']}")
+        return 0
+
+    if args.command == "repair":
+        only_list = [x.strip() for x in args.only.split(",") if x.strip()] if args.only else None
+        res = run_repairs(only=only_list, dry_run=args.dry_run)
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"[NoxForge Repair] {res['status'].upper()} (planned={len(res['planned'])}, applied={len(res['applied'])})")
+            for item in res["applied"]:
+                print(f"  - {item['id']}: {item['status']}")
+        return 0
 
     if args.command == "completion":
         print(generate_completion(args.shell), end="")

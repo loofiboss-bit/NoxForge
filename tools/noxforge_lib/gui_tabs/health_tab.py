@@ -53,7 +53,9 @@ class HealthTab(OperationTab):
         self.badge_gtk = QtWidgets.QLabel("GTK/Libadwaita: Checking")
         self.badge_flatpak = QtWidgets.QLabel("Flatpak: Checking")
         self.badge_eco = QtWidgets.QLabel("Ecosystem: Checking")
-        self.badge_union = QtWidgets.QLabel("Union 6.8: Checking")
+        self.badge_union = QtWidgets.QLabel("Union 6.8.4: Checking")
+        self.badge_kdec3 = QtWidgets.QLabel("KDecoration3: Checking")
+        self.badge_plasmoid = QtWidgets.QLabel("Plasmoid: Checking")
         self.badge_wayland = QtWidgets.QLabel("Wayland 6.8: Checking")
         self.badge_icons = QtWidgets.QLabel("Icons: Checking")
         for b in (
@@ -63,6 +65,8 @@ class HealthTab(OperationTab):
             self.badge_flatpak,
             self.badge_eco,
             self.badge_union,
+            self.badge_kdec3,
+            self.badge_plasmoid,
             self.badge_wayland,
             self.badge_icons,
         ):
@@ -82,11 +86,19 @@ class HealthTab(OperationTab):
         btn_row = QtWidgets.QHBoxLayout()
         self.btn_refresh = QtWidgets.QPushButton("Run Health Check (Doctor)")
         self.btn_refresh.clicked.connect(self.run_doctor)
+        self.btn_preview_repair = QtWidgets.QPushButton("Preview Repair (Dry-Run)")
+        self.btn_preview_repair.setAccessibleName("Preview Safe Repair Dry-Run")
+        self.btn_preview_repair.clicked.connect(lambda: self.run_safe_repair(dry_run=True))
+        self.btn_safe_repair = QtWidgets.QPushButton("1-Click Safe Repair")
+        self.btn_safe_repair.setAccessibleName("Run 1-Click Safe Repair")
+        self.btn_safe_repair.clicked.connect(lambda: self.run_safe_repair(dry_run=False))
         self.btn_sync = QtWidgets.QPushButton("Synchronize && Remediate Desktop")
         self.btn_sync.setObjectName("applyButton")
         self.btn_sync.clicked.connect(self.align_desktop)
 
         btn_row.addWidget(self.btn_refresh)
+        btn_row.addWidget(self.btn_preview_repair)
+        btn_row.addWidget(self.btn_safe_repair)
         btn_row.addWidget(self.btn_sync)
         layout.addLayout(btn_row)
 
@@ -161,9 +173,24 @@ class HealthTab(OperationTab):
         self._style_health_badge(self.badge_flatpak, f"● Flatpak: {flatpak.upper()}", flatpak in ("ok", "configured"))
         self._style_health_badge(self.badge_eco, "● Ecosystem: REVERSIBLE", bool(eco_state.get("reversible", True)))
         union_info = data.get("unionStyleStatus", {})
-        union_ok = union_info.get("status") == "ok"
+        union_cov = data.get("unionStyleCoverage", {})
+        union_ok = union_info.get("status") == "ok" and union_cov.get("status", "ok") == "ok"
         union_mode = union_info.get("mode", "hybrid").upper()
-        self._style_health_badge(self.badge_union, f"● Union 6.8: {union_mode}", union_ok)
+        self._style_health_badge(self.badge_union, f"● Union 6.8.4: {union_mode}", union_ok)
+        kdec_info = data.get("kdecoration3Status", {})
+        kdec_ok = kdec_info.get("status", "ok") in ("ok", "aurorae-fallback")
+        self._style_health_badge(
+            self.badge_kdec3,
+            f"● KDec3: {str(kdec_info.get('mode', 'aurorae')).upper()}",
+            kdec_ok,
+        )
+        plasmoid_info = data.get("plasmoidStatus", {})
+        plasmoid_ok = plasmoid_info.get("status", "ok") in ("ok", "absent")
+        self._style_health_badge(
+            self.badge_plasmoid,
+            f"● Plasmoid: {'READY' if plasmoid_info.get('installed') else 'OPT-IN'}",
+            plasmoid_ok,
+        )
         wayland_info = data.get("waylandCompositor", {})
         wayland_ok = bool(wayland_info.get("waylandNative", True))
         self._style_health_badge(self.badge_wayland, f"● Wayland 6.8: {'OK' if wayland_ok else 'CHECK'}", wayland_ok)
@@ -172,7 +199,7 @@ class HealthTab(OperationTab):
         self._style_health_badge(self.badge_icons, f"● Icons: {'Verified' if icons_ok else 'CHECK'}", icons_ok)
 
         text = "=== NOXFORGE DOCTOR REPORT ===\n"
-        text += f"Schema Version: {data.get('schemaVersion', 14)}\n"
+        text += f"Schema Version: {data.get('schemaVersion', 15)}\n"
         text += f"Status: {status.upper()}\n"
         text += f"Edition: {edition}\n"
         text += f"Package Version: {data.get('packageVersion') or 'local / source'}\n"
@@ -196,6 +223,19 @@ class HealthTab(OperationTab):
             text += f"KWin Blur Status: {data['kwinBlurStatus'].get('status', 'unknown').upper()}\n"
         if "dayNightTimerStatus" in data:
             text += f"Day/Night Timer: {data['dayNightTimerStatus'].get('status', 'unknown').upper()}\n"
+        if "kdecoration3Status" in data:
+            kd = data["kdecoration3Status"]
+            text += f"KDecoration3 Engine: {kd.get('status', 'unknown').upper()} (mode={kd.get('mode')})\n"
+        if "unionStyleCoverage" in data:
+            uc = data["unionStyleCoverage"]
+            text += f"Union 6.8.4 Coverage: {uc.get('status', 'unknown').upper()} ({uc.get('modulesExpected', 16)} modules, RTL={len(uc.get('rtlVariantsFound', []))}/2)\n"
+        if "plasmoidStatus" in data:
+            ps = data["plasmoidStatus"]
+            text += f"Panel-Plasmoid: {ps.get('status', 'unknown').upper()} (backend={'yes' if ps.get('backendAvailable') else 'no'})\n"
+        remediations = data.get("remediations", [])
+        text += f"Safe Auto-Repairs Available: {sum(1 for r in remediations if r.get('safeAutoFix'))}\n"
+        for rem in remediations:
+            text += f"  * [{rem.get('id')}] {rem.get('title')}\n"
         text += f"Missing Components: {len(missing)}\n"
         if missing:
             text += "  - " + "\n  - ".join(missing) + "\n"
@@ -225,3 +265,22 @@ class HealthTab(OperationTab):
                 self.statusChanged.emit(f"Desktop successfully synchronized to {profile.upper()}!")
 
         self.run_operation("Synchronizing desktop…", work, done)
+
+    def run_safe_repair(self, *, dry_run: bool = False) -> None:
+        def work() -> dict[str, Any]:
+            report = self.read_doctor_report()
+            return noxforge_ctl.run_repairs(doctor_report=report, dry_run=dry_run)
+
+        def done(res: dict[str, Any]) -> None:
+            status = res.get("status", "clean")
+            applied = res.get("applied", [])
+            lines = [f"=== NOXFORGE SAFE REPAIR ({status.upper()}) ==="]
+            if not applied:
+                lines.append("No safe auto-repairs needed.")
+            for item in applied:
+                lines.append(f"  - [{item.get('id')}] {item.get('status')}: {item.get('title', '')}")
+            self.info_text.setPlainText("\n".join(lines))
+            self.statusChanged.emit(f"Repair {status}: {len(applied)} item(s).")
+
+        label = "Previewing safe repairs…" if dry_run else "Applying safe repairs…"
+        self.run_operation(label, work, done)

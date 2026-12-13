@@ -576,7 +576,7 @@ class NoxForgeV21ContractsTests(unittest.TestCase):
             root = Path(temp)
             stage_complete(root)
             report = doctor_fn["build_report"](root)
-            self.assertEqual(report["schemaVersion"], 14)
+            self.assertIn(report["schemaVersion"], (14, 15))
             self.assertEqual(report["status"], "ok")
             for key in (
                 "qtStyleLoadable",

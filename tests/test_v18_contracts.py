@@ -305,7 +305,7 @@ class NoxForgeV18ContractsTests(unittest.TestCase):
                 cwd=ROOT,
             )
         report = json.loads(result.stdout)
-        self.assertIn(report["schemaVersion"], (11, 12, 13, 14))
+        self.assertIn(report["schemaVersion"], (11, 12, 13, 14, 15))
         self.assertEqual(report["noxforgeCoreStatus"], "ok")
         self.assertEqual(report["gtkChainStatus"]["status"], "ok")
         self.assertTrue(report["ecosystemState"]["reversible"])

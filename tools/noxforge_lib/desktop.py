@@ -1656,3 +1656,167 @@ def manage_icons(action: str = "status", dry_run: bool = False) -> dict[str, Any
         "cacheRefreshed": cache_refreshed,
         "dryRun": dry_run,
     }
+
+
+def find_kdecoration3_plugin() -> Path | None:
+    """Locate the native C++ KDecoration3 plugin binary if installed."""
+    rel = "org.kde.kdecoration3/io.github.loofiboss.noxforge.so"
+    candidates: list[Path] = []
+    for p in os.environ.get("QT_PLUGIN_PATH", "").split(":"):
+        if p:
+            candidates.append(Path(p) / rel)
+    candidates.extend(
+        [
+            Path.home() / ".local/lib64/qt6/plugins" / rel,
+            Path.home() / ".local/lib/qt6/plugins" / rel,
+            Path("/usr/local/lib64/qt6/plugins") / rel,
+            Path("/usr/local/lib/qt6/plugins") / rel,
+            Path("/usr/lib64/qt6/plugins") / rel,
+            Path("/usr/lib/qt6/plugins") / rel,
+        ]
+    )
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
+
+
+def manage_decoration(
+    mode: str = "status",
+    *,
+    border_size: str | None = None,
+    opacity: int | None = None,
+    forge_notch: bool | None = None,
+    accent_rail: bool | None = None,
+    shadow_strength: int | None = None,
+    profile: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Inspect or configure NoxForge native KDecoration3 vs Aurorae v2 window decorations."""
+    plugin_path = find_kdecoration3_plugin()
+    cfg_dir = get_kde_config_dir()
+    noxrc = cfg_dir / "noxforgerc"
+
+    cur_lib = read_kconfig("kwinrc", "org.kde.kdecoration2", "library")
+    cur_theme = read_kconfig("kwinrc", "org.kde.kdecoration2", "theme")
+    cur_profile = profile if profile in ("graphite", "obsidian") else get_current_status().get("profile", "graphite")
+    if cur_profile not in ("graphite", "obsidian"):
+        cur_profile = "graphite"
+
+    cur_border = read_kconfig("noxforgerc", "Decoration", "BorderSize") or "tiny"
+    cur_opacity = read_kconfig("noxforgerc", "Decoration", "TitlebarOpacity") or "100"
+    cur_notch = read_kconfig("noxforgerc", "Decoration", "ForgeNotchEnabled") or "true"
+    cur_rail = read_kconfig("noxforgerc", "Decoration", "AccentRailEnabled") or "true"
+    cur_shadow = read_kconfig("noxforgerc", "Decoration", "ShadowStrength") or "70"
+
+    active_mode = (
+        "kdecoration3"
+        if cur_lib == "io.github.loofiboss.noxforge"
+        else ("aurorae" if "aurorae" in cur_lib.lower() or cur_theme.startswith("__aurorae__") else "other")
+    )
+
+    if mode == "status" and all(v is None for v in (border_size, opacity, forge_notch, accent_rail, shadow_strength)):
+        return {
+            "status": "ok",
+            "mode": active_mode,
+            "kdecoration3Available": plugin_path is not None,
+            "pluginPath": str(plugin_path) if plugin_path else None,
+            "library": cur_lib or None,
+            "theme": cur_theme or None,
+            "borderSize": cur_border,
+            "titlebarOpacity": int(cur_opacity) if cur_opacity.isdigit() else 100,
+            "forgeNotchEnabled": cur_notch.lower() != "false",
+            "accentRailEnabled": cur_rail.lower() != "false",
+            "shadowStrength": int(cur_shadow) if cur_shadow.isdigit() else 70,
+            "configPath": str(noxrc),
+            "dryRun": dry_run,
+        }
+
+    chosen_mode = mode
+    fallback_used = False
+    if chosen_mode in ("kdecoration", "kdecoration3"):
+        if plugin_path is None:
+            chosen_mode = "aurorae"
+            fallback_used = True
+        else:
+            chosen_mode = "kdecoration3"
+    elif chosen_mode == "status":
+        chosen_mode = active_mode if active_mode in ("kdecoration3", "aurorae") else ("kdecoration3" if plugin_path else "aurorae")
+
+    if chosen_mode == "kdecoration3":
+        target_lib = "io.github.loofiboss.noxforge"
+        target_theme = "NoxForgeObsidian" if cur_profile == "obsidian" else "NoxForge"
+    else:
+        target_lib = "org.kde.kwin.aurorae"
+        target_theme = (
+            f"__aurorae__svg__{THEME_OBSIDIAN_ID}"
+            if cur_profile == "obsidian"
+            else f"__aurorae__svg__{THEME_GRAPHITE_ID}"
+        )
+
+    eff_border = border_size if border_size in ("none", "tiny", "normal", "large") else cur_border
+    eff_opacity = max(45, min(100, int(opacity))) if opacity is not None else (int(cur_opacity) if cur_opacity.isdigit() else 100)
+    eff_notch = forge_notch if forge_notch is not None else (cur_notch.lower() != "false")
+    eff_rail = accent_rail if accent_rail is not None else (cur_rail.lower() != "false")
+    eff_shadow = max(0, min(100, int(shadow_strength))) if shadow_strength is not None else (int(cur_shadow) if cur_shadow.isdigit() else 70)
+
+    if not dry_run:
+        write_kconfig("kwinrc", "org.kde.kdecoration2", "library", target_lib)
+        write_kconfig("kwinrc", "org.kde.kdecoration2", "theme", target_theme)
+        write_kconfig("noxforgerc", "Decoration", "BorderSize", eff_border)
+        write_kconfig("noxforgerc", "Decoration", "TitlebarOpacity", str(eff_opacity))
+        write_kconfig("noxforgerc", "Decoration", "ForgeNotchEnabled", "true" if eff_notch else "false")
+        write_kconfig("noxforgerc", "Decoration", "AccentRailEnabled", "true" if eff_rail else "false")
+        write_kconfig("noxforgerc", "Decoration", "ShadowStrength", str(eff_shadow))
+        write_kconfig("noxforgerc", "Decoration", "Variant", cur_profile)
+        notify_plasma_kwin()
+
+    return {
+        "status": "dry-run" if dry_run else ("fallback-aurorae" if fallback_used else "applied"),
+        "mode": chosen_mode,
+        "fallbackUsed": fallback_used,
+        "kdecoration3Available": plugin_path is not None,
+        "pluginPath": str(plugin_path) if plugin_path else None,
+        "library": target_lib,
+        "theme": target_theme,
+        "borderSize": eff_border,
+        "titlebarOpacity": eff_opacity,
+        "forgeNotchEnabled": eff_notch,
+        "accentRailEnabled": eff_rail,
+        "shadowStrength": eff_shadow,
+        "configPath": str(noxrc),
+        "dryRun": dry_run,
+    }
+
+
+def manage_applet(action: str = "status") -> dict[str, Any]:
+    """Inspect opt-in Plasma 6 Panel-Plasmoid installation without mutating panels."""
+    applet_id = "io.github.loofiboss.noxforge.applet"
+    data_home = get_xdg_data_home()
+    applet_candidates = [
+        ROOT / "plasma/plasmoids" / applet_id,
+        data_home / "plasma/plasmoids" / applet_id,
+        Path("/usr/local/share/plasma/plasmoids") / applet_id,
+        Path("/usr/share/plasma/plasmoids") / applet_id,
+    ]
+    found_applet = next((p for p in applet_candidates if (p / "metadata.json").is_file()), None)
+
+    qml_rel = "io/github/loofiboss/noxforge/applet/libnoxforgeappletplugin.so"
+    backend_candidates = [
+        Path("/usr/lib64/qt6/qml") / qml_rel,
+        Path("/usr/lib/qt6/qml") / qml_rel,
+        Path("/usr/local/lib64/qt6/qml") / qml_rel,
+        Path.home() / ".local/lib64/qt6/qml" / qml_rel,
+    ]
+    found_backend = next((p for p in backend_candidates if p.is_file()), None)
+
+    return {
+        "action": action,
+        "id": applet_id,
+        "installed": found_applet is not None,
+        "appletPath": str(found_applet) if found_applet else None,
+        "backendAvailable": found_backend is not None,
+        "backendPath": str(found_backend) if found_backend else None,
+        "optInOnly": True,
+        "installHint": "Right-click a Plasma panel -> Enter Edit Mode -> Add Widgets -> search 'NoxForge Quick Control'.",
+    }

@@ -939,3 +939,291 @@ def wayland_compositor_diagnostics(root: Path = Path("/")) -> dict[str, Any]:
         "targetPlasma": ">=6.8",
         "csdRuleEnabled": csd_enabled,
     }
+
+
+def kdecoration3_diagnostics(root: Path, active: dict[str, str]) -> dict[str, Any]:
+    """Audit native C++ KDecoration3 window decoration plugin discovery and active KWin binding."""
+    rel_name = "org.kde.kdecoration3/io.github.loofiboss.noxforge.so"
+    candidates: list[Path] = []
+    if root == Path("/"):
+        env_paths = [Path(p) for p in os.environ.get("QT_PLUGIN_PATH", "").split(":") if p]
+        candidates.extend(p / rel_name for p in env_paths)
+        candidates.extend(
+            [
+                Path.home() / ".local/lib64/qt6/plugins" / rel_name,
+                Path.home() / ".local/lib/qt6/plugins" / rel_name,
+                Path("/usr/local/lib64/qt6/plugins") / rel_name,
+                Path("/usr/local/lib/qt6/plugins") / rel_name,
+                Path("/usr/lib64/qt6/plugins") / rel_name,
+                Path("/usr/lib/qt6/plugins") / rel_name,
+            ]
+        )
+    else:
+        candidates.extend(
+            [
+                root / "usr/lib64/qt6/plugins" / rel_name,
+                root / "usr/lib/qt6/plugins" / rel_name,
+                root / "plugins" / rel_name,
+            ]
+        )
+
+    found: list[str] = []
+    seen: set[Path] = set()
+    for cand in candidates:
+        try:
+            resolved = cand.resolve()
+        except OSError:
+            resolved = cand
+        if scoped_file(cand, root) and resolved not in seen:
+            seen.add(resolved)
+            found.append(display_path(cand, root))
+
+    active_library = ""
+    active_theme = active.get("aurorae", "")
+    if root == Path("/"):
+        cfg_dir = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
+        kwin_cfg = read_config([cfg_dir / "kwinrc"])
+        if kwin_cfg.has_section("org.kde.kdecoration2"):
+            active_library = kwin_cfg.get("org.kde.kdecoration2", "library", fallback="").strip()
+            active_theme = kwin_cfg.get("org.kde.kdecoration2", "theme", fallback=active_theme).strip()
+
+    if active_library == "io.github.loofiboss.noxforge":
+        mode = "kdecoration3"
+    elif "aurorae" in active_library.lower() or active_theme.startswith("__aurorae__"):
+        mode = "aurorae"
+    else:
+        mode = "other"
+
+    available = bool(found)
+    if mode == "kdecoration3" and not available:
+        status = "missing-plugin"
+    elif available:
+        status = "ok"
+    else:
+        status = "aurorae-fallback"
+
+    return {
+        "status": status,
+        "pluginId": "io.github.loofiboss.noxforge",
+        "available": available,
+        "paths": found,
+        "shadowed": len(found) > 1,
+        "mode": mode,
+        "activeLibrary": active_library or None,
+        "activeTheme": active_theme or None,
+    }
+
+
+def union_coverage_diagnostics(roots: list[Path], root: Path) -> dict[str, Any]:
+    """Audit Plasma 6.8.4 Union 16-module CSS, vector masks, and RTL variants."""
+    expected_modules = (
+        "variables.css",
+        "defaults.css",
+        "global.css",
+        "application.css",
+        "button.css",
+        "tabs.css",
+        "delegate.css",
+        "text.css",
+        "check.css",
+        "popup.css",
+        "bars.css",
+        "kirigami.css",
+        "tables.css",
+        "calendar.css",
+        "widgets.css",
+        "style.css",
+    )
+    expected_images = ("checkmark.svg", "indeterminate.svg", "radio.svg")
+    search_bases = [root, *roots]
+
+    def _find_style(style_id: str) -> Path | None:
+        for base in search_bases:
+            cand = base / "union/styles" / style_id
+            if cand.is_dir() and (cand / "metadata.json").is_file():
+                return cand
+        return None
+
+    missing_modules: dict[str, list[str]] = {}
+    missing_images: dict[str, list[str]] = {}
+    found_styles: list[str] = []
+    for style_id in ("noxforge", "noxforge-obsidian"):
+        sdir = _find_style(style_id)
+        if not sdir:
+            missing_modules[style_id] = list(expected_modules)
+            missing_images[style_id] = list(expected_images)
+            continue
+        found_styles.append(style_id)
+        css_dir = sdir / "contents/css"
+        img_dir = sdir / "contents/images"
+        miss_m = [m for m in expected_modules if not (css_dir / m).is_file()]
+        miss_i = [i for i in expected_images if not (img_dir / i).is_file()]
+        if miss_m:
+            missing_modules[style_id] = miss_m
+        if miss_i:
+            missing_images[style_id] = miss_i
+
+    rtl_found: list[str] = []
+    for rtl_id in ("noxforge-rtl", "noxforge-obsidian-rtl"):
+        rdir = _find_style(rtl_id)
+        if rdir and (rdir / "contents/css/overrides.css").is_file():
+            rtl_found.append(rtl_id)
+
+    all_ok = (
+        len(found_styles) == 2
+        and not missing_modules
+        and not missing_images
+        and len(rtl_found) == 2
+    )
+    return {
+        "status": "ok" if all_ok else ("absent" if not found_styles else "incomplete"),
+        "engineTarget": "6.8.4",
+        "modulesExpected": len(expected_modules),
+        "stylesFound": found_styles,
+        "rtlVariantsFound": rtl_found,
+        "missingModules": missing_modules,
+        "missingImages": missing_images,
+    }
+
+
+def plasmoid_diagnostics(roots: list[Path], root: Path) -> dict[str, Any]:
+    """Audit the opt-in Plasma 6 Panel-Plasmoid and its pure Qt 6 QML backend plugin."""
+    applet_rel = "plasma/plasmoids/io.github.loofiboss.noxforge.applet"
+    applet_dir: Path | None = None
+    for base in [root, *roots]:
+        cand = base / applet_rel
+        if cand.is_dir() and (cand / "metadata.json").is_file():
+            applet_dir = cand
+            break
+
+    qml_rel = "io/github/loofiboss/noxforge/applet/libnoxforgeappletplugin.so"
+    backend_candidates = (
+        [
+            Path("/usr/lib64/qt6/qml") / qml_rel,
+            Path("/usr/lib/qt6/qml") / qml_rel,
+            Path("/usr/local/lib64/qt6/qml") / qml_rel,
+            Path.home() / ".local/lib64/qt6/qml" / qml_rel,
+        ]
+        if root == Path("/")
+        else [
+            root / "usr/lib64/qt6/qml" / qml_rel,
+            root / "usr/lib/qt6/qml" / qml_rel,
+            root / "qml" / qml_rel,
+        ]
+    )
+    backend_paths = [display_path(p, root) for p in backend_candidates if scoped_file(p, root)]
+
+    if not applet_dir:
+        return {
+            "status": "absent",
+            "id": "io.github.loofiboss.noxforge.applet",
+            "installed": False,
+            "path": None,
+            "version": None,
+            "backendAvailable": bool(backend_paths),
+            "backendPaths": backend_paths,
+            "symlinkFree": True,
+            "usesPlasma5Support": False,
+        }
+
+    version: str | None = None
+    try:
+        meta = json.loads((applet_dir / "metadata.json").read_text(encoding="utf-8"))
+        version = meta.get("KPlugin", {}).get("Version")
+    except (OSError, json.JSONDecodeError, AttributeError):
+        version = None
+
+    main_qml = applet_dir / "contents/ui/main.qml"
+    has_main = main_qml.is_file()
+    uses_p5 = False
+    if has_main:
+        try:
+            uses_p5 = "plasma5support" in main_qml.read_text(encoding="utf-8").lower()
+        except OSError:
+            uses_p5 = False
+    symlink_free = not any(p.is_symlink() for p in applet_dir.rglob("*"))
+    ok = has_main and symlink_free and not uses_p5
+    return {
+        "status": "ok" if ok else "incomplete",
+        "id": "io.github.loofiboss.noxforge.applet",
+        "installed": True,
+        "path": display_path(applet_dir, root),
+        "version": version,
+        "backendAvailable": bool(backend_paths),
+        "backendPaths": backend_paths,
+        "symlinkFree": symlink_free,
+        "usesPlasma5Support": uses_p5,
+    }
+
+
+def build_remediations(report: dict[str, Any]) -> list[dict[str, Any]]:
+    """Build machine-readable remediation entries for noxforge-ctl repair and Control Center v7."""
+    remediations: list[dict[str, Any]] = []
+
+    gtk_imp = report.get("gtkImportIntegrity", {})
+    if isinstance(gtk_imp, dict) and gtk_imp.get("status") not in ("ok", "not-applicable", "not-configured", None):
+        remediations.append(
+            {
+                "id": "gtk-import-order",
+                "severity": "warning",
+                "title": "Repair broken or misordered user GTK 3/4 @import directives",
+                "safeAutoFix": True,
+                "command": "noxforge-ctl repair --only gtk-import-order",
+            }
+        )
+
+    pal_sync = report.get("paletteSynchronization", {})
+    if isinstance(pal_sync, dict) and pal_sync.get("status") == "desynchronized":
+        remediations.append(
+            {
+                "id": "palette-sync",
+                "severity": "warning",
+                "title": "Align mixed Graphite and Obsidian active desktop surfaces",
+                "safeAutoFix": True,
+                "command": "noxforge-ctl repair --only palette-sync",
+            }
+        )
+
+    eco_state = report.get("ecosystemState", {})
+    if isinstance(eco_state, dict) and eco_state.get("configDrift"):
+        remediations.append(
+            {
+                "id": "ecosystem-drift",
+                "severity": "warning",
+                "title": f"Re-deploy drifted tracked Ecosystem v4 configs ({len(eco_state['configDrift'])} apps)",
+                "safeAutoFix": True,
+                "command": "noxforge-ctl repair --only ecosystem-drift",
+            }
+        )
+
+    flatpak_icons = report.get("flatpakIconAccess", {})
+    eco_info = report.get("ecosystem", {})
+    if (
+        isinstance(eco_info, dict)
+        and eco_info.get("flatpakThemesOverride") in ("ok", "configured")
+        and isinstance(flatpak_icons, dict)
+        and flatpak_icons.get("status") not in ("ok", "not-applicable", None)
+    ):
+        remediations.append(
+            {
+                "id": "flatpak-overrides",
+                "severity": "warning",
+                "title": "Restore missing read-only Flatpak icon/cursor/GTK filesystem overrides",
+                "safeAutoFix": True,
+                "command": "noxforge-ctl repair --only flatpak-overrides",
+            }
+        )
+
+    kdec = report.get("kdecoration3Status", {})
+    if isinstance(kdec, dict) and kdec.get("status") == "missing-plugin":
+        remediations.append(
+            {
+                "id": "decoration-fallback",
+                "severity": "error",
+                "title": "Switch KWin decoration from missing KDecoration3 plugin to Aurorae v2 fallback",
+                "safeAutoFix": True,
+                "command": "noxforge-ctl repair --only decoration-fallback",
+            }
+        )
+
+    return remediations

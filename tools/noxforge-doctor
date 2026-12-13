@@ -33,6 +33,7 @@ for _fallback in (
 from noxforge_lib.doctor_checks import (  # noqa: E402,F401
     _contrast_ratio,
     _relative_luminance,
+    build_remediations,
     custom_accent_contrast_diagnostics,
     day_night_timer_diagnostics,
     ecosystem_state_diagnostics,
@@ -44,13 +45,16 @@ from noxforge_lib.doctor_checks import (  # noqa: E402,F401
     icon_diagnostics,
     icon_level_matrix_diagnostics,
     inspect_ecosystem,
+    kdecoration3_diagnostics,
     kwin_blur_diagnostics,
     noxforge_core_diagnostics,
     output_scales,
     parse_kscreen_doctor,
+    plasmoid_diagnostics,
     qml_variant_drift_diagnostics,
     qt_style_loadable_diagnostics,
     reduced_motion_diagnostics,
+    union_coverage_diagnostics,
     union_style_diagnostics,
     version_coherence_diagnostics,
     wayland_compositor_diagnostics,
@@ -1107,7 +1111,7 @@ def build_report(root: Path) -> dict[str, Any]:
         next_action = "Installed edition is valid. Select NoxForge explicitly in System Settings if desired."
 
     report: dict[str, Any] = {
-        "schemaVersion": 14,
+        "schemaVersion": 15,
         "issues": issues,
         "status": "ok" if complete else "incomplete",
         "packageVersion": package_version(root),
@@ -1136,6 +1140,9 @@ def build_report(root: Path) -> dict[str, Any]:
         "gtkImportIntegrity": gtk_import_integrity_diagnostics(root),
         "ecosystemState": ecosystem_state_diagnostics(root),
         "unionStyleStatus": union_style_diagnostics(roots, active, root),
+        "unionStyleCoverage": union_coverage_diagnostics(roots, root),
+        "kdecoration3Status": kdecoration3_diagnostics(root, active),
+        "plasmoidStatus": plasmoid_diagnostics(roots, root),
         "waylandCompositor": wayland_compositor_diagnostics(root),
         "qtStyleLoadable": qt_style_loadable_diagnostics(plugins, root),
         "kwinBlurStatus": kwin_blur_diagnostics(root),
@@ -1151,6 +1158,7 @@ def build_report(root: Path) -> dict[str, Any]:
         },
     }
     report["active"] = active
+    report["remediations"] = build_remediations(report)
     return report
 
 

@@ -266,7 +266,7 @@ class NoxForgeV20ContractsTests(unittest.TestCase):
                     dirs_exist_ok=True,
                 )
             report = doctor_fn["build_report"](root)
-            self.assertIn(report["schemaVersion"], (13, 14))
+            self.assertIn(report["schemaVersion"], (13, 14, 15))
             self.assertEqual(report["status"], "ok")
             matrix = report.get("iconLevelMatrix", {})
             self.assertEqual(matrix.get("status"), "ok")

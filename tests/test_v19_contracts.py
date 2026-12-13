@@ -175,7 +175,7 @@ class NoxForgeV19ContractsTests(unittest.TestCase):
             root = Path(temp)
             stage_complete(root)
             report = doctor_fn["build_report"](root)
-            self.assertIn(report["schemaVersion"], (12, 13, 14))
+            self.assertIn(report["schemaVersion"], (12, 13, 14, 15))
             self.assertEqual(report["status"], "ok")
             self.assertIn("unionStyleStatus", report)
             self.assertIn("waylandCompositor", report)

@@ -225,6 +225,35 @@ class ProfileAccentTab(OperationTab):
         u_layout.addLayout(u_bot)
         layout.addWidget(self.union_group)
 
+        # Native C++ KDecoration3 & Panel-Plasmoid Section (V22)
+        self.deco_group = QtWidgets.QGroupBox("Native KDecoration3 Window Engine && Plasma 6 Panel-Plasmoid (v22)")
+        d_layout = QtWidgets.QVBoxLayout(self.deco_group)
+        d_top = QtWidgets.QHBoxLayout()
+        self.deco_status_lbl = QtWidgets.QLabel("Decoration Engine: Checking…")
+        self.deco_status_lbl.setStyleSheet("color: #22D3EE; font-weight: 600;")
+        self.btn_deco_kdec3 = QtWidgets.QPushButton("Native KDecoration3")
+        self.btn_deco_kdec3.setAccessibleName("Use Native KDecoration3 Window Decoration")
+        self.btn_deco_kdec3.clicked.connect(lambda: self.apply_decoration_mode("kdecoration"))
+        self.btn_deco_aurorae = QtWidgets.QPushButton("Aurorae v2 Fallback")
+        self.btn_deco_aurorae.setAccessibleName("Use Aurorae v2 Window Decoration")
+        self.btn_deco_aurorae.clicked.connect(lambda: self.apply_decoration_mode("aurorae"))
+        self.deco_border_combo = QtWidgets.QComboBox()
+        self.deco_border_combo.setAccessibleName("KDecoration3 Border Size")
+        for label, key in (("Tiny (1 px)", "tiny"), ("None (0 px)", "none"), ("Normal (2 px)", "normal"), ("Large (4 px)", "large")):
+            self.deco_border_combo.addItem(label, key)
+        self.deco_border_combo.currentIndexChanged.connect(self.apply_decoration_border)
+        d_top.addWidget(self.deco_status_lbl, stretch=1)
+        d_top.addWidget(self.deco_border_combo)
+        d_top.addWidget(self.btn_deco_kdec3)
+        d_top.addWidget(self.btn_deco_aurorae)
+        d_layout.addLayout(d_top)
+
+        self.applet_status_lbl = QtWidgets.QLabel("Panel-Plasmoid (Opt-in): Checking…")
+        self.applet_status_lbl.setWordWrap(True)
+        self.applet_status_lbl.setStyleSheet("color: #A6B4B9; font-size: 11px;")
+        d_layout.addWidget(self.applet_status_lbl)
+        layout.addWidget(self.deco_group)
+
         # Live Icon & Kinetic Motion Preview Section
         # Kinetic Icon & Level Studio + Motion Preview
         preview_group = QtWidgets.QGroupBox(f"Kinetic Icon && Level Studio (v{APP_VERSION} Adaptive Vector Suite)")
@@ -762,6 +791,31 @@ class ProfileAccentTab(OperationTab):
             self.chk_kwin_csd.setChecked(bool(csd_info.get("enabled", False)))
             self.chk_kwin_csd.blockSignals(False)
 
+        if hasattr(noxforge_ctl, "manage_decoration") and hasattr(self, "deco_status_lbl"):
+            deco_info = noxforge_ctl.manage_decoration("status", profile=profile)
+            d_mode = str(deco_info.get("mode", "aurorae")).upper()
+            kdec_avail = bool(deco_info.get("kdecoration3Available", False))
+            self.deco_status_lbl.setText(
+                f"Decoration: ● {d_mode} ({'KDecoration3 plugin ready' if kdec_avail else 'Aurorae v2 portable mode'})"
+            )
+            self.deco_status_lbl.setStyleSheet(
+                f"color: {'#A3FF47' if d_mode == 'KDECORATION3' else '#22D3EE'}; font-weight: 600;"
+            )
+            b_idx = self.deco_border_combo.findData(deco_info.get("borderSize", "tiny"))
+            if b_idx >= 0:
+                self.deco_border_combo.blockSignals(True)
+                self.deco_border_combo.setCurrentIndex(b_idx)
+                self.deco_border_combo.blockSignals(False)
+
+        if hasattr(noxforge_ctl, "manage_applet") and hasattr(self, "applet_status_lbl"):
+            ap = noxforge_ctl.manage_applet("status")
+            installed = bool(ap.get("installed"))
+            backend = bool(ap.get("backendAvailable"))
+            self.applet_status_lbl.setText(
+                f"Panel-Plasmoid (Opt-in): {'● Installed' if installed else '○ Not installed'} | "
+                f"Qt 6 Backend: {'● Ready' if backend else '○ Pending system install'} — {ap.get('installHint', '')}"
+            )
+
         if hasattr(self, "preview_badges"):
             for img_lbl, _, svg_path in self.preview_badges:
                 if svg_path.is_file():
@@ -1051,6 +1105,36 @@ class ProfileAccentTab(OperationTab):
         self.run_operation(
             "Updating Day/Night schedule…",
             partial(noxforge_ctl.manage_schedule, action, day_time=dt, night_time=nt),
+            done,
+            self.refresh_after_error,
+        )
+
+    def apply_decoration_mode(self, mode: str) -> None:
+        border = str(self.deco_border_combo.currentData() or "tiny")
+
+        def done(res: dict[str, Any]) -> None:
+            self.refresh_state()
+            self.statusChanged.emit(
+                f"Decoration updated: {res.get('mode', mode).upper()} ({res.get('status', 'ok')})"
+            )
+
+        self.run_operation(
+            f"Switching decoration to {mode}…",
+            partial(noxforge_ctl.manage_decoration, mode=mode, border_size=border),
+            done,
+            self.refresh_after_error,
+        )
+
+    def apply_decoration_border(self) -> None:
+        border = str(self.deco_border_combo.currentData() or "tiny")
+
+        def done(res: dict[str, Any]) -> None:
+            self.refresh_state()
+            self.statusChanged.emit(f"Decoration border set to {res.get('borderSize', border)}")
+
+        self.run_operation(
+            f"Updating decoration border ({border})…",
+            partial(noxforge_ctl.manage_decoration, mode="status", border_size=border),
             done,
             self.refresh_after_error,
         )

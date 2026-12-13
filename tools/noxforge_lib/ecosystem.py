@@ -372,11 +372,13 @@ SUPPORTED_ECOSYSTEM_APPS: dict[str, dict[str, Any]] = {
 
 
 def render_ecosystem_content(raw_text: str, profile: str, accent_hex: str) -> str:
-    """Inject active profile surface and accent palette into a deployed ecosystem file."""
+    """Inject active profile surface and full 6-accent palette into a deployed ecosystem file."""
     is_obsidian = profile.strip().lower() == "obsidian"
     pal = resolve_accent_palette(accent_hex, is_obsidian=is_obsidian)
     acc = pal["accent"]
     acc_pressed = pal["accentPressed"]
+    acc_soft = pal.get("accentSoft", pal["surfaceSelected"])
+    acc_muted = pal.get("accentMuted", acc_pressed)
     surf_sel = pal["surfaceSelected"]
 
     text = raw_text
@@ -384,10 +386,14 @@ def render_ecosystem_content(raw_text: str, profile: str, accent_hex: str) -> st
         text = text.replace("#A3FF47", acc).replace("#a3ff47", acc.lower())
         text = text.replace("A3FF47", acc.lstrip("#")).replace("a3ff47", acc.lstrip("#").lower())
         text = text.replace("#82D936", acc_pressed).replace("#82d936", acc_pressed.lower())
+        text = text.replace("#243528", acc_soft).replace("#243528".lower(), acc_soft.lower())
+        text = text.replace("#71994F", acc_muted).replace("#71994f", acc_muted.lower())
         text = text.replace("#223429", surf_sel).replace("#192D1E", surf_sel)
+        text = text.replace("#223429".lower(), surf_sel.lower()).replace("#192d1e", surf_sel.lower())
         r, g, b = noxforge_core.hex_to_rgb_tuple(acc)
         text = text.replace("38;2;163;255;71", f"38;2;{r};{g};{b}")
         text = text.replace("163,255,71", f"{r},{g},{b}")
+        text = text.replace("163, 255, 71", f"{r}, {g}, {b}")
     return text
 
 
@@ -427,7 +433,14 @@ def _deploy_tracked_file(
     dst_file.parent.mkdir(parents=True, exist_ok=True)
     if record_ownership is not None:
         record_ownership(ownership)
-    dst_file.write_text(rendered, encoding="utf-8")
+    tmp_file = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=dst_file.parent, delete=False)
+    tmp_path = Path(tmp_file.name)
+    try:
+        with tmp_file:
+            tmp_file.write(rendered)
+        tmp_path.replace(dst_file)
+    finally:
+        tmp_path.unlink(missing_ok=True)
     return ownership
 
 

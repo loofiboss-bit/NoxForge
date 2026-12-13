@@ -125,12 +125,18 @@ class EcosystemTab(OperationTab):
         self.btn_restore_all.setMinimumHeight(36)
         self.btn_restore_all.clicked.connect(self.restore_all_backups)
 
+        self.btn_repair_drift = QtWidgets.QPushButton("Repair Drifted Configs")
+        self.btn_repair_drift.setAccessibleName("Repair Drifted Ecosystem Configs")
+        self.btn_repair_drift.setMinimumHeight(36)
+        self.btn_repair_drift.clicked.connect(self.repair_ecosystem_drift)
+
         self.btn_refresh = QtWidgets.QPushButton("Refresh Status")
         self.btn_refresh.setMinimumHeight(36)
         self.btn_refresh.clicked.connect(self.refresh_table)
 
         btn_row.addWidget(self.btn_apply_all)
         btn_row.addWidget(self.btn_restore_all)
+        btn_row.addWidget(self.btn_repair_drift)
         btn_row.addWidget(self.btn_refresh)
         btn_row.addStretch()
         layout.addLayout(btn_row)
@@ -160,6 +166,15 @@ class EcosystemTab(OperationTab):
             "Updating Flatpak override…",
             partial(noxforge_ctl.manage_flatpak, action),
             lambda res: self.show_ecosystem_result(f"Flatpak override {action}: {res.get('status')}"),
+        )
+
+    def repair_ecosystem_drift(self) -> None:
+        self.run_operation(
+            "Repairing drifted ecosystem configs…",
+            partial(noxforge_ctl.run_repairs, only=["ecosystem-drift"], dry_run=False),
+            lambda res: self.show_ecosystem_result(
+                f"Ecosystem drift repair: {res.get('status')} ({len(res.get('applied', []))} action(s))"
+            ),
         )
 
     def refresh_table(self) -> None:
