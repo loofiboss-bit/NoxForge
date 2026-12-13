@@ -1,0 +1,24 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "NoxForge Contributors"
+            }
+        ],
+        "Description": "Native Qt 6 / KDecoration3 window decoration with Forge Notch chamfer and live Graphite/Obsidian palette sync",
+        "EnabledByDefault": true,
+        "Id": "io.github.loofiboss.noxforge",
+        "License": "MIT",
+        "Name": "NoxForge",
+        "Version": "22.0.0"
+    },
+    "org.kde.kdecoration3": {
+        "blur": false,
+        "kcmodule": false,
+        "recommendedBorderSize": "Tiny",
+        "styles": [
+            "titled"
+        ],
+        "themes": true
+    }
+}

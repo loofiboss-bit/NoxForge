@@ -69,22 +69,34 @@ def _assert_safe_tree(root: Path) -> None:
             raise ValueError(f"unsafe package path: {relative}")
 
 
-def _rewrite_edition_defaults(root: Path, manifest: dict, edition: str) -> None:
+def _rewrite_edition_defaults(root: Path, manifest: dict, edition: str, *, obsidian: bool = False) -> None:
     defaults = root / "contents/defaults"
     if defaults.is_file():
         try:
-            widget_style = manifest["editions"][edition]["widgetStyle"]
+            edition_cfg = manifest["editions"][edition]
+            widget_style = edition_cfg["widgetStyle"]
         except (KeyError, TypeError) as error:
             raise ValueError(f"edition {edition!r} has no widgetStyle contract") from error
         if widget_style not in {"Breeze", "NoxForge"}:
             raise ValueError(f"unsupported widgetStyle for {edition}: {widget_style}")
+        deco_cfg = edition_cfg.get("windowDecoration", {})
+        deco_library = deco_cfg.get("library")
+        deco_theme = deco_cfg.get("themeObsidian" if obsidian else "theme")
         text = defaults.read_text(encoding="utf-8")
         lines = text.splitlines()
         replaced = False
+        in_kdec_section = False
         for index, line in enumerate(lines):
+            stripped = line.strip()
+            if stripped.startswith("[") and stripped.endswith("]"):
+                in_kdec_section = stripped == "[kwinrc][org.kde.kdecoration2]"
             if line.startswith("widgetStyle="):
                 lines[index] = f"widgetStyle={widget_style}"
                 replaced = True
+            elif in_kdec_section and deco_library and line.startswith("library="):
+                lines[index] = f"library={deco_library}"
+            elif in_kdec_section and deco_theme and line.startswith("theme="):
+                lines[index] = f"theme={deco_theme}"
         if not replaced:
             lines.append(f"widgetStyle={widget_style}")
         defaults.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
@@ -123,10 +135,10 @@ def assemble_package(package: str, staging: Path, manifest: dict, *, edition: st
     }[package]
     if package == "global-theme":
         _copy_tree(ROOT / "look-and-feel/io.github.loofiboss.noxforge.desktop", staging)
-        _rewrite_edition_defaults(staging, manifest, edition)
+        _rewrite_edition_defaults(staging, manifest, edition, obsidian=False)
     elif package == "global-theme-obsidian":
         _copy_tree(ROOT / "look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop", staging)
-        _rewrite_edition_defaults(staging, manifest, edition)
+        _rewrite_edition_defaults(staging, manifest, edition, obsidian=True)
     elif package == "plasma-style":
         _copy_tree(ROOT / "plasma/desktoptheme/io.github.loofiboss.noxforge.desktop", staging)
     elif package == "plasma-style-obsidian":

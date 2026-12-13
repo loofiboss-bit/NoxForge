@@ -15,7 +15,10 @@ URL:            https://github.com/loofiboss-bit/NoxForge
 Source0:        %{url}/releases/download/v%{upstream_version}/noxforge-%{upstream_version}-source.tar.xz
 
 BuildRequires:  cmake >= 3.24
+BuildRequires:  extra-cmake-modules
 BuildRequires:  gcc-c++
+BuildRequires:  kdecoration-devel
+BuildRequires:  kf6-kcoreaddons-devel
 BuildRequires:  kf6-kirigami
 BuildRequires:  ninja-build
 BuildRequires:  qt6-qtbase-devel >= 6.7
@@ -44,7 +47,7 @@ display managers.
 %autosetup -n NoxForge-%{upstream_version}
 
 %build
-%cmake -GNinja -DCMAKE_BUILD_TYPE=Release
+%cmake -GNinja -DCMAKE_BUILD_TYPE=Release -DNOXFORGE_BUILD_KDECORATION=ON
 %cmake_build
 
 %install
@@ -63,6 +66,7 @@ display managers.
 %{_mandir}/man1/noxforge-opacity.1*
 %{_mandir}/man1/noxforge-ctl.1*
 %{_qt6_plugindir}/styles/libnoxforge6.so
+%{_qt6_plugindir}/org.kde.kdecoration3/io.github.loofiboss.noxforge.so
 %{_datadir}/applications/io.github.loofiboss.noxforge.opacity.desktop
 %{_datadir}/applications/io.github.loofiboss.noxforge.controlcenter.desktop
 %{_datadir}/icons/hicolor/scalable/apps/io.github.loofiboss.noxforge.opacity.svg

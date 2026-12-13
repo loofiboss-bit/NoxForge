@@ -65,6 +65,8 @@ while IFS= read -r installed_path || [[ -n "${installed_path}" ]]; do
     case "${installed_path}" in
         /usr/lib/qt6/plugins/styles/libnoxforge6.so|\
         /usr/lib64/qt6/plugins/styles/libnoxforge6.so|\
+        /usr/lib/qt6/plugins/org.kde.kdecoration3/io.github.loofiboss.noxforge.so|\
+        /usr/lib64/qt6/plugins/org.kde.kdecoration3/io.github.loofiboss.noxforge.so|\
         /usr/share/color-schemes/NoxForgeDark.colors|\
         /usr/share/color-schemes/NoxForgeObsidian.colors|\
         /usr/share/konsole/NoxForge.colorscheme|\

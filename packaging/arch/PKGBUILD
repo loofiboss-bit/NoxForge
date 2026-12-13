@@ -5,8 +5,8 @@ pkgdesc='True Obsidian OLED Parity & Dual-Stack Architecture for Fedora and Arch
 arch=('x86_64')
 url='https://github.com/loofiboss-bit/NoxForge'
 license=('MIT')
-depends=('breeze-icons' 'kwin' 'plasma-workspace' 'qt6-base')
-makedepends=('cmake' 'ninja' 'python' 'qt6-declarative' 'kirigami')
+depends=('breeze-icons' 'kdecoration' 'kcoreaddons' 'kwin' 'plasma-workspace' 'qt6-base')
+makedepends=('cmake' 'extra-cmake-modules' 'ninja' 'python' 'qt6-declarative' 'kirigami')
 optdepends=(
   'sddm: qualified NoxForge custom login-screen compatibility'
   'plasma-union: KDE Plasma 6.8 Union CSS/QQuick style engine integration'
@@ -17,7 +17,8 @@ sha256sums=('10c4747eaa279e188363d5abe1c56fa3c6629c5f55324e45e6c6875764e09647')
 build() {
   cmake -S "NoxForge-${pkgver}" -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX=/usr
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DNOXFORGE_BUILD_KDECORATION=ON
   cmake --build build
 }
 

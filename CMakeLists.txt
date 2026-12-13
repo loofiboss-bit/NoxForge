@@ -25,6 +25,8 @@ find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui Qml Quick Test Widgets)
 
 option(NOXFORGE_ENABLE_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
 option(NOXFORGE_BUILD_LIVE_INPUT "Build the bounded libei live-qualification helper" OFF)
+set(NOXFORGE_BUILD_KDECORATION "AUTO" CACHE STRING "Build native KDecoration3 plugin (AUTO, ON, OFF)")
+set_property(CACHE NOXFORGE_BUILD_KDECORATION PROPERTY STRINGS AUTO ON OFF)
 
 if(NOXFORGE_BUILD_LIVE_INPUT)
     find_package(Qt6 6.7 REQUIRED COMPONENTS DBus)
@@ -72,6 +74,73 @@ set_target_properties(noxforge_style PROPERTIES
     OUTPUT_NAME "noxforge6"
 )
 
+set(NOXFORGE_KDECORATION_BUILT OFF)
+if(NOT NOXFORGE_BUILD_KDECORATION STREQUAL "OFF")
+    find_package(KDecoration3 QUIET)
+    find_package(KF6CoreAddons QUIET)
+    if(NOXFORGE_BUILD_KDECORATION STREQUAL "ON" AND (NOT KDecoration3_FOUND OR NOT KF6CoreAddons_FOUND))
+        message(FATAL_ERROR "NOXFORGE_BUILD_KDECORATION=ON requires KDecoration3 and KF6::CoreAddons")
+    endif()
+    if(KDecoration3_FOUND AND KF6CoreAddons_FOUND)
+        set(NOXFORGE_KDECORATION_BUILT ON)
+        set(NOXFORGE_DECORATION_SOURCES
+            src/style/noxforgepalette.h
+            src/decoration/noxforgedecorationconfig.h
+            src/decoration/noxforgedecorationconfig.cpp
+            src/decoration/noxforgedecorationbutton.h
+            src/decoration/noxforgedecorationbutton.cpp
+            src/decoration/noxforgedecoration.h
+            src/decoration/noxforgedecoration.cpp
+            src/decoration/noxforgedecorationplugin.cpp
+            src/decoration/noxforgedecoration.json
+        )
+        set(NOXFORGE_DECORATION_BUILD_ID_INPUT
+            "NoxForgeDecoration-${NOXFORGE_PUBLIC_VERSION}|${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}|Qt-${Qt6_VERSION}|${CMAKE_CXX_FLAGS}|${CMAKE_CXX_FLAGS_RELEASE}|${CMAKE_SHARED_LINKER_FLAGS}"
+        )
+        foreach(source IN LISTS NOXFORGE_DECORATION_SOURCES)
+            file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/${source}" source_sha256)
+            string(APPEND NOXFORGE_DECORATION_BUILD_ID_INPUT "|${source}:${source_sha256}")
+        endforeach()
+        string(SHA1 NOXFORGE_DECORATION_BUILD_ID "${NOXFORGE_DECORATION_BUILD_ID_INPUT}")
+
+        add_library(noxforge_decoration MODULE ${NOXFORGE_DECORATION_SOURCES})
+        target_include_directories(noxforge_decoration PRIVATE src/style src/decoration)
+        target_link_libraries(noxforge_decoration PRIVATE
+            Qt6::Core
+            Qt6::Gui
+            KDecoration3::KDecoration
+            KF6::CoreAddons
+        )
+        target_compile_definitions(noxforge_decoration PRIVATE QT_NO_KEYWORDS)
+        if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+            target_link_options(noxforge_decoration PRIVATE "-Wl,--build-id=0x${NOXFORGE_DECORATION_BUILD_ID}")
+        endif()
+        set_target_properties(noxforge_decoration PROPERTIES
+            LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/org.kde.kdecoration3"
+            PREFIX ""
+            OUTPUT_NAME "io.github.loofiboss.noxforge"
+        )
+
+        add_executable(noxforge_kdecoration3_probe
+            tests/qt/kdecoration3_probe.cpp
+            src/style/noxforgepalette.h
+            src/decoration/noxforgedecorationconfig.h
+            src/decoration/noxforgedecorationconfig.cpp
+            src/decoration/noxforgedecorationbutton.h
+            src/decoration/noxforgedecorationbutton.cpp
+            src/decoration/noxforgedecoration.h
+            src/decoration/noxforgedecoration.cpp
+        )
+        target_include_directories(noxforge_kdecoration3_probe PRIVATE src/style src/decoration)
+        target_link_libraries(noxforge_kdecoration3_probe PRIVATE
+            Qt6::Core
+            Qt6::Gui
+            KDecoration3::KDecoration
+        )
+        target_compile_definitions(noxforge_kdecoration3_probe PRIVATE QT_NO_KEYWORDS)
+    endif()
+endif()
+
 add_executable(noxforge_style_probe tests/qt/style_probe.cpp)
 target_link_libraries(noxforge_style_probe PRIVATE Qt6::Core Qt6::Widgets)
 
@@ -116,6 +185,12 @@ if(NOXFORGE_ENABLE_SANITIZERS)
         target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
         target_link_options(${target} PRIVATE -fsanitize=address,undefined)
     endforeach()
+    if(NOXFORGE_KDECORATION_BUILT)
+        foreach(target noxforge_decoration noxforge_kdecoration3_probe)
+            target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+            target_link_options(${target} PRIVATE -fsanitize=address,undefined)
+        endforeach()
+    endif()
 endif()
 
 add_executable(noxforge_widget_gallery tools/widget_gallery.cpp)
@@ -142,6 +217,15 @@ enable_testing()
 add_test(NAME style-plugin-discovery COMMAND noxforge_style_probe)
 set_tests_properties(style-plugin-discovery PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins")
+
+if(NOXFORGE_KDECORATION_BUILT)
+    add_test(
+        NAME kdecoration3-plugin-and-config
+        COMMAND noxforge_kdecoration3_probe "$<TARGET_FILE:noxforge_decoration>"
+    )
+    set_tests_properties(kdecoration3-plugin-and-config PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins")
+endif()
 
 function(add_noxforge_menu_test name scale variant)
     add_test(NAME ${name} COMMAND noxforge_menu_probe ${ARGN})
@@ -354,6 +438,11 @@ include(GNUInstallDirs)
 install(TARGETS noxforge_style
     LIBRARY DESTINATION "${QT6_INSTALL_PLUGINS}/styles"
 )
+if(NOXFORGE_KDECORATION_BUILT)
+    install(TARGETS noxforge_decoration
+        LIBRARY DESTINATION "${QT6_INSTALL_PLUGINS}/org.kde.kdecoration3"
+    )
+endif()
 
 set(NOXFORGE_THEME_ID "io.github.loofiboss.noxforge.desktop")
 set(NOXFORGE_OBSIDIAN_THEME_ID "io.github.loofiboss.noxforge.obsidian.desktop")
