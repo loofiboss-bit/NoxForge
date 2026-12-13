@@ -350,6 +350,22 @@ def qml_tokens(tokens: dict[str, object], variant: str = "standard") -> str:
     color_lines = "\n".join(
         f'    readonly property color {name}: "{value}"' for name, value in colors.items()
     )
+    obsidian_colors = tokens.get("colorsObsidian", colors)
+    assert isinstance(obsidian_colors, dict)
+    obsidian_keys = (
+        ("obsidianBackground", "background"),
+        ("obsidianSurfaceSunken", "surfaceSunken"),
+        ("obsidianSurface", "surface"),
+        ("obsidianSurfaceRaised", "surfaceRaised"),
+        ("obsidianSurfaceOverlay", "surfaceOverlay"),
+        ("obsidianSurfaceHover", "surfaceHover"),
+        ("obsidianSurfaceSelected", "surfaceSelected"),
+        ("obsidianAccentInk", "accentInk"),
+    )
+    obsidian_color_lines = "\n".join(
+        f'    readonly property color {prop}: "{obsidian_colors[key]}"'
+        for prop, key in obsidian_keys
+    )
     raw_accents = tokens.get("accents", {})
     accents_map = {
         key: {"name": str(entry.get("name", key)), "accent": str(entry["accent"])}
@@ -362,6 +378,7 @@ import QtQuick 2.15
 
 QtObject {{
 {color_lines}
+{obsidian_color_lines}
     readonly property var accents: ({json.dumps(accents_map, ensure_ascii=True, sort_keys=True)})
     readonly property int radius: {geometry["cornerRadius"]}
     readonly property int compactRadius: {geometry["compactRadius"]}

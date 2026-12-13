@@ -106,7 +106,19 @@ def validate_union_css_contracts() -> None:
     expected_images = ("checkmark.svg", "indeterminate.svg", "radio.svg")
     union_root = ROOT / "union/styles"
 
+    defined_vars_by_style: dict[str, set[str]] = {}
     for style_id in ("noxforge", "noxforge-obsidian"):
+        base_meta_path = union_root / style_id / "metadata.json"
+        if not base_meta_path.is_file():
+            raise ValidationError(f"Missing Union metadata: {base_meta_path.relative_to(ROOT)}")
+        base_meta = json.loads(base_meta_path.read_text(encoding="utf-8"))
+        if (
+            base_meta.get("input-type") != "css"
+            or base_meta.get("input-version") != 1
+            or not base_meta.get("name")
+            or not base_meta.get("version")
+        ):
+            raise ValidationError(f"Invalid Union base metadata in {style_id}")
         style_dir = union_root / style_id / "contents/css"
         style_css = style_dir / "style.css"
         if not style_css.is_file():
@@ -145,6 +157,7 @@ def validate_union_css_contracts() -> None:
         unresolved = sorted({var for _, var in used_vars if var not in defined_vars})
         if unresolved:
             raise ValidationError(f"Unresolved Union CSS custom properties in {style_id}: {unresolved}")
+        defined_vars_by_style[style_id] = defined_vars
 
         vars_css = (style_dir / "variables.css").read_text(encoding="utf-8")
         if 'custom-color("kcolorscheme"' not in vars_css:
@@ -171,6 +184,8 @@ def validate_union_css_contracts() -> None:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         if meta.get("hidden") is not True or meta.get("input-type") != "css":
             raise ValidationError(f"Invalid Union RTL metadata in {rtl_id}")
+        rtl_defined = set(defined_vars_by_style[base_id])
+        rtl_used: list[tuple[str, str]] = []
         for css_name in ("style.css", "overrides.css"):
             css_path = rtl_dir / "contents/css" / css_name
             if not css_path.is_file():
@@ -178,10 +193,21 @@ def validate_union_css_contracts() -> None:
             text = css_path.read_text(encoding="utf-8")
             rel = css_path.relative_to(ROOT).as_posix()
             _check_balanced_braces(text, rel)
-            for match in _IMPORT_RE.finditer(_strip_css_comments(text)):
+            stripped = _strip_css_comments(text)
+            if re.search(r"\btransition\s*:", stripped):
+                raise ValidationError(f"Unsupported Plasma 6.8.4 Union CSS property 'transition' in {rel}")
+            if re.search(r"\bborder-radius\s*:[^;]*%", stripped):
+                raise ValidationError(f"Unsupported percentage border-radius in Plasma 6.8.4 Union CSS ({rel}; use px)")
+            for match in _IMPORT_RE.finditer(stripped):
                 target = (css_path.parent / match.group(1)).resolve()
                 if not target.is_file():
                     raise ValidationError(f"Broken Union RTL @import {match.group(1)!r} in {rel}")
+            rtl_defined.update(m.group(1) for m in _VAR_DEF_RE.finditer(stripped))
+            for m in _VAR_USE_RE.finditer(stripped):
+                rtl_used.append((rel, m.group(1)))
+        rtl_unresolved = sorted({var for _, var in rtl_used if var not in rtl_defined})
+        if rtl_unresolved:
+            raise ValidationError(f"Unresolved Union RTL CSS custom properties in {rtl_id}: {rtl_unresolved}")
         rtl_style = (rtl_dir / "contents/css/style.css").read_text(encoding="utf-8")
         if f'../../../{base_id}/contents/css/style.css' not in rtl_style:
             raise ValidationError(f"{rtl_id}/contents/css/style.css must import {base_id}")

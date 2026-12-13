@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import json
 
+from .core_tokens import _variant_colors
+
 
 def kate_syntax_theme(tokens: dict[str, object], variant: str = "standard") -> str:
     syntax = tokens["syntax"][variant]
-    colors = tokens["colors"]
-    obsidian_colors = tokens["variants"]["obsidian"]
-    version = str(tokens.get("version", "21.0.0"))
-    bg = obsidian_colors["background"] if variant == "obsidian" else colors["background"]
-    surface = obsidian_colors["surface"] if variant == "obsidian" else colors["surface"]
-    surface_sunken = obsidian_colors["surfaceSunken"] if variant == "obsidian" else colors["surfaceSunken"]
-    surface_raised = obsidian_colors["surfaceRaised"] if variant == "obsidian" else colors["surfaceRaised"]
-    surface_selected = obsidian_colors["surfaceSelected"] if variant == "obsidian" else colors["surfaceSelected"]
+    colors, _ = _variant_colors(tokens, variant)
+    version = str(tokens.get("version", "22.0.0"))
+    bg = colors["background"]
+    surface = colors["surface"]
+    surface_sunken = colors["surfaceSunken"]
+    surface_raised = colors["surfaceRaised"]
+    surface_selected = colors["surfaceSelected"]
     name = "NoxForgeObsidian" if variant == "obsidian" else "NoxForge"
 
     theme_data = {

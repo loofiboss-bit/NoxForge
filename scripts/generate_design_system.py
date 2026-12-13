@@ -22,7 +22,6 @@ from noxforge_gen import (  # noqa: E402,F401
     THEME_ID,
     THEME_OBSIDIAN_ID,
     TOKENS_PATH,
-    _variant_colors,
     alacritty_theme,
     bat_tmtheme,
     brand_lockup,

@@ -35,7 +35,7 @@ ACCENT_COLORS: dict[str, str] = {
 ACCENT_PRESSED: dict[str, str] = {
     "lime": "#82D936",
     "cyan": "#06B6D4",
-    "violet": "#8B5CF6",
+    "violet": "#9470FA",
     "amber": "#F59E0B",
     "crimson": "#FB758B",
     "ice": "#60A5FA",

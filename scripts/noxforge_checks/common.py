@@ -12,6 +12,7 @@ import defusedxml.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 THEME_ID = "io.github.loofiboss.noxforge.desktop"
+THEME_OBSIDIAN_ID = "io.github.loofiboss.noxforge.obsidian.desktop"
 REPOSITORY_URL = "https://github.com/loofiboss-bit/NoxForge"
 V6_RELEASE_VERSION = "6.0.0"
 SEMVER = re.compile(

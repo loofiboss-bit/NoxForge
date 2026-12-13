@@ -17,6 +17,7 @@ from .common import (
     POSITIONS,
     ROOT,
     THEME_ID,
+    THEME_OBSIDIAN_ID,
     ValidationError,
     frame_base_paint,
     load_colors,
@@ -164,14 +165,24 @@ def validate_plasma_style() -> None:
     ]
     if missing_icon_sheets:
         raise ValidationError(f"Plasma desktoptheme icon sheets missing: {missing_icon_sheets}")
-    if len(list(theme.rglob("*.svg"))) < 64:
-        raise ValidationError("Plasma Style requires the complete generated SVG asset set")
-    for path in sorted(theme.rglob("*.svg")):
-        text = path.read_text(encoding="utf-8")
-        if 'id="current-color-scheme"' not in text or "ColorScheme-Highlight" not in text:
-            raise ValidationError(f"{path.relative_to(ROOT)} does not use Plasma color classes")
-        if "filter=" in text:
-            raise ValidationError(f"{path.relative_to(ROOT)} uses unsupported runtime SVG filters")
+    for variant_name, check_theme in (("standard", theme), ("obsidian", obsidian_theme)):
+        missing_var_widgets = [name for name in widget_families if not (check_theme / f"widgets/{name}.svg").is_file()]
+        missing_var_weather = [name for name in weather_families if not (check_theme / f"weather/{name}.svg").is_file()]
+        if missing_var_widgets or missing_var_weather:
+            raise ValidationError(f"Plasma {variant_name} asset families are incomplete: {missing_var_widgets + missing_var_weather}")
+        if len(list(check_theme.rglob("*.svg"))) < 64:
+            raise ValidationError(f"Plasma {variant_name} Style requires the complete generated SVG asset set")
+        for path in sorted(check_theme.rglob("*.svg")):
+            text = path.read_text(encoding="utf-8")
+            if 'id="current-color-scheme"' not in text or "ColorScheme-Highlight" not in text:
+                raise ValidationError(f"{path.relative_to(ROOT)} does not use Plasma color classes")
+            if "filter=" in text:
+                raise ValidationError(f"{path.relative_to(ROOT)} uses unsupported runtime SVG filters")
+        var_plasmarc = (check_theme / "plasmarc").read_text(encoding="utf-8")
+        if "FallbackTheme" in var_plasmarc:
+            raise ValidationError(f"complete Plasma {variant_name} Style must not declare a fallback theme")
+        if list(check_theme.rglob("metadata.desktop")):
+            raise ValidationError(f"Plasma {variant_name} Style must not use Plasma 5 metadata.desktop")
     capture_matrix = contract.get("sourceCaptureMatrix")
     if not isinstance(capture_matrix, dict) or capture_matrix != {
         "scales": [1.0, 1.25, 1.4, 2.0],
@@ -183,22 +194,9 @@ def validate_plasma_style() -> None:
         "qualifiesLivePlasma": False,
     }:
         raise ValidationError("Plasma static source capture matrix is incomplete or claims live evidence")
-    plasmarc = (theme / "plasmarc").read_text(encoding="utf-8")
-    if "FallbackTheme" in plasmarc:
-        raise ValidationError("complete Plasma Style must not declare a fallback theme")
-    if list(theme.rglob("metadata.desktop")):
-        raise ValidationError("Plasma Style must not use Plasma 5 metadata.desktop")
 
 
 def validate_look_and_feel(version: str) -> None:
-    package = ROOT / f"look-and-feel/{THEME_ID}"
-    for name in ("metadata.json", "manifest.json"):
-        data = load_json(package / name)
-        if not isinstance(data, dict) or data.get("KPackageStructure") != "Plasma/LookAndFeel":
-            raise ValidationError(f"{name} must declare Plasma/LookAndFeel")
-        plugin = data.get("KPlugin")
-        if not isinstance(plugin, dict) or plugin.get("Id") != THEME_ID or plugin.get("Version") != version:
-            raise ValidationError(f"{name} identity or version mismatch")
     required = (
         "contents/defaults",
         "contents/layouts/org.kde.plasma.desktop-layout.js",
@@ -209,15 +207,27 @@ def validate_look_and_feel(version: str) -> None:
         "contents/systemdialog/SystemDialog.qml",
         "contents/previews/preview.png",
     )
-    missing = [relative for relative in required if not (package / relative).is_file()]
-    if missing:
-        raise ValidationError(f"Look-and-Feel package is incomplete: {missing}")
-    defaults = (package / "contents/defaults").read_text(encoding="utf-8")
-    expected = ("widgetStyle=NoxForge", "ColorScheme=NoxForgeDark", "Theme=NoxForge", f"name={THEME_ID}")
-    if any(value not in defaults for value in expected):
-        raise ValidationError("Look-and-Feel defaults do not select all NoxForge components")
-    if re.search(r"breeze|default", defaults, re.IGNORECASE):
-        raise ValidationError("Look-and-Feel defaults must not reference Breeze or default themes")
+    for theme_id, color_scheme_name in (
+        (THEME_ID, "NoxForgeDark"),
+        (THEME_OBSIDIAN_ID, "NoxForgeObsidian"),
+    ):
+        package = ROOT / f"look-and-feel/{theme_id}"
+        for name in ("metadata.json", "manifest.json"):
+            data = load_json(package / name)
+            if not isinstance(data, dict) or data.get("KPackageStructure") != "Plasma/LookAndFeel":
+                raise ValidationError(f"{theme_id}/{name} must declare Plasma/LookAndFeel")
+            plugin = data.get("KPlugin")
+            if not isinstance(plugin, dict) or plugin.get("Id") != theme_id or plugin.get("Version") != version:
+                raise ValidationError(f"{theme_id}/{name} identity or version mismatch")
+        missing = [relative for relative in required if not (package / relative).is_file()]
+        if missing:
+            raise ValidationError(f"Look-and-Feel package {theme_id} is incomplete: {missing}")
+        defaults = (package / "contents/defaults").read_text(encoding="utf-8")
+        expected = ("widgetStyle=NoxForge", f"ColorScheme={color_scheme_name}", "Theme=NoxForge", f"name={theme_id}")
+        if any(value not in defaults for value in expected):
+            raise ValidationError(f"Look-and-Feel {theme_id} defaults do not select all NoxForge components")
+        if re.search(r"breeze|default", defaults, re.IGNORECASE):
+            raise ValidationError(f"Look-and-Feel {theme_id} defaults must not reference Breeze or default themes")
     validate_qml_design_consumers()
 
 
@@ -230,9 +240,19 @@ def validate_qml_design_consumers() -> None:
         ROOT / f"look-and-feel/{THEME_ID}/contents/systemdialog/SystemDialog.qml",
         ROOT / f"kwin/tabbox/{THEME_ID}/contents/ui/Switcher.qml",
         ROOT / "sddm/NoxForge/Main.qml",
+        ROOT / "plasma/plasmoids/io.github.loofiboss.noxforge.applet/contents/ui/main.qml",
+    )
+    obsidian_qml_files = (
+        ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/splash/Splash.qml",
+        ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/logout/Logout.qml",
+        ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/osd/Osd.qml",
+        ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/osd/OsdItem.qml",
+        ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/systemdialog/SystemDialog.qml",
+        ROOT / f"kwin/tabbox/{THEME_OBSIDIAN_ID}/contents/ui/Switcher.qml",
+        ROOT / "sddm/NoxForgeObsidian/Main.qml",
     )
     raw_color = re.compile(r"#[0-9A-Fa-f]{6,8}")
-    for path in qml_files:
+    for path in (*qml_files, *obsidian_qml_files):
         text = path.read_text(encoding="utf-8")
         if "Tokens {" not in text:
             raise ValidationError(f"{path.relative_to(ROOT)} does not consume generated tokens")
@@ -240,7 +260,10 @@ def validate_qml_design_consumers() -> None:
             raise ValidationError(f"{path.relative_to(ROOT)} contains a hard-coded palette color")
     token_copies = [path.parent / "Tokens.qml" for path in qml_files]
     if len({path.read_bytes() for path in token_copies}) != 1:
-        raise ValidationError("physical QML token copies differ")
+        raise ValidationError("physical Graphite QML token copies differ")
+    obsidian_token_copies = [path.parent / "Tokens.qml" for path in obsidian_qml_files]
+    if len({path.read_bytes() for path in obsidian_token_copies}) != 1:
+        raise ValidationError("physical Obsidian QML token copies differ")
     marks = (
         ROOT / "design/brand/noxforge-mark.svg",
         ROOT / f"look-and-feel/{THEME_ID}/contents/splash/NoxForgeMark.svg",
@@ -260,81 +283,83 @@ def validate_qml_design_consumers() -> None:
 
 
 def validate_tabbox(version: str) -> None:
-    package = ROOT / f"kwin/tabbox/{THEME_ID}"
-    metadata = load_json(package / "metadata.json")
-    if not isinstance(metadata, dict) or metadata.get("KPackageStructure") != "KWin/WindowSwitcher":
-        raise ValidationError("task switcher has the wrong KPackage structure")
-    plugin = metadata.get("KPlugin")
-    if not isinstance(plugin, dict) or plugin.get("Id") != THEME_ID or plugin.get("Version") != version:
-        raise ValidationError("task switcher identity or version mismatch")
-    if not (package / "contents/ui/main.qml").is_file():
-        raise ValidationError("task switcher main QML is missing")
+    for theme_id in (THEME_ID, THEME_OBSIDIAN_ID):
+        package = ROOT / f"kwin/tabbox/{theme_id}"
+        metadata = load_json(package / "metadata.json")
+        if not isinstance(metadata, dict) or metadata.get("KPackageStructure") != "KWin/WindowSwitcher":
+            raise ValidationError(f"task switcher {theme_id} has the wrong KPackage structure")
+        plugin = metadata.get("KPlugin")
+        if not isinstance(plugin, dict) or plugin.get("Id") != theme_id or plugin.get("Version") != version:
+            raise ValidationError(f"task switcher {theme_id} identity or version mismatch")
+        if not (package / "contents/ui/main.qml").is_file():
+            raise ValidationError(f"task switcher {theme_id} main QML is missing")
 
 
 def validate_aurorae(version: str) -> None:
-    theme = ROOT / f"aurorae/{THEME_ID}"
-    metadata = load_colors(theme / "metadata.desktop")
-    entry = metadata["Desktop Entry"]
-    if entry.get("x-kde-plugininfo-name") != THEME_ID:
-        raise ValidationError("Aurorae plugin ID does not match its directory")
-    if entry.get("x-kde-plugininfo-version") != version:
-        raise ValidationError("Aurorae version does not match VERSION")
-    rc = theme / f"{THEME_ID}rc"
-    settings = load_colors(rc)
-    general = settings["General"]
-    if general.get("rightbuttons") != "IAX":
-        raise ValidationError("Aurorae must configure minimize, maximize/restore, and close buttons")
-    shadow_val = general.get("shadow", "").lower()
-    if shadow_val == "false":
-        layout = settings["Layout"]
-        for key in ("paddingtop", "paddingbottom", "paddingleft", "paddingright"):
-            if key in layout and int(layout[key]) != 0:
-                raise ValidationError(f"Aurorae {key} must be 0 or omitted when shadow is disabled")
-    elif shadow_val == "true":
-        layout = settings["Layout"]
-        for key in ("paddingtop", "paddingbottom", "paddingleft", "paddingright"):
-            try:
-                padding = int(layout[key])
-            except (KeyError, TypeError, ValueError) as error:
-                raise ValidationError(f"Aurorae is missing a valid {key} shadow padding") from error
-            if not 1 <= padding <= 64:
-                raise ValidationError(f"Aurorae {key} must be between 1 and 64 pixels")
-    else:
-        raise ValidationError("Aurorae must explicitly configure Shadow=false or Shadow=true")
-    unsupported_shadow_keys = sorted(
-        key for key in general
-        if key.startswith("activeshadow") or key.startswith("inactiveshadow")
-    )
-    if unsupported_shadow_keys:
-        raise ValidationError(
-            "Aurorae uses unsupported shadow keys: " + ", ".join(unsupported_shadow_keys)
+    for theme_id in (THEME_ID, THEME_OBSIDIAN_ID):
+        theme = ROOT / f"aurorae/{theme_id}"
+        metadata = load_colors(theme / "metadata.desktop")
+        entry = metadata["Desktop Entry"]
+        if entry.get("x-kde-plugininfo-name") != theme_id:
+            raise ValidationError(f"Aurorae plugin ID does not match its directory ({theme_id})")
+        if entry.get("x-kde-plugininfo-version") != version:
+            raise ValidationError(f"Aurorae version does not match VERSION ({theme_id})")
+        rc = theme / f"{theme_id}rc"
+        settings = load_colors(rc)
+        general = settings["General"]
+        if general.get("rightbuttons") != "IAX":
+            raise ValidationError(f"Aurorae {theme_id} must configure minimize, maximize/restore, and close buttons")
+        shadow_val = general.get("shadow", "").lower()
+        if shadow_val == "false":
+            layout = settings["Layout"]
+            for key in ("paddingtop", "paddingbottom", "paddingleft", "paddingright"):
+                if key in layout and int(layout[key]) != 0:
+                    raise ValidationError(f"Aurorae {theme_id} {key} must be 0 or omitted when shadow is disabled")
+        elif shadow_val == "true":
+            layout = settings["Layout"]
+            for key in ("paddingtop", "paddingbottom", "paddingleft", "paddingright"):
+                try:
+                    padding = int(layout[key])
+                except (KeyError, TypeError, ValueError) as error:
+                    raise ValidationError(f"Aurorae {theme_id} is missing a valid {key} shadow padding") from error
+                if not 1 <= padding <= 64:
+                    raise ValidationError(f"Aurorae {theme_id} {key} must be between 1 and 64 pixels")
+        else:
+            raise ValidationError(f"Aurorae {theme_id} must explicitly configure Shadow=false or Shadow=true")
+        unsupported_shadow_keys = sorted(
+            key for key in general
+            if key.startswith("activeshadow") or key.startswith("inactiveshadow")
         )
-    decoration_ids = svg_ids(theme / "decoration.svg")
-    for prefix in ("decoration", "decoration-inactive", "decoration-maximized"):
-        if not {f"{prefix}-{position}" for position in POSITIONS}.issubset(decoration_ids):
-            raise ValidationError(f"Aurorae has an incomplete {prefix} frame")
-    states = {
-        "active",
-        "inactive",
-        "hover",
-        "hover-inactive",
-        "pressed",
-        "pressed-inactive",
-        "deactivated",
-        "deactivated-inactive",
-    }
-    for name in ("menu", "close", "minimize", "maximize", "restore"):
-        svg_path = theme / f"{name}.svg"
-        if not {f"{state}-center" for state in states}.issubset(svg_ids(svg_path)):
-            raise ValidationError(f"Aurorae {name}.svg has incomplete button states")
-    for svg_path in sorted(theme.glob("*.svg")):
-        svgz_path = svg_path.with_suffix(".svgz")
-        try:
-            compressed = gzip.decompress(svgz_path.read_bytes())
-        except (OSError, gzip.BadGzipFile) as error:
-            raise ValidationError(f"invalid compressed Aurorae asset {svgz_path.name}: {error}") from error
-        if compressed != svg_path.read_bytes():
-            raise ValidationError(f"compressed Aurorae asset differs from {svg_path.name}")
+        if unsupported_shadow_keys:
+            raise ValidationError(
+                f"Aurorae {theme_id} uses unsupported shadow keys: " + ", ".join(unsupported_shadow_keys)
+            )
+        decoration_ids = svg_ids(theme / "decoration.svg")
+        for prefix in ("decoration", "decoration-inactive", "decoration-maximized"):
+            if not {f"{prefix}-{position}" for position in POSITIONS}.issubset(decoration_ids):
+                raise ValidationError(f"Aurorae {theme_id} has an incomplete {prefix} frame")
+        states = {
+            "active",
+            "inactive",
+            "hover",
+            "hover-inactive",
+            "pressed",
+            "pressed-inactive",
+            "deactivated",
+            "deactivated-inactive",
+        }
+        for name in ("menu", "close", "minimize", "maximize", "restore"):
+            svg_path = theme / f"{name}.svg"
+            if not {f"{state}-center" for state in states}.issubset(svg_ids(svg_path)):
+                raise ValidationError(f"Aurorae {theme_id} {name}.svg has incomplete button states")
+        for svg_path in sorted(theme.glob("*.svg")):
+            svgz_path = svg_path.with_suffix(".svgz")
+            try:
+                compressed = gzip.decompress(svgz_path.read_bytes())
+            except (OSError, gzip.BadGzipFile) as error:
+                raise ValidationError(f"invalid compressed Aurorae asset {theme_id}/{svgz_path.name}: {error}") from error
+            if compressed != svg_path.read_bytes():
+                raise ValidationError(f"compressed Aurorae asset differs from {theme_id}/{svg_path.name}")
 
 
 def validate_icons() -> None:
@@ -555,21 +580,22 @@ def validate_sounds() -> None:
 
 
 def validate_sddm(version: str) -> None:
-    theme = ROOT / "sddm/NoxForge"
-    metadata = load_colors(theme / "metadata.desktop")
-    entry = metadata["SddmGreeterTheme"]
-    if entry.get("theme-id") != "NoxForge" or entry.get("version") != version or entry.get("qtversion") != "6":
-        raise ValidationError("SDDM metadata identity, version, or Qt contract is invalid")
-    qml = (theme / "Main.qml").read_text(encoding="utf-8")
-    for required in ("userModel", "sessionModel", "keyboard.layouts", "sddm.login", "onLoginFailed", 'qsTr("Username")', 'qsTr("Password")', "Accessible.name"):
-        if required not in qml:
-            raise ValidationError(f"SDDM theme lacks required flow: {required}")
-    if re.search(r"breeze|plasma5", qml, re.IGNORECASE):
-        raise ValidationError("SDDM theme must not import Breeze or Plasma 5 components")
-    if png_dimensions(theme / "background.png") != (2560, 1440):
-        raise ValidationError("SDDM background must be 2560x1440")
-    if png_dimensions(theme / "preview.png") != (960, 540):
-        raise ValidationError("SDDM preview must be 960x540")
+    for theme_id in ("NoxForge", "NoxForgeObsidian"):
+        theme = ROOT / f"sddm/{theme_id}"
+        metadata = load_colors(theme / "metadata.desktop")
+        entry = metadata["SddmGreeterTheme"]
+        if entry.get("theme-id") != theme_id or entry.get("version") != version or entry.get("qtversion") != "6":
+            raise ValidationError(f"SDDM {theme_id} metadata identity, version, or Qt contract is invalid")
+        qml = (theme / "Main.qml").read_text(encoding="utf-8")
+        for required in ("userModel", "sessionModel", "keyboard.layouts", "sddm.login", "onLoginFailed", 'qsTr("Username")', 'qsTr("Password")', "Accessible.name"):
+            if required not in qml:
+                raise ValidationError(f"SDDM {theme_id} theme lacks required flow: {required}")
+        if re.search(r"breeze|plasma5", qml, re.IGNORECASE):
+            raise ValidationError(f"SDDM {theme_id} theme must not import Breeze or Plasma 5 components")
+        if png_dimensions(theme / "background.png") != (2560, 1440):
+            raise ValidationError(f"SDDM {theme_id} background must be 2560x1440")
+        if png_dimensions(theme / "preview.png") != (960, 540):
+            raise ValidationError(f"SDDM {theme_id} preview must be 960x540")
 
 
 def validate_wallpaper(version: str) -> None:

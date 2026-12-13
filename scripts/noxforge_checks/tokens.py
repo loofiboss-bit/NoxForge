@@ -11,6 +11,7 @@ from .common import (
     REPOSITORY_URL,
     ROOT,
     THEME_ID,
+    THEME_OBSIDIAN_ID,
     ValidationError,
     contrast_ratio,
     load_colors,
@@ -52,34 +53,57 @@ def validate_tokens(version: str) -> dict[str, object]:
         "shadowAmbient": "#090C0F",
         "shadowOverlay": "#050708",
     }
-    if tokens.get("schemaVersion") not in (7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18) or tokens.get("colors") != required_colors:
-        raise ValidationError("design tokens do not match the locked NoxForge palette")
-    if tokens.get("schemaVersion") >= 18:
-        kdec_cfg = tokens.get("kdecoration3", {})
-        union2_cfg = tokens.get("unionV2", {})
-        plasmoid_cfg = tokens.get("plasmoid", {})
-        if (
-            kdec_cfg.get("pluginId") != "io.github.loofiboss.noxforge"
-            or kdec_cfg.get("configFile") != "noxforgerc"
-            or kdec_cfg.get("maximizedFlat") is not True
-            or kdec_cfg.get("liveWatcher") is not True
-            or kdec_cfg.get("portableFallback") != "aurorae-v2"
-        ):
-            raise ValidationError("kdecoration3 token contract (Schema 18) is invalid")
-        if (
-            union2_cfg.get("engineVersion") != "6.8.4"
-            or len(union2_cfg.get("modules", [])) != 16
-            or union2_cfg.get("rtlVariants") != ["noxforge-rtl", "noxforge-obsidian-rtl"]
-            or union2_cfg.get("imageAssets") != ["checkmark.svg", "indeterminate.svg", "radio.svg"]
-        ):
-            raise ValidationError("unionV2 token contract (Schema 18) is invalid")
-        if (
-            plasmoid_cfg.get("id") != "io.github.loofiboss.noxforge.applet"
-            or plasmoid_cfg.get("backendType") != "qt6-qml-cpp"
-            or plasmoid_cfg.get("usesPlasma5Support") is not False
-            or plasmoid_cfg.get("optInOnly") is not True
-        ):
-            raise ValidationError("plasmoid token contract (Schema 18) is invalid")
+    if tokens.get("schemaVersion") != 18 or tokens.get("colors") != required_colors:
+        raise ValidationError("design tokens must use Schema 18 and match the locked NoxForge palette")
+    expected_union_modules = [
+        "variables.css",
+        "defaults.css",
+        "global.css",
+        "application.css",
+        "button.css",
+        "tabs.css",
+        "delegate.css",
+        "text.css",
+        "check.css",
+        "popup.css",
+        "bars.css",
+        "kirigami.css",
+        "tables.css",
+        "calendar.css",
+        "widgets.css",
+        "style.css",
+    ]
+    kdec_cfg = tokens.get("kdecoration3", {})
+    union2_cfg = tokens.get("unionV2", {})
+    plasmoid_cfg = tokens.get("plasmoid", {})
+    if (
+        kdec_cfg.get("pluginId") != "io.github.loofiboss.noxforge"
+        or kdec_cfg.get("configFile") != "noxforgerc"
+        or kdec_cfg.get("titlebarHeightPx") != 28
+        or kdec_cfg.get("forgeNotchPx") != 4
+        or kdec_cfg.get("activeAccentRailWidthPx") != 16
+        or kdec_cfg.get("activeAccentRailHeightPx") != 2
+        or kdec_cfg.get("borderPx") != 1
+        or kdec_cfg.get("maximizedFlat") is not True
+        or kdec_cfg.get("liveWatcher") is not True
+        or kdec_cfg.get("portableFallback") != "aurorae-v2"
+    ):
+        raise ValidationError("kdecoration3 token contract (Schema 18) is invalid")
+    if (
+        union2_cfg.get("engineVersion") != "6.8.4"
+        or union2_cfg.get("modules") != expected_union_modules
+        or union2_cfg.get("rtlVariants") != ["noxforge-rtl", "noxforge-obsidian-rtl"]
+        or union2_cfg.get("imageAssets") != ["checkmark.svg", "indeterminate.svg", "radio.svg"]
+    ):
+        raise ValidationError("unionV2 token contract (Schema 18) is invalid")
+    if (
+        plasmoid_cfg.get("id") != "io.github.loofiboss.noxforge.applet"
+        or plasmoid_cfg.get("backendModule") != "io.github.loofiboss.noxforge.applet"
+        or plasmoid_cfg.get("backendType") != "qt6-qml-cpp"
+        or plasmoid_cfg.get("usesPlasma5Support") is not False
+        or plasmoid_cfg.get("optInOnly") is not True
+    ):
+        raise ValidationError("plasmoid token contract (Schema 18) is invalid")
     if tokens.get("schemaVersion") >= 17:
         duotone_cfg = tokens.get("duotoneIconography", {})
         aurorae_cfg = tokens.get("auroraeV2", {})
@@ -465,6 +489,37 @@ def validate_tokens(version: str) -> dict[str, object]:
             raise ValidationError(
                 f"contrast pair {pair['name']} is {actual:.2f}:1, below {minimum:.2f}:1"
             )
+        obs_colors = tokens.get("colorsObsidian", {})
+        if isinstance(obs_colors, dict) and foreground in obs_colors and background in obs_colors:
+            actual_obs = contrast_ratio(obs_colors[foreground], obs_colors[background])
+            if actual_obs < minimum:
+                raise ValidationError(
+                    f"Obsidian contrast pair {pair['name']} is {actual_obs:.2f}:1, below {minimum:.2f}:1"
+                )
+    obs_colors = tokens.get("colorsObsidian", {})
+    assert isinstance(obs_colors, dict)
+    accents_matrix = tokens.get("accents", {})
+    assert isinstance(accents_matrix, dict)
+    for accent_key in ("lime", "cyan", "violet", "amber", "crimson", "ice"):
+        entry = accents_matrix.get(accent_key)
+        if not isinstance(entry, dict):
+            raise ValidationError(f"missing accent preset {accent_key}")
+        for role_name in ("accent", "accentPressed"):
+            hex_val = entry.get(role_name)
+            if not isinstance(hex_val, str):
+                raise ValidationError(f"accent {accent_key}.{role_name} missing")
+            ratio_g = contrast_ratio(hex_val, required_colors["accentInk"])
+            ratio_o = contrast_ratio(hex_val, obs_colors["accentInk"])
+            if ratio_g < 4.5 or ratio_o < 4.5:
+                raise ValidationError(
+                    f"accent {accent_key}.{role_name} ({hex_val}) fails WCAG AA 4.5:1 "
+                    f"(Graphite={ratio_g:.2f}:1, Obsidian={ratio_o:.2f}:1)"
+                )
+        surf_ratio = contrast_ratio(entry["accent"], required_colors["surface"])
+        if surf_ratio < 4.5:
+            raise ValidationError(
+                f"accent {accent_key}.accent vs Graphite surface is {surf_ratio:.2f}:1 (< 4.5:1)"
+            )
     required_pairs = {
         (role["foreground"], role["background"])
         for role in semantic_roles.values()
@@ -579,10 +634,15 @@ def validate_color_schemes() -> None:
     validate_color_scheme(ROOT / "color-schemes/NoxForgeDark.colors", "NoxForgeDark")
     validate_color_scheme(ROOT / "color-schemes/NoxForgeObsidian.colors", "NoxForgeObsidian")
     validate_color_scheme(ROOT / f"plasma/desktoptheme/{THEME_ID}/colors", "NoxForgeDark")
+    validate_color_scheme(ROOT / f"plasma/desktoptheme/{THEME_OBSIDIAN_ID}/colors", "NoxForgeObsidian")
     if (ROOT / "color-schemes/NoxForgeDark.colors").read_bytes() != (
         ROOT / f"plasma/desktoptheme/{THEME_ID}/colors"
     ).read_bytes():
-        raise ValidationError("standalone and Plasma Style color schemes differ")
+        raise ValidationError("standalone and Plasma Style Graphite color schemes differ")
+    if (ROOT / "color-schemes/NoxForgeObsidian.colors").read_bytes() != (
+        ROOT / f"plasma/desktoptheme/{THEME_OBSIDIAN_ID}/colors"
+    ).read_bytes():
+        raise ValidationError("standalone and Plasma Style Obsidian color schemes differ")
 
 
 def validate_konsole() -> None:
@@ -609,23 +669,43 @@ def validate_konsole() -> None:
 
 
 def validate_metadata(version: str) -> None:
-    path = ROOT / f"plasma/desktoptheme/{THEME_ID}/metadata.json"
-    metadata = load_json(path)
-    if not isinstance(metadata, dict) or not isinstance(metadata.get("KPlugin"), dict):
-        raise ValidationError("Plasma Style metadata requires a KPlugin object")
-    plugin = metadata["KPlugin"]
-    if plugin.get("Id") != THEME_ID or plugin.get("Version") != version:
-        raise ValidationError("Plasma Style metadata identity or version mismatch")
-    if path.parent.name != plugin.get("Id"):
-        raise ValidationError("Plasma Style directory must match KPlugin.Id")
-    if metadata.get("X-Plasma-API") != "5.0":
-        raise ValidationError("Plasma Style metadata has an unexpected X-Plasma-API")
+    for theme_id in (THEME_ID, THEME_OBSIDIAN_ID):
+        path = ROOT / f"plasma/desktoptheme/{theme_id}/metadata.json"
+        metadata = load_json(path)
+        if not isinstance(metadata, dict) or not isinstance(metadata.get("KPlugin"), dict):
+            raise ValidationError(f"Plasma Style metadata requires a KPlugin object ({theme_id})")
+        plugin = metadata["KPlugin"]
+        if plugin.get("Id") != theme_id or plugin.get("Version") != version:
+            raise ValidationError(f"Plasma Style metadata identity or version mismatch ({theme_id})")
+        if path.parent.name != plugin.get("Id"):
+            raise ValidationError(f"Plasma Style directory must match KPlugin.Id ({theme_id})")
+        if metadata.get("X-Plasma-API") != "5.0":
+            raise ValidationError(f"Plasma Style metadata has an unexpected X-Plasma-API ({theme_id})")
+
+    applet_meta_path = ROOT / "plasma/plasmoids/io.github.loofiboss.noxforge.applet/metadata.json"
+    applet_meta = load_json(applet_meta_path)
+    if (
+        not isinstance(applet_meta, dict)
+        or applet_meta.get("KPackageStructure") != "Plasma/Applet"
+        or not isinstance(applet_meta.get("KPlugin"), dict)
+    ):
+        raise ValidationError("Plasmoid metadata.json must declare Plasma/Applet and KPlugin")
+    applet_plugin = applet_meta["KPlugin"]
+    if (
+        applet_plugin.get("Id") != "io.github.loofiboss.noxforge.applet"
+        or applet_plugin.get("Version") != version
+        or applet_plugin.get("EnabledByDefault") is not False
+    ):
+        raise ValidationError("Plasmoid metadata identity, version, or opt-in flag mismatch")
 
 
 def validate_repository_urls() -> None:
     json_metadata = (
         ROOT / f"plasma/desktoptheme/{THEME_ID}/metadata.json",
+        ROOT / f"plasma/desktoptheme/{THEME_OBSIDIAN_ID}/metadata.json",
         ROOT / f"look-and-feel/{THEME_ID}/metadata.json",
+        ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/metadata.json",
+        ROOT / "plasma/plasmoids/io.github.loofiboss.noxforge.applet/metadata.json",
     )
     for path in json_metadata:
         metadata = load_json(path)
@@ -639,7 +719,13 @@ def validate_repository_urls() -> None:
             "Desktop Entry",
             "x-kde-plugininfo-website",
         ),
+        (
+            ROOT / f"aurorae/{THEME_OBSIDIAN_ID}/metadata.desktop",
+            "Desktop Entry",
+            "x-kde-plugininfo-website",
+        ),
         (ROOT / "sddm/NoxForge/metadata.desktop", "SddmGreeterTheme", "website"),
+        (ROOT / "sddm/NoxForgeObsidian/metadata.desktop", "SddmGreeterTheme", "website"),
     )
     for path, section, key in desktop_metadata:
         metadata = load_colors(path)
