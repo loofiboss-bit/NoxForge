@@ -1,18 +1,19 @@
 pkgname=noxforge
 pkgver=22.0.0
 pkgrel=1
-pkgdesc='True Obsidian OLED Parity & Dual-Stack Architecture for Fedora and Arch KDE'
+pkgdesc='Native KDE Plasma 6.8 theme suite, KDecoration3 engine, Union CSS, and Qt 6 style'
 arch=('x86_64')
 url='https://github.com/loofiboss-bit/NoxForge'
 license=('MIT')
-depends=('breeze-icons' 'kdecoration' 'kcoreaddons' 'kwin' 'plasma-workspace' 'qt6-base')
+depends=('breeze-icons' 'kdecoration' 'kcoreaddons' 'kwin' 'plasma-workspace' 'python' 'qt6-base' 'qt6-declarative')
 makedepends=('cmake' 'extra-cmake-modules' 'ninja' 'python' 'qt6-declarative' 'kirigami')
 optdepends=(
   'sddm: qualified NoxForge custom login-screen compatibility'
   'plasma-union: KDE Plasma 6.8 Union CSS/QQuick style engine integration'
+  'python-pyside6: Control Center & Opacity GUI'
 )
 source=('https://github.com/loofiboss-bit/NoxForge/releases/download/v22.0.0/noxforge-22.0.0-source.tar.xz')
-sha256sums=('10c4747eaa279e188363d5abe1c56fa3c6629c5f55324e45e6c6875764e09647')
+sha256sums=('da875b9ae014029cb015ff02c4fbcc8d495f29fff8158cd2dec2fc7e5b488df3')
 
 build() {
   cmake -S "NoxForge-${pkgver}" -B build -G Ninja \

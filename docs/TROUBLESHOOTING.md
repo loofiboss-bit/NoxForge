@@ -16,8 +16,9 @@ requests privileges.
 
 ## Edition is mixed or incomplete
 
-Read schema 13 `issues`, `edition.missingMandatory`, and each component's
-`effectivePath` and `shadowedPaths`. Text output uses the same findings.
+Read Schema 15 `issues`, `remediations`, `edition.missingMandatory`, and each component's
+`effectivePath` and `shadowedPaths`. Text output uses the same findings. Preview safe,
+reversible fixes with `noxforge-ctl repair --dry-run` before applying with `noxforge-ctl repair`.
 
 | Finding | Interpretation and next action |
 | --- | --- |
@@ -34,7 +35,10 @@ Read schema 13 `issues`, `edition.missingMandatory`, and each component's
 A standalone component does not require the full suite. A Global Theme has
 its declared component dependencies; portable and system editions require their
 respective component sets, including GTK, syntax, editor, terminal, Obsidian,
-and Konsole assets. Schema 13 also audits Kinetic multi-level SVG ladders
+and Konsole assets. Schema 15 audits native KDecoration3 plugin readiness
+(`kdecoration3Status`), 16-module + RTL Plasma 6.8.4 Union CSS coverage
+(`unionStyleCoverage`), opt-in Panel-Plasmoid integrity (`plasmoidStatus`),
+structured repair proposals (`remediations`), Kinetic multi-level SVG ladders
 (`iconLevelMatrix`), 16-frame sprite animations (`animations`), Plasma 6.8
 Union integration (`unionStyleStatus`), QML variant synchronization (`qmlVariantDrift`),
 motion policies (`reducedMotion`), and experimental face authentication (`faceAuthApi`).

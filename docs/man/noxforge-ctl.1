@@ -52,7 +52,7 @@ and GNOME/GTK (\fBenable-animations\fR).
 .BR wallpaper " [" standard | obsidian | quiet | ultrawide | obsidian\-ultrawide " | " \-\-list "]"
 Switch or list the active NoxForge desktop wallpaper variant across connected Plasma monitors.
 .TP
-.BR export " [\fB\-\-output\fR " \fIFILE\fR "]"
+.BR export " [" \fIFILE\fR "]"
 Export a portable JSON preset snapshot capturing profile, accent, opacity, motion, schedule,
 Flatpak, and ecosystem state.
 .TP
@@ -60,13 +60,21 @@ Flatpak, and ecosystem state.
 Import and apply a portable JSON preset snapshot created by \fBnoxforge-ctl export\fR.
 .TP
 .BR union " [" \-\-enable " | " \-\-disable " | " \-\-status " | " \-\-profile " " graphite | obsidian "]"
-Manage KDE Plasma 6.8 Union Style Engine (\fBplasma-union\fR) integration. \fB--enable\fR sets
+Manage KDE Plasma 6.8.4 Union Style Engine (\fBplasma-union\fR) integration across all 16 CSS modules and RTL variants. \fB--enable\fR sets
 \fBwidgetStyle=Union\fR and \fBunionStyle=noxforge\fR (or \fBnoxforge-obsidian\fR); \fB--disable\fR
 returns to Hybrid mode (\fBwidgetStyle=NoxForge\fR + \fBunionStyle=noxforge\fR).
 .TP
+.BR decoration " [\fB\-\-mode\fR " status | kdecoration | aurorae "] [\fB\-\-border\-size\fR " none | tiny | normal | large "] [\fB\-\-opacity\fR " \fI45-100\fR "] [\fB\-\-shadow\-strength\fR " \fI0-100\fR "] [\fB\-\-forge\-notch\fR|\fB\-\-no\-forge\-notch\fR] [\fB\-\-accent\-rail\fR|\fB\-\-no\-accent\-rail\fR]"
+Inspect or configure the native C++20 KDecoration3 window decoration plugin vs Aurorae v2 fallback and persist visual parameters to \fB~/.config/noxforgerc\fR.
 .TP
-.BR icons " [\fB\-\-accent\fR " \fI#RRGGBB\fR " | \fB\-\-optical\fR " "16|22|auto" " | \fB\-\-reset\fR]"
-Configure Kinetic Iconography dynamic WCAG AA accent overrides and optical icon stroke density (\fB16\fR, \fB22\fR, or \fBauto\fR).
+.BR applet " [\fB\-\-status\fR] [\fB\-\-json\fR]"
+Inspect the opt-in Plasma 6 Panel-Plasmoid (\fBio.github.loofiboss.noxforge.applet\fR) installation and pure Qt 6 QML backend status without modifying Plasma panels.
+.TP
+.BR repair " [\fB\-\-only\fR " \fIids\fR "] [\fB\-\-dry\-run\fR] [\fB\-\-json\fR]"
+Preview or execute safe, reversible repairs based on Doctor Schema 15 findings (\fBgtk-import-order\fR, \fBpalette-sync\fR, \fBdecoration-fallback\fR, \fBreduced-motion-sync\fR, \fBunion-style-sync\fR, \fBecosystem-drift\fR) with automatic \fB.noxforge.bak\fR backups.
+.TP
+.BR icons " [" \-\-status " | " \-\-sync\-accent " | " \-\-verify "]"
+Inspect, verify, or sync active Forge accent metadata across Kinetic Iconography and Plasma icon sheets.
 .TP
 .BR kwin\-csd " [" \-\-enable " | " \-\-disable " | " \-\-status "]"
 Manage KWin 6.8 client-side window titlebar color scheme rules in \fB~/.config/kwinrulesrc\fR
@@ -75,12 +83,12 @@ with automatic \fB.noxforge.bak\fR backup and restoration.
 .BR flatpak " [" \-\-enable " | " \-\-disable " | " \-\-status "]"
 Manage read-only Flatpak GTK, Qt, and Kinetic icon filesystem overrides.
 .TP
-.BR ecosystem " [" list | apply | restore "] [" \fIapps...\fR | all "]"
-Deploy or restore NoxForge themes for supported ecosystem tools
-(Yazi, Lazygit, Zellij, Tmux, Alacritty, Kitty, Ghostty, Foot, btop, Neovim, Helix, Zed, VS Code, Discord, Firefox, Starship, Obsidian, Rofi).
-\fBapply\fR creates automatic \fB.noxforge.bak\fR backups and tracks deployed apps in
+.BR ecosystem " [" status | apply | restore | rollback "] [" \fIapps...\fR | all "]"
+Deploy or restore NoxForge themes for 25 supported ecosystem tools
+(bat, delta, fzf, eza, wofi, Yazi, Lazygit, Zellij, Tmux, Alacritty, Kitty, Ghostty, Foot, btop, Neovim, Helix, Zed, VS Code, Discord, Firefox, Starship, Fastfetch [opt-in], Obsidian, Rofi, System Monitor).
+\fBapply\fR creates automatic symlink-safe \fB.noxforge.bak\fR backups and tracks deployed apps in
 \fB~/.config/noxforge/ecosystem-state.json\fR for reactive profile and accent synchronization;
-\fBrestore\fR restores original user configurations.
+\fBrestore\fR (\fBrollback\fR) restores original user configurations.
 .TP
 .BR opacity " [" \fIargs\fR... "]"
 Configure panel, popup, and window decoration transparency levels via \fBnoxforge-opacity\fR.

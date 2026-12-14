@@ -10,12 +10,12 @@
       "commit": "13f38f661998f5b0a94a3ccf841eca29ce0780f5",
       "tag": "v21.0.6",
       "tagCommit": "c437d0dd836680792140d52285d25ec2172aacf2",
-      "rpmBytes": 2400000,
-      "srpmBytes": 24630000,
+      "rpmBytes": 8304388,
+      "srpmBytes": 24657894,
       "githubSourceBytes": 24603536,
       "githubSource": "https://github.com/loofiboss-bit/NoxForge/releases/tag/v21.0.6",
-      "rpmFilename": "noxforge-21.0.6-1.fc45.x86_64.rpm",
-      "rpmSha256": "652ffdcf7119d5ad6e219758a9ceaf4601a28ce8d475ce4348e749cd14fe05d1",
+      "rpmFilename": "noxforge-21.0.6-1.fc44.x86_64.rpm",
+      "rpmSha256": "3415bee3c547503da2279432ffc91fb781fba1b0039a898813b6658cace6e8cd",
       "kdeStoreProduct": "2367662"
     }
   },

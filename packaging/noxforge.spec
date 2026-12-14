@@ -8,7 +8,7 @@
 Name:           noxforge
 Version:        22.0.0
 Release:        1%{?dist}
-Summary:        Ecosystem and app parity KDE Plasma components
+Summary:        Native KDE Plasma 6.8 theme suite, KDecoration3 engine, and Qt 6 style
 
 License:        MIT
 URL:            https://github.com/loofiboss-bit/NoxForge
@@ -32,14 +32,17 @@ Requires:       breeze-icon-theme
 Recommends:     python3-pyside6
 Recommends:     plasma-union
 %description
-NoxForge Ecosystem & App Parity is an MIT-licensed collection of separately
-installable KDE Plasma components for Fedora KDE. The package contains a Plasma
-Look-and-Feel package, Plasma Style, color scheme, Aurorae decoration, KWin
-switcher, icons, cursors, sounds, three wallpaper variants, the native Qt 6
-style plugin, and an SDDM compatibility theme. Fedora 44 and 45 Plasma Login
-Manager uses its standard wallpaper integration and does not support
-third-party greeter QML. Store and portable editions use Breeze app controls;
-this system package provides the optional native style integration. Package
+NoxForge is an MIT-licensed native KDE Plasma 6.8 theme suite and component
+collection for Fedora KDE. The package contains dual Graphite and Obsidian OLED
+Look-and-Feel packages, Plasma Styles, color schemes, a native C++20
+KDecoration3 window decoration plugin with Aurorae v2 fallback, 16-module plus
+RTL Plasma 6.8 Union CSS styles, an opt-in Plasma 6 Panel-Plasmoid, KWin
+switchers, icons, Wayland scalable cursors, sounds, five wallpaper variants,
+the native Qt 6 style plugin, and SDDM compatibility themes. Fedora 44 and 45
+Plasma Login Manager uses its standard wallpaper integration and does not
+support third-party greeter QML. Store and portable editions use Breeze app
+controls and Aurorae v2 decorations; this system package provides the optional
+native Qt 6 style, KDecoration3 engine, and Panel-Plasmoid backend. Package
 installation does not apply a theme, configure a login surface, or switch
 display managers.
 

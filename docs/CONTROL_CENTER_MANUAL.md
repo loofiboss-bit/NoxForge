@@ -6,16 +6,17 @@
 
 ## 1. Overview
 
-In **v21.0.0**, NoxForge provides a live hot-reload command-line utility (`noxforge-ctl`) and a 5-tab interactive PySide6 graphical interface (**Control Center v6** / `noxforge-ctl gui` / application launcher) using non-blocking `CommandWorker(QThread)` execution and native `NoxForge` QStyle dogfooding.
+In **v22.0.0**, NoxForge provides a live hot-reload command-line utility (`noxforge-ctl`) and a 5-tab interactive PySide6 graphical interface (**Control Center v7** / `noxforge-ctl gui` / application launcher) using non-blocking `CommandWorker(QThread)` execution and native `NoxForge` QStyle dogfooding.
 
 Key capabilities:
-- **Profile Switching & Live Hot-Reload**: Instantly switch between deep slate **Graphite** and pure `#000000` **Obsidian OLED**, automatically hot-reloading Plasma (`KGlobalSettings`), KWin, GTK (`gsettings`), terminals (`SIGUSR1` to current-UID Kitty/Foot/Ghostty), `tmux`, and Neovim (opt out via `--no-reload` or `NOXFORGE_SKIP_LIVE_RELOAD=1`).
+- **Profile Switching & Live Hot-Reload**: Instantly switch between deep slate **Graphite** and pure `#000000` **Obsidian OLED**, preserving active native KDecoration3 (or Aurorae v2) decorations while hot-reloading Plasma (`KGlobalSettings`), KWin, GTK (`gsettings`), terminals (`SIGUSR1` to current-UID Kitty/Foot/Ghostty), `tmux`, and Neovim (opt out via `--no-reload` or `NOXFORGE_SKIP_LIVE_RELOAD=1`).
+- **Native KDecoration3, Panel-Plasmoid & Safe Repair (`decoration`, `applet`, `repair`)**: Switch between native C++20 KDecoration3 (`io.github.loofiboss.noxforge`) and Aurorae v2, tune border size (`none|tiny|normal|large`), opacity (`45–100`), shadow strength (`0–100`), Forge Notch, and accent rail; inspect the opt-in pure Qt 6 Plasma 6 Panel-Plasmoid; and preview/apply safe reversible Doctor Schema 15 repairs (`--dry-run` + `.noxforge.bak` preservation).
 - **6-Accent Matrix & Wallpaper Accent Extractor**: Choose from 6 WCAG-verified accents (`lime`, `cyan`, `violet`, `amber`, `crimson`, `ice`, `system`, or custom WCAG AA hex), extract a safe accent directly from any wallpaper (`accent --from-wallpaper`), and optionally render an accent-tinted wallpaper (`--sync-wallpaper`) with user-local Aurorae rail sync.
-- **Named Presets (`preset`)**: Save, list, apply, and delete named configuration snapshots (`profile`, `accent`, `opacity`, `wallpaper`, `reduced_motion`, `union_mode`) and bind them to Day/Night schedules (`--day-preset`/`--night-preset`).
-- **Kinetic & Duotone Icon Studio (`icons`)**: Preview live 16-frame animated sprites and 10%/20%/25% multi-level status ladders alongside 482 scalable Duotone Surface icons.
-- **Transparency & Opacity (`opacity`)**: Integrated tuning of panel, dialog, tooltip, and Aurorae v2 window decoration opacity via presets (`solid`, `default`, `frost`, `glass`, `ultra`) or fine-grained sliders.
-- **Ecosystem v4 & Flatpak (`ecosystem`, `fastfetch`, `flatpak`)**: Non-destructively deploy or restore themes across 25 developer tools (adding `bat`, `delta`, `fzf`, `eza`, `wofi`, and Fastfetch Kinetic Studio v2 `main`/`cyber`/`minimal` presets) with `.noxforge.bak` backups and Flatpak theme, icon, and cursor overrides.
-- **Diagnostics (`doctor`)**: Built-in integration with `noxforge-doctor` (Schema 14) to verify installation integrity, real version metadata, `qtStyleLoadable`, `kwinBlurStatus`, `gtkImportIntegrity`, `flatpakIconAccess`, `dayNightTimerStatus`, and `configDrift`.
+- **Named Presets (`preset`)**: Save, list, apply, and delete named configuration snapshots (`profile`, `accent`, `opacity`, `opacityPreset`, `wallpaper`, `reduced_motion`, `union_mode`) and bind them to Day/Night schedules (`--day-preset`/`--night-preset`).
+- **Kinetic & Duotone Icon Studio (`icons`)**: Preview cached live 16-frame animated sprites and 10%/20%/25% multi-level status ladders alongside 430 scalable + 896 optical Duotone Surface system icons (preserving authentic upstream third-party app icons).
+- **Transparency & Opacity (`opacity`)**: Integrated tuning of panel, dialog, tooltip, and Aurorae v2 window decoration opacity via presets (`solid`, `default`/`original`, `frost`, `glass`, `ultra`) or fine-grained sliders, persisted to `~/.config/noxforge/preferences.json`.
+- **Ecosystem v4 & Flatpak (`ecosystem`, `fastfetch`, `flatpak`)**: Non-destructively deploy or restore themes across 25 developer tools (with XDG isolation, symlink-safe `.noxforge.bak` backups, `bat`, `delta`, `fzf`, `eza`, `wofi`, and strictly opt-in Fastfetch Kinetic Studio v2 `main`/`cyber`/`minimal` presets) plus Flatpak theme, icon, and cursor overrides.
+- **Diagnostics (`doctor`)**: Built-in integration with strictly read-only `noxforge-doctor` (**Schema 15**) displaying a responsive 2×5 health badge grid (`Core`, `Palette`, `GTK/Adw`, `Flatpak`, `Ecosystem`, `Union 6.8.4`, `KDec3`, `Plasmoid`, `Wayland 6.8`, `Icons`) and 1-click safe repair.
 
 ---
 
@@ -32,7 +33,7 @@ noxforge-ctl {switch,apply,sync,accent,preset,fastfetch,icons,union,kwin-csd,dec
 ```bash
 # Inspect or configure native KDecoration3 vs Aurorae v2 window decorations
 noxforge-ctl decoration --json
-noxforge-ctl decoration --mode kdecoration --border-size tiny --opacity 100
+noxforge-ctl decoration --mode kdecoration --border-size tiny --opacity 100 --shadow-strength 70 --forge-notch --accent-rail
 noxforge-ctl decoration --mode aurorae --dry-run
 
 # Inspect the opt-in Plasma 6 Panel-Plasmoid (never auto-added to panels)
@@ -45,18 +46,18 @@ noxforge-ctl repair --only gtk-import-order,ecosystem-drift
 
 ### Subcommands
 
-#### `icons` (v20.0.0 — Kinetic Iconography)
-Customize icon accent tinting and optical icon density:
+#### `icons` (Kinetic Iconography)
+Inspect, verify, or sync active Forge accent metadata and Plasma icon sheets:
 
 ```bash
-# Apply custom WCAG AA hex accent tint to Kinetic icons
-noxforge-ctl icons --accent "#22D3EE"
+# Show icon level & Plasma sheet summary
+noxforge-ctl icons --status --json
 
-# Set preferred optical stroke density (16, 22, or auto)
-noxforge-ctl icons --optical 22
+# Sync active Forge accent metadata and refresh icon cache
+noxforge-ctl icons --sync-accent
 
-# Reset icon customizations
-noxforge-ctl icons --reset
+# Verify battery, Wi-Fi, audio, brightness, and 16-frame sprite coverage
+noxforge-ctl icons --verify
 ```
 
 #### `flatpak`
@@ -68,13 +69,13 @@ noxforge-ctl flatpak --disable
 noxforge-ctl flatpak --status
 ```
 
-#### `ecosystem` (v3 — 18 Apps)
-Deploy or restore NoxForge themes for supported tools (`yazi`, `lazygit`, `zellij`, `tmux`, `zed`, `neovim`, `helix`, `vscode`, `ghostty`, `alacritty`, `kitty`, `foot`, `btop`, `starship`, `fastfetch`, `obsidian`, `rofi`, `discord`, `firefox`, `systemmonitor`):
+#### `ecosystem` (v4 — 25 Apps)
+Deploy or restore NoxForge themes for supported tools (`bat`, `delta`, `fzf`, `eza`, `wofi`, `yazi`, `lazygit`, `zellij`, `tmux`, `zed`, `neovim`, `helix`, `vscode`, `ghostty`, `alacritty`, `kitty`, `foot`, `btop`, `starship`, `fastfetch` [opt-in], `obsidian`, `rofi`, `discord`, `firefox`, `systemmonitor`):
 
 ```bash
-noxforge-ctl ecosystem list
+noxforge-ctl ecosystem status
 noxforge-ctl ecosystem apply all
-noxforge-ctl ecosystem apply yazi lazygit zellij tmux
+noxforge-ctl ecosystem apply yazi lazygit zellij tmux bat delta
 noxforge-ctl ecosystem restore all
 ```
 
