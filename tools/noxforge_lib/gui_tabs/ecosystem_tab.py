@@ -18,6 +18,7 @@ class EcosystemTab(OperationTab):
         parent: QtWidgets.QWidget | None = None,
         *,
         operations: OperationRunner | None = None,
+        defer_refresh: bool = False,
     ) -> None:
         super().__init__(parent, operations)
         root_layout = QtWidgets.QVBoxLayout(self)
@@ -106,6 +107,7 @@ class EcosystemTab(OperationTab):
         self.table.horizontalHeader().setSectionResizeMode(4, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         self.table.verticalHeader().setVisible(False)
         self.table.setAlternatingRowColors(True)
+        self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         layout.addWidget(self.table)
 
         # Buttons row
@@ -139,7 +141,8 @@ class EcosystemTab(OperationTab):
         scroll.setWidget(container)
         root_layout.addWidget(scroll)
 
-        self.refresh_table()
+        if not defer_refresh:
+            self.refresh_table()
 
     def apply_fastfetch_preset(self) -> None:
         preset = str(self.fastfetch_combo.currentData() or "main")

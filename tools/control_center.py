@@ -4,16 +4,13 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
-import shutil
-import subprocess
 import sys
 from functools import partial
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
-from PySide6 import QtCore, QtGui, QtSvg, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -109,7 +106,7 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
         self.tabs = QtWidgets.QTabWidget()
 
         # Tab 1: Profile & Accent Hub
-        self.tab_profile = ProfileAccentTab(operations=self.operations)
+        self.tab_profile = ProfileAccentTab(operations=self.operations, defer_refresh=True)
         self.tab_profile.statusChanged.connect(self.show_status)
         self.tab_profile.themeChanged.connect(self.refresh_theme)
         self.tabs.addTab(self.tab_profile, "Profile && Accent")
@@ -121,7 +118,7 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
         self.tabs.addTab(opacity_inner, "Transparency && Depth")
 
         # Tab 3: Accessibility & Motion
-        self.tab_a11y = AccessibilityTab(operations=self.operations)
+        self.tab_a11y = AccessibilityTab(operations=self.operations, defer_refresh=True)
         self.tab_a11y.statusChanged.connect(self.show_status)
         self.tab_a11y.themeChanged.connect(self.refresh_theme)
         self.tab_a11y.motionChanged.connect(self.tab_profile.set_reduced_motion)
@@ -134,7 +131,7 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
         self.tabs.addTab(self.tab_health, "System Health && Doctor")
 
         # Tab 5: Ecosystem & Developer Tools
-        self.tab_eco = EcosystemTab(operations=self.operations)
+        self.tab_eco = EcosystemTab(operations=self.operations, defer_refresh=True)
         self.tab_eco.statusChanged.connect(self.show_status)
         self.tabs.addTab(self.tab_eco, "Ecosystem && Apps")
 
@@ -214,7 +211,7 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
         self.tab_profile.refresh_state()
         self.tab_profile._studio_accent_hex = self.active_accent_hex
         self.tab_profile.update_kinetic_studio()
-        self.tab_a11y.refresh_state(profile=self.active_profile)
+        self.tab_a11y.refresh_state(profile=self.active_profile, accent_hex=self.active_accent_hex)
         self.tab_eco.refresh_table()
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
@@ -226,6 +223,11 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
         self.close_pending = False
         self.tab_profile.kinetic_timer.stop()
         super().closeEvent(event)
+
+    def _show_warning(self, title: str, message: str) -> None:
+        self.show_status(message)
+        if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+            QtWidgets.QMessageBox.warning(self, title, message)
 
     def export_preset_dialog(self) -> None:
         path, _ = QtWidgets.QFileDialog.getSaveFileName(
@@ -239,7 +241,7 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
                 "Exporting preset…",
                 partial(noxforge_ctl.export_preset, path),
                 lambda _res: self.show_status(f"Exported NoxForge preset to {path}"),
-                lambda err: self.show_status(f"Error exporting preset: {err}"),
+                lambda err: self._show_warning("Export Preset Failed", f"Error exporting preset: {err}"),
             )
 
     def import_preset_dialog(self) -> None:
@@ -258,7 +260,7 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
                 "Importing preset…",
                 partial(noxforge_ctl.import_preset, path),
                 done,
-                lambda err: self.show_status(f"Error importing preset: {err}"),
+                lambda err: self._show_warning("Import Preset Failed", f"Error importing preset: {err}"),
             )
 
     def show_status(self, msg: str) -> None:

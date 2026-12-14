@@ -373,11 +373,11 @@ def ensure_user_copy(target_path: Path, system_source: Path, dry_run: bool = Fal
 
     if system_source.is_dir():
         if dry_run:
-            print(f"[dry-run] Would copy system theme {system_source} -> {target_path}")
+            print(f"[dry-run] Would copy system theme {system_source} -> {target_path}", file=sys.stderr)
             return True
         target_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(system_source, target_path)
-        print(f"Created user-local theme copy at: {target_path}")
+        print(f"Created user-local theme copy at: {target_path}", file=sys.stderr)
         return True
     return False
 

@@ -20,6 +20,7 @@ class AccessibilityTab(OperationTab):
         parent: QtWidgets.QWidget | None = None,
         *,
         operations: OperationRunner | None = None,
+        defer_refresh: bool = False,
     ) -> None:
         super().__init__(parent, operations)
         root_layout = QtWidgets.QVBoxLayout(self)
@@ -135,12 +136,17 @@ class AccessibilityTab(OperationTab):
         scroll.setWidget(container)
         root_layout.addWidget(scroll)
 
-        self.refresh_state()
+        if not defer_refresh:
+            self.refresh_state()
 
-    def refresh_state(self, profile: str | None = None) -> None:
-        if profile is None:
+    def refresh_state(self, profile: str | None = None, accent_hex: str | None = None) -> None:
+        status: dict[str, Any] | None = None
+        if profile is None or accent_hex is None:
             status = noxforge_ctl.get_current_status()
-            profile = status.get("profile", "graphite")
+        if profile is None:
+            profile = (status or {}).get("profile", "graphite")
+        if accent_hex is None:
+            accent_hex = (status or {}).get("accentHex", "#A3FF47")
         self._active_profile = profile
         is_obs = profile == "obsidian"
         sunken_bg = "#05080A" if is_obs else "#10191F"
@@ -148,6 +154,13 @@ class AccessibilityTab(OperationTab):
             f"background-color: {sunken_bg}; border: 1px solid #2F414B; border-radius: 5px; "
             "color: #E8F0F2; padding: 8px 12px; font-size: 13px;"
         )
+        if accent_hex and not self.hex_input.hasFocus():
+            clean_hex = accent_hex.strip().upper()
+            if len(clean_hex) == 7 and clean_hex.startswith("#"):
+                self.hex_input.blockSignals(True)
+                self.hex_input.setText(clean_hex)
+                self.hex_input.blockSignals(False)
+                self.update_contrast_readout(clean_hex)
         if hasattr(noxforge_ctl, "manage_motion"):
             mot = noxforge_ctl.manage_motion("status")
             is_red = bool(mot.get("reducedMotion", False))
@@ -196,10 +209,10 @@ class AccessibilityTab(OperationTab):
         prev_anim = getattr(self, "_sim_shake_anim", None)
         if prev_anim is not None and prev_anim.state() == QtCore.QAbstractAnimation.State.Running:
             prev_anim.stop()
-            if hasattr(self, "_sim_orig_geom"):
-                self.sim_input.setGeometry(self._sim_orig_geom)
+            parent = self.sim_input.parentWidget()
+            if parent is not None and parent.layout() is not None:
+                parent.layout().activate()
         orig = self.sim_input.geometry()
-        self._sim_orig_geom = orig
         anim = QtCore.QSequentialAnimationGroup(self)
         for dx, dur in [(-8, 40), (8, 40), (-4, 40), (4, 40), (0, 60)]:
             step = QtCore.QPropertyAnimation(self.sim_input, b"geometry")
@@ -211,13 +224,15 @@ class AccessibilityTab(OperationTab):
             "background-color: #2D1418; border: 2px solid #FF5555; border-radius: 5px; "
             "color: #FF7777; padding: 8px 12px; font-size: 13px; font-weight: bold;"
         )
-        def restore():
+        def restore() -> None:
             sunken_bg = "#05080A" if getattr(self, "_active_profile", "graphite") == "obsidian" else "#10191F"
             self.sim_input.setStyleSheet(
                 f"background-color: {sunken_bg}; border: 1px solid #2F414B; border-radius: 5px; "
                 "color: #E8F0F2; padding: 8px 12px; font-size: 13px;"
             )
-            self.sim_input.setGeometry(orig)
+            parent = self.sim_input.parentWidget()
+            if parent is not None and parent.layout() is not None:
+                parent.layout().activate()
         anim.finished.connect(restore)
         self._sim_shake_anim = anim
         anim.start()
@@ -229,13 +244,17 @@ class AccessibilityTab(OperationTab):
             f"background-color: {sunken_bg}; border: 2px solid #FF5555; border-radius: 5px; "
             "color: #FF5555; padding: 8px 12px; font-size: 13px; font-weight: bold;"
         )
-        def restore():
+        def restore() -> None:
             bg = "#05080A" if getattr(self, "_active_profile", "graphite") == "obsidian" else "#10191F"
             self.sim_input.setStyleSheet(
                 f"background-color: {bg}; border: 1px solid #2F414B; border-radius: 5px; "
                 "color: #E8F0F2; padding: 8px 12px; font-size: 13px;"
             )
-        QtCore.QTimer.singleShot(220, restore)
+        if not hasattr(self, "_edge_flash_timer"):
+            self._edge_flash_timer = QtCore.QTimer(self)
+            self._edge_flash_timer.setSingleShot(True)
+            self._edge_flash_timer.timeout.connect(restore)
+        self._edge_flash_timer.start(220)
         self.statusChanged.emit("Simulating static edge-flash indicator (220ms, 0px translation)...")
 
     def update_contrast_readout(self, hex_text: str) -> None:

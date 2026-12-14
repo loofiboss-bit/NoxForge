@@ -290,14 +290,14 @@ class TestControlCenterGUI(unittest.TestCase):
             self.assertEqual(kwargs["timeout"], 15)
             return subprocess.CompletedProcess(argv, 1, stdout='{"status": "degraded"}', stderr="")
 
-        with patch.object(control_center.subprocess, "run", side_effect=doctor):
+        with patch.object(subprocess, "run", side_effect=doctor):
             win.tab_health.run_doctor()
             self.wait_until(lambda: win.operations.worker is None)
         self.assertEqual(len(threads), 1)
         self.assertNotEqual(threads[0], self.app.thread())
         self.assertIn("Status: DEGRADED", win.tab_health.info_text.toPlainText())
 
-        with patch.object(control_center.subprocess, "run", side_effect=subprocess.TimeoutExpired("doctor", 15)):
+        with patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("doctor", 15)):
             win.tab_health.run_doctor()
             self.wait_until(lambda: win.operations.worker is None)
         self.assertIn("timed out", win.tab_health.info_text.toPlainText())

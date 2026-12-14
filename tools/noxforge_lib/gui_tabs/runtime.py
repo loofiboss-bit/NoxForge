@@ -30,6 +30,8 @@ def get_app_version() -> str:
     candidates = [
         ROOT / "VERSION",
         SCRIPT_DIR.parent / "VERSION",
+        noxforge_core.get_xdg_data_home() / "noxforge/VERSION",
+        Path.home() / ".local/share/noxforge/VERSION",
         Path("/usr/share/noxforge/VERSION"),
     ]
     for p in candidates:

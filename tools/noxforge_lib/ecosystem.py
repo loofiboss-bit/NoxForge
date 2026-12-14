@@ -111,11 +111,12 @@ def get_firefox_chrome_dir() -> Path | None:
 
 def get_discord_theme_dirs() -> list[Path]:
     """Discover Discord mod theme directories across Vencord, Vesktop, Equibop, BetterDiscord, and Flatpak."""
+    cfg_dir = get_kde_config_dir()
     candidates = [
-        Path.home() / ".config/Vencord/themes",
-        Path.home() / ".config/vesktop/themes",
-        Path.home() / ".config/equibop/themes",
-        Path.home() / ".config/BetterDiscord/themes",
+        cfg_dir / "Vencord/themes",
+        cfg_dir / "vesktop/themes",
+        cfg_dir / "equibop/themes",
+        cfg_dir / "BetterDiscord/themes",
         Path.home() / ".var/app/dev.vencord.Vesktop/config/vesktop/themes",
         Path.home() / ".var/app/com.discordapp.Discord/config/Vencord/themes",
     ]
@@ -125,7 +126,7 @@ def get_discord_theme_dirs() -> list[Path]:
 
 def get_discord_theme_dir() -> Path | None:
     dirs = get_discord_theme_dirs()
-    return dirs[0] if dirs else (Path.home() / ".config/Vencord/themes")
+    return dirs[0] if dirs else (get_kde_config_dir() / "Vencord/themes")
 
 
 def get_ecosystem_state_path() -> Path:
@@ -161,18 +162,18 @@ SUPPORTED_ECOSYSTEM_APPS: dict[str, dict[str, Any]] = {
     "zed": {
         "name": "Zed Editor",
         "description": "NoxForge & Obsidian theme JSON definitions",
-        "detect": lambda: shutil.which("zed") is not None or (Path.home() / ".config/zed").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/zed/themes",
+        "detect": lambda: shutil.which("zed") is not None or (get_kde_config_dir() / "zed").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "zed/themes",
         "source_subpath": "editors/zed/themes",
-        "check": lambda: (Path.home() / ".config/zed/themes/noxforge.json").is_file(),
+        "check": lambda: (get_kde_config_dir() / "zed/themes/noxforge.json").is_file(),
     },
     "btop": {
         "name": "btop System Monitor",
         "description": "NoxForge & Obsidian color themes for btop++",
-        "detect": lambda: shutil.which("btop") is not None or (Path.home() / ".config/btop").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/btop/themes",
+        "detect": lambda: shutil.which("btop") is not None or (get_kde_config_dir() / "btop").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "btop/themes",
         "source_subpath": "terminals/btop/themes",
-        "check": lambda: (Path.home() / ".config/btop/themes/noxforge.theme").is_file(),
+        "check": lambda: (get_kde_config_dir() / "btop/themes/noxforge.theme").is_file(),
     },
     "discord": {
         "name": "Discord (Vencord / Vesktop / Equibop)",
@@ -185,10 +186,7 @@ SUPPORTED_ECOSYSTEM_APPS: dict[str, dict[str, Any]] = {
     "firefox": {
         "name": "Firefox / Zen / LibreWolf",
         "description": "Precision userChrome.css + userContent.css with Forge Notch tabs across profiles",
-        "detect": lambda: bool(get_firefox_chrome_dirs())
-        or (Path.home() / ".mozilla/firefox").is_dir()
-        or (Path.home() / ".zen").is_dir()
-        or (Path.home() / ".librewolf").is_dir(),
+        "detect": lambda: bool(get_firefox_chrome_dirs()),
         "target_dir": lambda: get_firefox_chrome_dir(),
         "source_subpath": "browsers/firefox",
         "check": lambda: any((d / "userChrome.css").is_file() for d in get_firefox_chrome_dirs()),
@@ -196,10 +194,10 @@ SUPPORTED_ECOSYSTEM_APPS: dict[str, dict[str, Any]] = {
     "starship": {
         "name": "Starship Prompt",
         "description": "Minimalist Graphite & Obsidian shell prompt with Forge glyph cues",
-        "detect": lambda: shutil.which("starship") is not None or (Path.home() / ".config/starship.toml").is_file(),
-        "target_dir": lambda: Path.home() / ".config",
+        "detect": lambda: shutil.which("starship") is not None or (get_kde_config_dir() / "starship.toml").is_file(),
+        "target_dir": lambda: get_kde_config_dir(),
         "source_subpath": "terminals/starship",
-        "check": lambda: (Path.home() / ".config/starship.toml").is_file(),
+        "check": lambda: (get_kde_config_dir() / "starship.toml").is_file(),
     },
     "fastfetch": {
         "name": "Fastfetch Kinetic Studio",
@@ -232,98 +230,98 @@ SUPPORTED_ECOSYSTEM_APPS: dict[str, dict[str, Any]] = {
     "helix": {
         "name": "Helix Editor",
         "description": "NoxForge TOML color themes for Helix",
-        "detect": lambda: shutil.which("hx") is not None or (Path.home() / ".config/helix").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/helix/themes",
+        "detect": lambda: shutil.which("hx") is not None or (get_kde_config_dir() / "helix").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "helix/themes",
         "source_subpath": "editors/helix/themes",
-        "check": lambda: (Path.home() / ".config/helix/themes/noxforge.toml").is_file(),
+        "check": lambda: (get_kde_config_dir() / "helix/themes/noxforge.toml").is_file(),
     },
     "neovim": {
         "name": "Neovim",
         "description": "Lua color schemes for Neovim",
-        "detect": lambda: shutil.which("nvim") is not None or (Path.home() / ".config/nvim").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/nvim/colors",
+        "detect": lambda: shutil.which("nvim") is not None or (get_kde_config_dir() / "nvim").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "nvim/colors",
         "source_subpath": "editors/neovim/colors",
-        "check": lambda: (Path.home() / ".config/nvim/colors/noxforge.lua").is_file(),
+        "check": lambda: (get_kde_config_dir() / "nvim/colors/noxforge.lua").is_file(),
     },
     "ghostty": {
         "name": "Ghostty Terminal",
         "description": "Ghostty terminal palette configs",
-        "detect": lambda: shutil.which("ghostty") is not None or (Path.home() / ".config/ghostty").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/ghostty/themes",
+        "detect": lambda: shutil.which("ghostty") is not None or (get_kde_config_dir() / "ghostty").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "ghostty/themes",
         "source_subpath": "terminals/ghostty",
-        "check": lambda: (Path.home() / ".config/ghostty/themes/noxforge").is_file(),
+        "check": lambda: (get_kde_config_dir() / "ghostty/themes/noxforge").is_file(),
     },
     "kitty": {
         "name": "Kitty Terminal",
         "description": "Kitty color scheme configs",
-        "detect": lambda: shutil.which("kitty") is not None or (Path.home() / ".config/kitty").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/kitty",
+        "detect": lambda: shutil.which("kitty") is not None or (get_kde_config_dir() / "kitty").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "kitty",
         "source_subpath": "terminals/kitty",
-        "check": lambda: (Path.home() / ".config/kitty/noxforge.conf").is_file(),
+        "check": lambda: (get_kde_config_dir() / "kitty/noxforge.conf").is_file(),
     },
     "alacritty": {
         "name": "Alacritty Terminal",
         "description": "Alacritty TOML theme configurations",
-        "detect": lambda: shutil.which("alacritty") is not None or (Path.home() / ".config/alacritty").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/alacritty/themes",
+        "detect": lambda: shutil.which("alacritty") is not None or (get_kde_config_dir() / "alacritty").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "alacritty/themes",
         "source_subpath": "terminals/alacritty",
-        "check": lambda: (Path.home() / ".config/alacritty/themes/noxforge.toml").is_file(),
+        "check": lambda: (get_kde_config_dir() / "alacritty/themes/noxforge.toml").is_file(),
     },
     "foot": {
         "name": "Foot Terminal",
         "description": "Foot INI theme configurations",
-        "detect": lambda: shutil.which("foot") is not None or (Path.home() / ".config/foot").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/foot/themes",
+        "detect": lambda: shutil.which("foot") is not None or (get_kde_config_dir() / "foot").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "foot/themes",
         "source_subpath": "terminals/foot",
-        "check": lambda: (Path.home() / ".config/foot/themes/noxforge.ini").is_file(),
+        "check": lambda: (get_kde_config_dir() / "foot/themes/noxforge.ini").is_file(),
     },
     "obsidian": {
         "name": "Obsidian Note-Taking App",
         "description": "NoxForge & Obsidian OLED CSS snippet themes",
-        "detect": lambda: (Path.home() / ".config/obsidian").is_dir() or (Path.home() / "Obsidian").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/obsidian/snippets",
+        "detect": lambda: (get_kde_config_dir() / "obsidian").is_dir() or (Path.home() / "Obsidian").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "obsidian/snippets",
         "source_subpath": "apps/obsidian",
-        "check": lambda: (Path.home() / ".config/obsidian/snippets/noxforge.css").is_file(),
+        "check": lambda: (get_kde_config_dir() / "obsidian/snippets/noxforge.css").is_file(),
     },
     "rofi": {
         "name": "Rofi / Wofi Launcher",
         "description": "Precision dark .rasi configuration with Forge Notch geometry",
-        "detect": lambda: shutil.which("rofi") is not None or (Path.home() / ".config/rofi").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/rofi",
+        "detect": lambda: shutil.which("rofi") is not None or (get_kde_config_dir() / "rofi").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "rofi",
         "source_subpath": "apps/rofi",
-        "check": lambda: (Path.home() / ".config/rofi/noxforge.rasi").is_file(),
+        "check": lambda: (get_kde_config_dir() / "rofi/noxforge.rasi").is_file(),
     },
     "yazi": {
         "name": "Yazi File Manager",
         "description": "Kinetic accent & Obsidian/Graphite theme.toml rules",
-        "detect": lambda: shutil.which("yazi") is not None or (Path.home() / ".config/yazi").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/yazi",
+        "detect": lambda: shutil.which("yazi") is not None or (get_kde_config_dir() / "yazi").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "yazi",
         "source_subpath": "apps/yazi",
-        "check": lambda: (Path.home() / ".config/yazi/theme.toml").is_file(),
+        "check": lambda: (get_kde_config_dir() / "yazi/theme.toml").is_file(),
     },
     "lazygit": {
         "name": "Lazygit TUI",
         "description": "Forge border & diff status colors (config.yml)",
-        "detect": lambda: shutil.which("lazygit") is not None or (Path.home() / ".config/lazygit").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/lazygit",
+        "detect": lambda: shutil.which("lazygit") is not None or (get_kde_config_dir() / "lazygit").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "lazygit",
         "source_subpath": "apps/lazygit",
-        "check": lambda: (Path.home() / ".config/lazygit/config.yml").is_file(),
+        "check": lambda: (get_kde_config_dir() / "lazygit/config.yml").is_file(),
     },
     "zellij": {
         "name": "Zellij Multiplexer",
         "description": "KDL terminal palette theme definitions",
-        "detect": lambda: shutil.which("zellij") is not None or (Path.home() / ".config/zellij").is_dir(),
-        "target_dir": lambda: Path.home() / ".config/zellij/themes",
+        "detect": lambda: shutil.which("zellij") is not None or (get_kde_config_dir() / "zellij").is_dir(),
+        "target_dir": lambda: get_kde_config_dir() / "zellij/themes",
         "source_subpath": "terminals/zellij",
-        "check": lambda: (Path.home() / ".config/zellij/themes/noxforge.kdl").is_file(),
+        "check": lambda: (get_kde_config_dir() / "zellij/themes/noxforge.kdl").is_file(),
     },
     "tmux": {
         "name": "tmux Multiplexer",
         "description": "Forge statusline and pane border conf",
-        "detect": lambda: shutil.which("tmux") is not None or (Path.home() / ".config/tmux").is_dir() or (Path.home() / ".tmux.conf").is_file(),
-        "target_dir": lambda: Path.home() / ".config/tmux",
+        "detect": lambda: shutil.which("tmux") is not None or (get_kde_config_dir() / "tmux").is_dir() or (Path.home() / ".tmux.conf").is_file(),
+        "target_dir": lambda: get_kde_config_dir() / "tmux",
         "source_subpath": "terminals/tmux",
-        "check": lambda: (Path.home() / ".config/tmux/noxforge.conf").is_file(),
+        "check": lambda: (get_kde_config_dir() / "tmux/noxforge.conf").is_file(),
     },
     "bat": {
         "name": "bat Syntax Highlighter",
@@ -391,6 +389,8 @@ def render_ecosystem_content(raw_text: str, profile: str, accent_hex: str) -> st
         text = text.replace("38;2;163;255;71", f"38;2;{r};{g};{b}")
         text = text.replace("163,255,71", f"{r},{g},{b}")
         text = text.replace("163, 255, 71", f"{r}, {g}, {b}")
+    elif is_obsidian:
+        text = text.replace("#223429", surf_sel).replace("#223429".lower(), surf_sel.lower())
     return text
 
 
@@ -404,40 +404,77 @@ def _deploy_tracked_file(
     replacements: dict[str, str] | None = None,
     record_ownership: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
-    """Safely back up existing user file before writing rendered NoxForge content."""
-    raw = src_file.read_text(encoding="utf-8")
-    rendered = render_ecosystem_content(raw, profile=profile, accent_hex=accent_hex)
-    for marker, value in (replacements or {}).items():
-        rendered = rendered.replace(marker, value)
+    """Safely back up existing user file or symlink before writing rendered NoxForge content."""
+    is_binary = False
+    rendered = ""
+    try:
+        raw = src_file.read_text(encoding="utf-8")
+        rendered = render_ecosystem_content(raw, profile=profile, accent_hex=accent_hex)
+        for marker, value in (replacements or {}).items():
+            rendered = rendered.replace(marker, value)
+    except UnicodeDecodeError:
+        is_binary = True
 
     bak_file = Path(str(dst_file) + BACKUP_SUFFIX)
     dst_key = str(dst_file)
     had_original = False
-    if bak_file.is_file():
+    was_symlink = False
+    symlink_target: str | None = None
+    prev_meta = existing_meta.get(dst_key) if existing_meta is not None else None
+
+    if bak_file.is_symlink():
         had_original = True
-    elif existing_meta is not None and dst_key in existing_meta:
-        # Target is already managed by NoxForge; preserve original hadOriginal flag without backing up NoxForge output
-        had_original = bool(existing_meta[dst_key].get("hadOriginal", False))
+        was_symlink = True
+        symlink_target = os.readlink(bak_file)
+    elif bak_file.is_file():
+        had_original = True
+    elif prev_meta is not None:
+        # Target is already managed by NoxForge; preserve original metadata without backing up NoxForge output
+        had_original = bool(prev_meta.get("hadOriginal", False))
+        was_symlink = bool(prev_meta.get("wasSymlink", False))
+        symlink_target = prev_meta.get("symlinkTarget")
+    elif dst_file.is_symlink():
+        symlink_target = os.readlink(dst_file)
+        was_symlink = True
+        had_original = True
+        dst_file.parent.mkdir(parents=True, exist_ok=True)
+        os.symlink(symlink_target, bak_file)
     elif dst_file.is_file():
+        dst_file.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(dst_file, bak_file)
         had_original = True
 
-    ownership = {
+    ownership: dict[str, Any] = {
         "target": dst_key,
         "backup": str(bak_file) if had_original else None,
         "hadOriginal": had_original,
     }
+    if was_symlink and symlink_target is not None:
+        ownership["wasSymlink"] = True
+        ownership["symlinkTarget"] = symlink_target
+
     dst_file.parent.mkdir(parents=True, exist_ok=True)
     if record_ownership is not None:
         record_ownership(ownership)
-    tmp_file = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=dst_file.parent, delete=False)
-    tmp_path = Path(tmp_file.name)
-    try:
-        with tmp_file:
-            tmp_file.write(rendered)
-        tmp_path.replace(dst_file)
-    finally:
-        tmp_path.unlink(missing_ok=True)
+
+    if is_binary:
+        tmp_file = tempfile.NamedTemporaryFile(mode="wb", dir=dst_file.parent, delete=False)
+        tmp_path = Path(tmp_file.name)
+        try:
+            tmp_file.close()
+            shutil.copy2(src_file, tmp_path)
+            tmp_path.replace(dst_file)
+        finally:
+            tmp_path.unlink(missing_ok=True)
+    else:
+        tmp_file = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=dst_file.parent, delete=False)
+        tmp_path = Path(tmp_file.name)
+        try:
+            with tmp_file:
+                tmp_file.write(rendered)
+            tmp_path.replace(dst_file)
+        finally:
+            tmp_path.unlink(missing_ok=True)
     return ownership
 
 
@@ -450,7 +487,10 @@ def ecosystem_status() -> dict[str, Any]:
         app_state = state.get(app_id, {})
         files_meta = app_state.get("files", [])
         has_backup = any(
-            bool(f.get("backup") and Path(f["backup"]).is_file())
+            bool(
+                f.get("backup")
+                and (Path(f["backup"]).is_file() or Path(f["backup"]).is_symlink())
+            )
             for f in files_meta
             if isinstance(f, dict)
         ) or bool(app_id in state and installed)
@@ -538,6 +578,19 @@ def ecosystem_apply(
                 if isinstance(f, dict) and "target" in f
             }
             if not dry_run:
+                prev_app_state = apps_state.get(app_id, {})
+                tracked_files = dict(existing_meta)
+
+                def _record_ownership(
+                    entry: dict[str, Any],
+                    _app_id: str = app_id,
+                    _prev: dict[str, Any] = prev_app_state,
+                    _tracked: dict[str, dict[str, Any]] = tracked_files,
+                ) -> None:
+                    _tracked[entry["target"]] = entry
+                    apps_state[_app_id] = {**_prev, "files": list(_tracked.values())}
+                    save_ecosystem_state(state)
+
                 target_dir.mkdir(parents=True, exist_ok=True)
                 if app_id == "starship":
                     starship_src = src / ("starship-obsidian.toml" if is_obsidian and (src / "starship-obsidian.toml").is_file() else "starship.toml")
@@ -548,6 +601,7 @@ def ecosystem_apply(
                             active_profile,
                             active_accent,
                             existing_meta,
+                            record_ownership=_record_ownership,
                         )
                     )
                 elif app_id == "fastfetch":
@@ -570,6 +624,7 @@ def ecosystem_apply(
                                 active_profile,
                                 active_accent,
                                 existing_meta,
+                                record_ownership=_record_ownership,
                             )
                         )
                         if src_content.is_file():
@@ -580,6 +635,7 @@ def ecosystem_apply(
                                     active_profile,
                                     active_accent,
                                     existing_meta,
+                                    record_ownership=_record_ownership,
                                 )
                             )
                 elif app_id == "discord":
@@ -598,6 +654,7 @@ def ecosystem_apply(
                                         active_profile,
                                         active_accent,
                                         existing_meta,
+                                        record_ownership=_record_ownership,
                                     )
                                 )
                 elif src.is_dir():
@@ -614,6 +671,7 @@ def ecosystem_apply(
                                     active_profile,
                                     active_accent,
                                     existing_meta,
+                                    record_ownership=_record_ownership,
                                 )
                             )
                         elif item.is_dir():
@@ -628,6 +686,7 @@ def ecosystem_apply(
                                             active_profile,
                                             active_accent,
                                             existing_meta,
+                                            record_ownership=_record_ownership,
                                         )
                                     )
                 elif src.is_file():
@@ -638,6 +697,7 @@ def ecosystem_apply(
                             active_profile,
                             active_accent,
                             existing_meta,
+                            record_ownership=_record_ownership,
                         )
                     )
 
@@ -681,11 +741,30 @@ def ecosystem_restore(app_names: list[str] | None = None, dry_run: bool = False)
         target_dir = SUPPORTED_ECOSYSTEM_APPS[app_id]["target_dir"]()
         files_meta: list[dict[str, Any]] = app_entry.get("files", []) if isinstance(app_entry, dict) else []
 
-        # Fallback discovery of .noxforge.bak files in target_dir if state entry is absent
-        if not files_meta and target_dir and target_dir.is_dir():
-            for bak in sorted(target_dir.glob(f"*{BACKUP_SUFFIX}")):
-                orig = Path(str(bak)[: -len(BACKUP_SUFFIX)])
-                files_meta.append({"target": str(orig), "backup": str(bak), "hadOriginal": True})
+        # Fallback discovery of .noxforge.bak files across target directories if state entry is absent
+        if not files_meta:
+            search_dirs: list[Path] = []
+            if app_id == "firefox":
+                search_dirs = get_firefox_chrome_dirs()
+            elif app_id == "discord":
+                search_dirs = get_discord_theme_dirs()
+            elif target_dir:
+                search_dirs = [target_dir]
+            seen_baks: set[str] = set()
+            for sdir in search_dirs:
+                if not sdir.is_dir():
+                    continue
+                for bak in sorted(sdir.rglob(f"*{BACKUP_SUFFIX}")):
+                    bak_key = str(bak)
+                    if bak_key in seen_baks:
+                        continue
+                    seen_baks.add(bak_key)
+                    orig = Path(bak_key[: -len(BACKUP_SUFFIX)])
+                    meta_entry: dict[str, Any] = {"target": str(orig), "backup": bak_key, "hadOriginal": True}
+                    if bak.is_symlink():
+                        meta_entry["wasSymlink"] = True
+                        meta_entry["symlinkTarget"] = os.readlink(bak)
+                    files_meta.append(meta_entry)
 
         if not files_meta and app_id not in apps_state:
             skipped.append(app_id)
@@ -697,10 +776,25 @@ def ecosystem_restore(app_names: list[str] | None = None, dry_run: bool = False)
                     target_path = Path(fmeta["target"])
                     backup_str = fmeta.get("backup")
                     backup_path = Path(backup_str) if backup_str else Path(str(target_path) + BACKUP_SUFFIX)
-                    if backup_path.is_file():
+                    if fmeta.get("wasSymlink") and fmeta.get("symlinkTarget"):
+                        if target_path.is_symlink() or target_path.is_file():
+                            target_path.unlink()
+                        target_path.parent.mkdir(parents=True, exist_ok=True)
+                        os.symlink(str(fmeta["symlinkTarget"]), target_path)
+                        if backup_path.is_symlink() or backup_path.is_file():
+                            backup_path.unlink()
+                    elif backup_path.is_symlink():
+                        link_target = os.readlink(backup_path)
+                        if target_path.is_symlink() or target_path.is_file():
+                            target_path.unlink()
+                        target_path.parent.mkdir(parents=True, exist_ok=True)
+                        os.symlink(link_target, target_path)
+                        backup_path.unlink()
+                    elif backup_path.is_file():
+                        target_path.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy2(backup_path, target_path)
                         backup_path.unlink()
-                    elif not fmeta.get("hadOriginal", False) and target_path.is_file():
+                    elif not fmeta.get("hadOriginal", False) and (target_path.is_file() or target_path.is_symlink()):
                         target_path.unlink()
                 apps_state.pop(app_id, None)
             restored.append(app_id)

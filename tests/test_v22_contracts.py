@@ -197,8 +197,17 @@ class NoxForgeV22ContractsTests(unittest.TestCase):
                 self.assertEqual(deco_dry["titlebarOpacity"], 95)
 
                 applet_info = ctl_ns["manage_applet"]("status")
-                self.assertTrue(applet_info["installed"])
+                self.assertTrue(applet_info["sourceAvailable"])
                 self.assertTrue(applet_info["optInOnly"])
+
+                # Staging the plasmoid under XDG_DATA_HOME marks it installed
+                xdg_data = home / ".local/share"
+                staged_applet = xdg_data / "plasma/plasmoids/io.github.loofiboss.noxforge.applet"
+                staged_applet.mkdir(parents=True)
+                (staged_applet / "metadata.json").write_text('{"KPlugin": {"Id": "io.github.loofiboss.noxforge.applet"}}', encoding="utf-8")
+                with patch.dict(os.environ, {"XDG_DATA_HOME": str(xdg_data)}, clear=False):
+                    installed_info = ctl_ns["manage_applet"]("status")
+                    self.assertTrue(installed_info["installed"])
 
     def test_ecosystem_v4_6_accent_rendering_and_atomic_backup_restore(self) -> None:
         ctl_ns = runpy.run_path(str(ROOT / "tools/noxforge-ctl"), run_name="noxforge_ctl_v22_eco")
@@ -255,8 +264,215 @@ class NoxForgeV22ContractsTests(unittest.TestCase):
                 self.assertTrue(hasattr(win.tab_health, "btn_preview_repair"))
                 self.assertTrue(hasattr(win.tab_health, "btn_safe_repair"))
                 self.assertTrue(hasattr(win.tab_eco, "btn_repair_drift"))
+                self.assertTrue(hasattr(win.tab_health, "badges_grid"))
+                self.assertEqual(win.tab_health.badges_grid.rowCount(), 2)
+                self.assertEqual(win.tab_health.badges_grid.columnCount(), 5)
+                self.assertEqual(
+                    win.tab_eco.table.editTriggers(),
+                    QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers,
+                )
+                # Hidden ProfileAccentTab pauses kinetic_timer and populates SVG cache on render
+                self.assertFalse(win.tab_profile.kinetic_timer.isActive())
+                self.assertGreater(len(win.tab_profile._svg_cache), 0)
+                # Reduced motion play_test_shake skips geometry animation
+                win.tab_profile.reduced_motion_active = True
+                win.tab_profile.play_test_shake()
+                self.assertIsNone(getattr(win.tab_profile, "_shake_anim", None))
+                # AccessibilityTab syncs hex_input from active accent on refresh_theme
+                win.refresh_theme(profile="obsidian", accent_hex="#22D3EE")
+                self.assertEqual(win.tab_a11y.hex_input.text().upper(), "#22D3EE")
             finally:
                 win.close()
+
+    def test_v22_phase_e_hardening_regressions(self) -> None:
+        """Verify Phase E fixes: repair dict handling, KDec3 preservation, schedule ExecStart, completions, symlinks, XDG isolation."""
+        import subprocess
+        from tools.noxforge_lib import completions, desktop, doctor_checks, ecosystem, repair
+
+        # 1. Completions match actual noxforge-ctl CLI flags across bash, zsh, fish
+        for shell in ("bash", "zsh", "fish"):
+            script = completions.generate_completion(shell)
+            self.assertIn("decoration", script)
+            self.assertIn("applet", script)
+            self.assertIn("repair", script)
+            self.assertNotIn("--apply ", script)
+            self.assertNotIn("status list apply", script)
+            if shell == "fish":
+                self.assertIn("-l forge-notch", script)
+                self.assertIn("-l accent-rail", script)
+                self.assertIn("-l enable", script)
+                self.assertIn("-l reduced", script)
+                self.assertIn("rollback", script)
+            else:
+                self.assertIn("--forge-notch", script)
+                self.assertIn("--accent-rail", script)
+                self.assertIn("--enable", script)
+                self.assertIn("--reduced", script)
+                self.assertIn("rollback", script)
+
+        # 2. Obsidian lime surfaceSelected replacement even when accent is #A3FF47
+        obs_rendered = ecosystem.render_ecosystem_content("selected=#223429; accent=#A3FF47;", "obsidian", "#A3FF47")
+        self.assertIn("#192D1E", obs_rendered)
+        self.assertNotIn("#223429", obs_rendered)
+
+        # 3. _rewrite_edition_defaults inserts missing keys under their owning INI section (not under [Wallpaper])
+        manifest = bsp.load_manifest()
+        with tempfile.TemporaryDirectory(prefix="noxforge-v22-ini-") as tmp:
+            pkg = Path(tmp)
+            (pkg / "contents").mkdir()
+            (pkg / "contents/defaults").write_text(
+                "[kdeglobals][KDE]\nSingleClick=false\n\n[kwinrc][org.kde.kdecoration2]\nBorderSize=Tiny\n\n[Wallpaper]\nImage=NoxForge\n",
+                encoding="utf-8",
+            )
+            bsp._rewrite_edition_defaults(pkg, manifest, "portable", obsidian=False)
+            rewritten = (pkg / "contents/defaults").read_text(encoding="utf-8")
+            self.assertLess(rewritten.index("widgetStyle=Breeze"), rewritten.index("[kwinrc][org.kde.kdecoration2]"))
+            self.assertLess(rewritten.index("library=org.kde.kwin.aurorae"), rewritten.index("[Wallpaper]"))
+            self.assertLess(rewritten.index("theme=__aurorae__svg__io.github.loofiboss.noxforge.desktop"), rewritten.index("[Wallpaper]"))
+
+        # 4. Isolated XDG_CONFIG_HOME tests: schedule ExecStart, GTK @import case/quote strip, KDec3 preservation,
+        #    decoration range validation, repair dict ecosystem-drift & .bak creation, ecosystem symlink preservation
+        with tempfile.TemporaryDirectory(prefix="noxforge-v22-phase-e-") as tmp:
+            home = Path(tmp) / "home"
+            xdg_cfg = Path(tmp) / "custom-xdg-config"
+            xdg_data = Path(tmp) / "custom-xdg-data"
+            home.mkdir()
+            xdg_cfg.mkdir()
+            xdg_data.mkdir()
+
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(xdg_cfg),
+                "XDG_DATA_HOME": str(xdg_data),
+                "NOXFORGE_SKIP_LIVE_RELOAD": "1",
+            }
+            with patch.dict(os.environ, env, clear=False):
+                # Schedule ExecStart must point to noxforge-ctl (never desktop.py)
+                with patch.object(desktop, "run_cmd"):
+                    sched = desktop.manage_schedule("enable", day_time="07:00", night_time="20:00")
+                self.assertEqual(sched["status"], "enabled")
+                svc_text = (xdg_cfg / "systemd/user/noxforge-daynight.service").read_text(encoding="utf-8")
+                self.assertIn("noxforge-ctl", svc_text)
+                self.assertNotIn("desktop.py", svc_text)
+
+                # GTK @import stripping handles uppercase @IMPORT and single quotes
+                gtk3 = xdg_cfg / "gtk-3.0/gtk.css"
+                gtk3.parent.mkdir(parents=True, exist_ok=True)
+                gtk3.write_text(
+                    "/* custom */\n@IMPORT url('file:///tmp/NoxForge/gtk-3.0/noxforge.css');\nbutton { margin: 2px; }\n",
+                    encoding="utf-8",
+                )
+                desktop.sync_gtk_config("graphite", dry_run=False)
+                gtk_after = gtk3.read_text(encoding="utf-8")
+                self.assertEqual(gtk_after.lower().count("@import"), 1)
+                self.assertLess(gtk_after.index('@import url("file://'), gtk_after.index("button { margin: 2px; }"))
+
+                # KDecoration3 preservation across switch_profile & sync_desktop
+                noxforge_core.write_kconfig("kwinrc", "org.kde.kdecoration2", "library", "io.github.loofiboss.noxforge")
+                noxforge_core.write_kconfig("kwinrc", "org.kde.kdecoration2", "theme", "NoxForge")
+                desktop.switch_profile("obsidian", no_reload=True)
+                self.assertEqual(
+                    noxforge_core.read_kconfig("kwinrc", "org.kde.kdecoration2", "library"),
+                    "io.github.loofiboss.noxforge",
+                )
+                self.assertEqual(
+                    noxforge_core.read_kconfig("kwinrc", "org.kde.kdecoration2", "theme"),
+                    "NoxForgeObsidian",
+                )
+
+                # Decoration validation rejects out-of-range opacity and shadow_strength
+                with self.assertRaises(ValueError):
+                    desktop.manage_decoration(mode="status", opacity=10, dry_run=True)
+                with self.assertRaises(ValueError):
+                    desktop.manage_decoration(mode="status", shadow_strength=150, dry_run=True)
+
+                # External decoration engine ("other") is preserved on border-only update
+                noxforge_core.write_kconfig("kwinrc", "org.kde.kdecoration2", "library", "org.kde.breeze")
+                noxforge_core.write_kconfig("kwinrc", "org.kde.kdecoration2", "theme", "Breeze")
+                desktop.manage_decoration(mode="status", border_size="normal", dry_run=False)
+                self.assertEqual(
+                    noxforge_core.read_kconfig("kwinrc", "org.kde.kdecoration2", "library"),
+                    "org.kde.breeze",
+                )
+
+                # Ecosystem XDG isolation + symlink backup & restore (dotfile target stays untouched)
+                dotfile_repo = Path(tmp) / "dotfiles"
+                dotfile_repo.mkdir()
+                dotfile_yazi = dotfile_repo / "my-yazi-theme.toml"
+                dotfile_yazi.write_text("# user dotfile repo content\n", encoding="utf-8")
+                (xdg_cfg / "yazi").mkdir(parents=True, exist_ok=True)
+                yazi_link = xdg_cfg / "yazi/theme.toml"
+                os.symlink(str(dotfile_yazi), yazi_link)
+                ecosystem.ecosystem_apply(app_names=["yazi"], profile="graphite", accent_hex="#22D3EE", dry_run=False)
+                # Deployed into XDG_CONFIG_HOME (NOT home/.config) and original dotfile is untouched
+                self.assertFalse((home / ".config/yazi/theme.toml").exists())
+                self.assertEqual(dotfile_yazi.read_text(encoding="utf-8"), "# user dotfile repo content\n")
+                self.assertTrue((xdg_cfg / "yazi/theme.toml.noxforge.bak").is_symlink())
+                # Repair engine handles dict-shaped ecosystem-drift entries cleanly
+                drift_report = {
+                    "ecosystemState": {"driftedApps": [{"app": "yazi", "reason": "profile"}]},
+                    "remediations": [
+                        {
+                            "id": "ecosystem-drift",
+                            "severity": "warning",
+                            "title": "Re-sync drifted apps",
+                            "safeAutoFix": True,
+                            "command": "noxforge-ctl repair --only ecosystem-drift",
+                        }
+                    ],
+                }
+                rep_res = repair.run_repairs(doctor_report=drift_report, dry_run=False)
+                self.assertEqual(rep_res["status"], "repaired")
+                self.assertEqual(rep_res["failed"], [])
+                # Restore brings back exact symlink pointing to dotfile repo
+                ecosystem.ecosystem_restore(app_names=["yazi"], dry_run=False)
+                self.assertTrue(yazi_link.is_symlink())
+                self.assertEqual(os.readlink(yazi_link), str(dotfile_yazi))
+
+                # noxforge-opacity --preset default works & persists opacityPreset into preferences.json
+                op_proc = subprocess.run(
+                    [sys.executable, str(ROOT / "tools/noxforge-opacity"), "--preset", "default", "--dry-run", "--json"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(op_proc.returncode, 0, op_proc.stderr)
+                op_data = json.loads(op_proc.stdout)
+                self.assertAlmostEqual(op_data["recipe"]["panel"], 0.94, places=2)
+
+                # Doctor core check does NOT leak host /usr/share/noxforge when inspecting isolated --root
+                empty_root = Path(tmp) / "empty-root"
+                empty_root.mkdir()
+                self.assertEqual(doctor_checks.noxforge_core_diagnostics(empty_root), "missing")
+
+                # Doctor paletteSynchronization recognizes KDecoration3 + preserves it on --apply-sync
+                noxforge_core.write_kconfig("kdeglobals", "General", "ColorScheme", "NoxForgeObsidian")
+                noxforge_core.write_kconfig("plasmarc", "Theme", "name", "io.github.loofiboss.noxforge.obsidian.desktop")
+                noxforge_core.write_kconfig("kwinrc", "org.kde.kdecoration2", "library", "io.github.loofiboss.noxforge")
+                noxforge_core.write_kconfig("kwinrc", "org.kde.kdecoration2", "theme", "NoxForgeObsidian")
+                noxforge_core.write_kconfig("kwinrc", "TabBox", "LayoutName", "io.github.loofiboss.noxforge.obsidian.desktop")
+                doc_rep = doctor_fn["build_report"](Path("/"))
+                pal_sync = doc_rep["paletteSynchronization"]
+                self.assertEqual(pal_sync["status"], "synchronized")
+                self.assertEqual(pal_sync["targets"]["decoration"], "obsidian")
+
+                # Raw source checkout install.sh --user rewrites Look-and-Feel defaults to portable Breeze + Aurorae
+                install_proc = subprocess.run(
+                    ["bash", str(ROOT / "scripts/install.sh"), "--user"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(install_proc.returncode, 0, install_proc.stderr)
+                installed_def = (xdg_data / "plasma/look-and-feel/io.github.loofiboss.noxforge.desktop/contents/defaults").read_text(
+                    encoding="utf-8"
+                )
+                self.assertIn("widgetStyle=Breeze", installed_def)
+                self.assertIn("library=org.kde.kwin.aurorae", installed_def)
+                self.assertIn("theme=__aurorae__svg__io.github.loofiboss.noxforge.desktop", installed_def)
 
 
 if __name__ == "__main__":

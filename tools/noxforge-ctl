@@ -347,6 +347,8 @@ def main() -> int:
     deco_parser.add_argument("--border-size", choices=["none", "tiny", "normal", "large"], default=None, help="Window border width")
     deco_parser.add_argument("--opacity", type=int, default=None, help="Floating titlebar opacity (45-100)")
     deco_parser.add_argument("--shadow-strength", type=int, default=None, help="Ambient shadow strength (0-100)")
+    deco_parser.add_argument("--forge-notch", action=argparse.BooleanOptionalAction, default=None, help="Enable or disable the 4px Forge Notch chamfer")
+    deco_parser.add_argument("--accent-rail", action=argparse.BooleanOptionalAction, default=None, help="Enable or disable the 16x2px active accent rail")
     deco_parser.add_argument("--profile", choices=["graphite", "obsidian"], default=None, help="Target profile")
     deco_parser.add_argument("-n", "--dry-run", action="store_true", help="Simulate without applying")
     deco_parser.add_argument("--json", action="store_true", help="Output result as JSON")
@@ -617,7 +619,7 @@ def main() -> int:
                     print("  Errors:")
                     for app, err in res["errors"].items():
                         print(f"    {app}: {err}")
-            return 0
+            return 1 if res.get("errors") else 0
         if eco_cmd in ("restore", "rollback"):
             res = ecosystem_restore(app_names=args.apps, dry_run=args.dry_run)
             if args.json:
@@ -632,7 +634,7 @@ def main() -> int:
                     print("  Errors:")
                     for app, err in res["errors"].items():
                         print(f"    {app}: {err}")
-            return 0
+            return 1 if res.get("errors") else 0
         status = ecosystem_status()
         if getattr(args, "json", False):
             print(json.dumps(status, indent=2))
@@ -720,14 +722,23 @@ def main() -> int:
         return 0 if (action != "verify" or res["verified"]) else 1
 
     if args.command == "decoration":
-        res = manage_decoration(
-            mode=args.mode,
-            border_size=args.border_size,
-            opacity=args.opacity,
-            shadow_strength=args.shadow_strength,
-            profile=args.profile,
-            dry_run=args.dry_run,
-        )
+        try:
+            res = manage_decoration(
+                mode=args.mode,
+                border_size=args.border_size,
+                opacity=args.opacity,
+                forge_notch=args.forge_notch,
+                accent_rail=args.accent_rail,
+                shadow_strength=args.shadow_strength,
+                profile=args.profile,
+                dry_run=args.dry_run,
+            )
+        except ValueError as err:
+            if args.json:
+                print(json.dumps({"status": "error", "message": str(err)}, indent=2), file=sys.stderr)
+            else:
+                print(f"[NoxForge Error] {err}", file=sys.stderr)
+            return 1
         if args.json:
             print(json.dumps(res, indent=2))
         else:
@@ -751,14 +762,23 @@ def main() -> int:
 
     if args.command == "repair":
         only_list = [x.strip() for x in args.only.split(",") if x.strip()] if args.only else None
-        res = run_repairs(only=only_list, dry_run=args.dry_run)
+        try:
+            res = run_repairs(only=only_list, dry_run=args.dry_run)
+        except ValueError as err:
+            if args.json:
+                print(json.dumps({"status": "error", "message": str(err)}, indent=2), file=sys.stderr)
+            else:
+                print(f"[NoxForge Error] {err}", file=sys.stderr)
+            return 1
         if args.json:
             print(json.dumps(res, indent=2))
         else:
             print(f"[NoxForge Repair] {res['status'].upper()} (planned={len(res['planned'])}, applied={len(res['applied'])})")
             for item in res["applied"]:
                 print(f"  - {item['id']}: {item['status']}")
-        return 0
+            for item in res.get("failed", []):
+                print(f"  ! {item['id']}: {item['error']}", file=sys.stderr)
+        return 1 if res.get("failed") else 0
 
     if args.command == "completion":
         print(generate_completion(args.shell), end="")

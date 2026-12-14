@@ -155,6 +155,74 @@ def _validate_metadata(archive: Path, package: str, members: list[tarfile.TarInf
                     raise ValueError(f"wallpaper metadata version/license/ID drift: {directory}")
 
 
+def _parse_defaults_sections(text: str) -> dict[str, dict[str, str]]:
+    sections: dict[str, dict[str, str]] = {}
+    current = ""
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or line.startswith(";"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            current = line
+            sections.setdefault(current, {})
+        elif "=" in line:
+            key, val = line.split("=", 1)
+            sections.setdefault(current, {})[key.strip()] = val.strip()
+    return sections
+
+
+def _validate_edition_defaults(
+    archive: Path,
+    package: str,
+    members: list[tarfile.TarInfo],
+    manifest: dict,
+) -> None:
+    if package == "global-theme":
+        targets = [("global-theme/contents/defaults", "store", False)]
+    elif package == "global-theme-obsidian":
+        targets = [("global-theme-obsidian/contents/defaults", "store", True)]
+    elif package == "portable":
+        targets = [
+            ("noxforge/components/global-theme/contents/defaults", "portable", False),
+            ("noxforge/components/global-theme-obsidian/contents/defaults", "portable", True),
+        ]
+    else:
+        return
+
+    by_name = {m.name: m for m in members}
+    with tarfile.open(archive, "r:*") as handle:
+        for member_name, edition, is_obsidian in targets:
+            member = by_name.get(member_name)
+            if member is None:
+                raise ValueError(f"{package} archive is missing {member_name}")
+            stream = handle.extractfile(member)
+            if stream is None:
+                raise ValueError(f"cannot read {member_name} in {package}")
+            sections = _parse_defaults_sections(stream.read().decode("utf-8"))
+            ed_cfg = manifest["editions"][edition]
+            expected_style = ed_cfg["widgetStyle"]
+            kde_sec = sections.get("[kdeglobals][KDE]", {})
+            if kde_sec.get("widgetStyle") != expected_style:
+                raise ValueError(
+                    f"{package} ({member_name}) has widgetStyle={kde_sec.get('widgetStyle')!r}, "
+                    f"expected {expected_style!r} under [kdeglobals][KDE]"
+                )
+            deco_cfg = ed_cfg.get("windowDecoration", {})
+            kdec_sec = sections.get("[kwinrc][org.kde.kdecoration2]", {})
+            expected_lib = deco_cfg.get("library")
+            expected_theme = deco_cfg.get("themeObsidian" if is_obsidian else "theme")
+            if expected_lib and kdec_sec.get("library") != expected_lib:
+                raise ValueError(
+                    f"{package} ({member_name}) has kdecoration2 library={kdec_sec.get('library')!r}, "
+                    f"expected {expected_lib!r}"
+                )
+            if expected_theme and kdec_sec.get("theme") != expected_theme:
+                raise ValueError(
+                    f"{package} ({member_name}) has kdecoration2 theme={kdec_sec.get('theme')!r}, "
+                    f"expected {expected_theme!r}"
+                )
+
+
 def validate_archive(archive: Path, package: str, manifest: dict) -> dict:
     artifact = next(item for item in manifest["artifacts"] if item["key"] == package)
     if archive.stat().st_size > artifact["budgetBytes"]:
@@ -190,6 +258,8 @@ def validate_archive(archive: Path, package: str, manifest: dict) -> dict:
         _validate_metadata(archive, package, members, manifest)
     elif package in {"global-theme", "global-theme-obsidian", "plasma-style", "plasma-style-obsidian", "kwin-switcher"}:
         _validate_metadata(archive, package, members, manifest)
+    if package in {"global-theme", "global-theme-obsidian", "portable"}:
+        _validate_edition_defaults(archive, package, members, manifest)
     if package == "portable":
         required = {
             "components/colors/NoxForgeObsidian.colors",
@@ -213,7 +283,7 @@ def validate_archive(archive: Path, package: str, manifest: dict) -> dict:
             "components/aurorae/io.github.loofiboss.noxforge.desktop/metadata.json",
         }
         if not required <= set(relative_names):
-            raise ValueError(f"portable archive is missing required v21 assets: {sorted(required - set(relative_names))}")
+            raise ValueError(f"portable archive is missing required v22 assets: {sorted(required - set(relative_names))}")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     return {"package": package, "path": archive.name, "bytes": archive.stat().st_size, "sha256": digest, "budgetBytes": artifact["budgetBytes"]}
 

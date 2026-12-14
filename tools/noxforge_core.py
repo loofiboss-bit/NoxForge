@@ -41,6 +41,24 @@ ACCENT_PRESSED: dict[str, str] = {
     "ice": "#60A5FA",
 }
 
+ACCENT_SOFT: dict[str, str] = {
+    "lime": "#243528",
+    "cyan": "#163842",
+    "violet": "#2E2447",
+    "amber": "#3E3019",
+    "crimson": "#3D1E26",
+    "ice": "#1B2E47",
+}
+
+ACCENT_MUTED: dict[str, str] = {
+    "lime": "#71994F",
+    "cyan": "#0E7490",
+    "violet": "#6D28D9",
+    "amber": "#B45309",
+    "crimson": "#BE3E58",
+    "ice": "#3B82F6",
+}
+
 ACCENT_SURFACE_SELECTED: dict[str, tuple[str, str]] = {
     "lime": ("#223429", "#192D1E"),
     "cyan": ("#15313B", "#0E242C"),
@@ -124,8 +142,9 @@ def get_app_version(fallback: str = DEFAULT_VERSION) -> str:
     candidates = [
         ROOT / "VERSION",
         SCRIPT_DIR.parent / "VERSION",
-        Path("/usr/share/noxforge/VERSION"),
+        get_xdg_data_home() / "noxforge/VERSION",
         Path.home() / ".local/share/noxforge/VERSION",
+        Path("/usr/share/noxforge/VERSION"),
     ]
     for path in candidates:
         if path.is_file():
@@ -289,7 +308,7 @@ def validate_custom_accent_contrast(hex_code: str) -> tuple[float, float]:
 
 
 def resolve_accent_palette(accent_key_or_hex: str, is_obsidian: bool = False) -> dict[str, str]:
-    """Return harmonized accent tokens (accent, accentPressed, accentInk, surfaceSelected)."""
+    """Return harmonized accent tokens (accent, accentPressed, accentSoft, accentMuted, accentInk, surfaceSelected)."""
     key = (accent_key_or_hex or "lime").strip().lower()
     matched_matrix_key = key if key in ACCENT_COLORS else next(
         (k for k, v in ACCENT_COLORS.items() if v.lower() == key),
@@ -298,16 +317,22 @@ def resolve_accent_palette(accent_key_or_hex: str, is_obsidian: bool = False) ->
     if matched_matrix_key:
         accent_hex = ACCENT_COLORS[matched_matrix_key]
         pressed_hex = ACCENT_PRESSED[matched_matrix_key]
+        soft_hex = ACCENT_SOFT[matched_matrix_key]
+        muted_hex = ACCENT_MUTED[matched_matrix_key]
         sel_g, sel_o = ACCENT_SURFACE_SELECTED[matched_matrix_key]
         selected_hex = sel_o if is_obsidian else sel_g
     elif key.startswith("#") and len(key) == 7:
         accent_hex = key.upper()
         pressed_hex = blend_hex(accent_hex, "#000000", 0.82)
         base_surface = OBSIDIAN_SURFACE if is_obsidian else GRAPHITE_SURFACE
+        soft_hex = blend_hex(accent_hex, base_surface, 0.20)
+        muted_hex = blend_hex(accent_hex, base_surface, 0.55)
         selected_hex = blend_hex(accent_hex, base_surface, 0.16)
     else:
         accent_hex = ACCENT_COLORS["lime"]
         pressed_hex = ACCENT_PRESSED["lime"]
+        soft_hex = ACCENT_SOFT["lime"]
+        muted_hex = ACCENT_MUTED["lime"]
         sel_g, sel_o = ACCENT_SURFACE_SELECTED["lime"]
         selected_hex = sel_o if is_obsidian else sel_g
 
@@ -315,6 +340,8 @@ def resolve_accent_palette(accent_key_or_hex: str, is_obsidian: bool = False) ->
     return {
         "accent": accent_hex,
         "accentPressed": pressed_hex,
+        "accentSoft": soft_hex,
+        "accentMuted": muted_hex,
         "accentInk": ink_hex,
         "surfaceSelected": selected_hex,
     }

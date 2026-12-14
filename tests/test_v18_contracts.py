@@ -297,6 +297,9 @@ class NoxForgeV18ContractsTests(unittest.TestCase):
     def test_doctor_schema_11_and_packaging_parity(self) -> None:
         doctor = ROOT / "tools/noxforge-doctor"
         with tempfile.TemporaryDirectory(prefix="noxforge-v18-doctor-") as temp:
+            core_dst = Path(temp) / "usr/share/noxforge/noxforge_core.py"
+            core_dst.parent.mkdir(parents=True, exist_ok=True)
+            core_dst.write_text("# staged core\n", encoding="utf-8")
             result = subprocess.run(
                 [sys.executable, str(doctor), "--root", temp, "--json"],
                 capture_output=True,

@@ -49,13 +49,13 @@ _noxforge_ctl() {{
             COMPREPLY=($(compgen -W "--preset main cyber minimal --status --dry-run --json" -- "$cur"))
             ;;
         wallpaper)
-            COMPREPLY=($(compgen -W "--list --apply $wallpapers" -- "$cur"))
+            COMPREPLY=($(compgen -W "$wallpapers --list --dry-run --json" -- "$cur"))
             ;;
         flatpak)
-            COMPREPLY=($(compgen -W "status enable disable" -- "$cur"))
+            COMPREPLY=($(compgen -W "--status --enable --disable --dry-run --json" -- "$cur"))
             ;;
         motion)
-            COMPREPLY=($(compgen -W "status standard reduced" -- "$cur"))
+            COMPREPLY=($(compgen -W "--status --standard --reduced --dry-run --json" -- "$cur"))
             ;;
         union)
             COMPREPLY=($(compgen -W "--enable --disable --status --profile $profiles --dry-run --json" -- "$cur"))
@@ -63,14 +63,23 @@ _noxforge_ctl() {{
         kwin-csd)
             COMPREPLY=($(compgen -W "--enable --disable --status --profile $profiles --dry-run --json" -- "$cur"))
             ;;
+        decoration)
+            COMPREPLY=($(compgen -W "--mode status kdecoration aurorae --border-size none tiny normal large --opacity --shadow-strength --forge-notch --no-forge-notch --accent-rail --no-accent-rail --profile $profiles --dry-run --json" -- "$cur"))
+            ;;
+        applet)
+            COMPREPLY=($(compgen -W "--status --json" -- "$cur"))
+            ;;
+        repair)
+            COMPREPLY=($(compgen -W "--only gtk-import-order palette-sync decoration-fallback reduced-motion-sync union-style-sync ecosystem-drift --dry-run --json" -- "$cur"))
+            ;;
         icons)
             COMPREPLY=($(compgen -W "--status --sync-accent --verify --dry-run --json" -- "$cur"))
             ;;
         ecosystem)
             if [[ $cword -eq 2 ]]; then
-                COMPREPLY=($(compgen -W "status list apply restore" -- "$cur"))
+                COMPREPLY=($(compgen -W "status apply restore rollback" -- "$cur"))
             else
-                COMPREPLY=($(compgen -W "$eco_apps --all --profile $profiles --accent --dry-run --json" -- "$cur"))
+                COMPREPLY=($(compgen -W "all $eco_apps --dry-run --json" -- "$cur"))
             fi
             ;;
         completion)
@@ -132,25 +141,34 @@ _noxforge_ctl() {{
                 _arguments '--preset[preset]:preset:(main cyber minimal)' '--status' '--dry-run' '--json'
                 ;;
             wallpaper)
-                _values 'wallpapers' {wallpapers_str}
+                _arguments '--list' '--dry-run' '--json' '1:variant:({wallpapers_str})'
                 ;;
             flatpak)
-                _values 'actions' status enable disable
+                _arguments '--status' '--enable' '--disable' '--dry-run' '--json'
                 ;;
             motion)
-                _values 'actions' status standard reduced
+                _arguments '--status' '--standard' '--reduced' '--dry-run' '--json'
                 ;;
             union|kwin-csd)
-                _arguments '--enable' '--disable' '--status' '--profile[profile]:profile:(graphite obsidian)'
+                _arguments '--enable' '--disable' '--status' '--profile[profile]:profile:(graphite obsidian)' '--dry-run' '--json'
+                ;;
+            decoration)
+                _arguments '--mode[mode]:mode:(status kdecoration aurorae)' '--border-size[border]:size:(none tiny normal large)' '--opacity[opacity]:value:' '--shadow-strength[shadow]:value:' '--forge-notch' '--no-forge-notch' '--accent-rail' '--no-accent-rail' '--profile[profile]:profile:(graphite obsidian)' '--dry-run' '--json'
+                ;;
+            applet)
+                _arguments '--status' '--json'
+                ;;
+            repair)
+                _arguments '--only[repair ids]:ids:(gtk-import-order palette-sync decoration-fallback reduced-motion-sync union-style-sync ecosystem-drift)' '--dry-run' '--json'
                 ;;
             icons)
                 _arguments '--status' '--sync-accent' '--verify' '--dry-run' '--json'
                 ;;
             ecosystem)
                 if (( CURRENT == 3 )); then
-                    _values 'subcommands' status list apply restore
+                    _values 'subcommands' status apply restore rollback
                 else
-                    _values 'apps' {eco_apps_str}
+                    _arguments '--dry-run' '--json' '*:apps:(all {eco_apps_str})'
                 fi
                 ;;
             completion)
@@ -173,16 +191,17 @@ _noxforge_ctl "$@"
         lines.append(f'complete -c noxforge-ctl -n "__fish_seen_subcommand_from accent" -a "{accents_str}"')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from preset" -a "list save apply delete"')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from fastfetch" -l preset -a "main cyber minimal"')
-        lines.append(f'complete -c noxforge-ctl -n "__fish_seen_subcommand_from wallpaper" -a "{wallpapers_str} --list --apply"')
-        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from flatpak" -a "status enable disable"')
-        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from motion" -a "status standard reduced"')
-        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from union" -l enable -l disable -l status')
-        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from kwin-csd" -l enable -l disable -l status')
-        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from decoration" -l mode -l border-size -l opacity -l dry-run -l json')
+        lines.append(f'complete -c noxforge-ctl -n "__fish_seen_subcommand_from wallpaper" -a "{wallpapers_str}" -l list -l dry-run -l json')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from flatpak" -l status -l enable -l disable -l dry-run -l json')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from motion" -l status -l standard -l reduced -l dry-run -l json')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from union" -l enable -l disable -l status -l profile -l dry-run -l json')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from kwin-csd" -l enable -l disable -l status -l profile -l dry-run -l json')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from decoration" -l mode -l border-size -l opacity -l shadow-strength -l forge-notch -l no-forge-notch -l accent-rail -l no-accent-rail -l profile -l dry-run -l json')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from applet" -l status -l json')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from repair" -l only -l dry-run -l json')
-        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from icons" -l status -l sync-accent -l verify')
-        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from ecosystem" -a "status list apply restore"')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from icons" -l status -l sync-accent -l verify -l dry-run -l json')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from ecosystem" -a "status apply restore rollback"')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from ecosystem" -a "all" -l dry-run -l json')
         for app in SUPPORTED_ECOSYSTEM_APPS.keys():
             lines.append(f'complete -c noxforge-ctl -n "__fish_seen_subcommand_from ecosystem" -a "{app}"')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from completion" -a "bash zsh fish"')

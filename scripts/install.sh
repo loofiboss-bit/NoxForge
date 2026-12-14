@@ -217,6 +217,40 @@ for index in "${!source_paths[@]}"; do
     copy_into_stage "${portable_root}/${source_paths[index]}" "${target_paths[index]}"
 done
 
+# When installing directly from a source checkout (without pre-built portable bundles),
+# rewrite staged Look-and-Feel defaults to the portable Breeze + Aurorae contract.
+rewrite_portable_defaults() {
+    local file="$1"
+    local aurorae_theme="$2"
+    [[ -f "${file}" ]] || return 0
+    local tmp_out="${file}.portable.tmp"
+    awk -v deco_theme="${aurorae_theme}" '
+        /^widgetStyle=NoxForge$/ {
+            print "widgetStyle=Breeze"
+            next
+        }
+        /^library=io\.github\.loofiboss\.noxforge$/ {
+            print "library=org.kde.kwin.aurorae"
+            next
+        }
+        /^theme=NoxForge(Obsidian)?$/ {
+            print "theme=" deco_theme
+            next
+        }
+        { print }
+    ' "${file}" > "${tmp_out}"
+    mv -f -- "${tmp_out}" "${file}"
+    chmod 0644 -- "${file}"
+}
+if [[ "${has_bundle}" != true ]]; then
+    rewrite_portable_defaults \
+        "${payload}/plasma/look-and-feel/io.github.loofiboss.noxforge.desktop/contents/defaults" \
+        "__aurorae__svg__io.github.loofiboss.noxforge.desktop"
+    rewrite_portable_defaults \
+        "${payload}/plasma/look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop/contents/defaults" \
+        "__aurorae__svg__io.github.loofiboss.noxforge.obsidian.desktop"
+fi
+
 mkdir -p "${payload}/noxforge/bin"
 if [[ -f "${portable_root}/manifest.json" ]]; then
     install -m 0644 "${portable_root}/manifest.json" "${payload}/noxforge/manifest.json"

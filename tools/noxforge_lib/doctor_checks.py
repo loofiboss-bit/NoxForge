@@ -199,13 +199,13 @@ def icon_level_matrix_diagnostics(roots: list[Path], root: Path = Path("/")) -> 
     """Verify multi-level status icons, 16-frame sprite sheets, and Plasma icon sheets (Schema 13)."""
     theme_roots = [candidate / "icons/NoxForge" for candidate in roots]
     if root == Path("/"):
-        theme_roots.append(Path(__file__).resolve().parents[1] / "icons/NoxForge")
+        theme_roots.append(Path(__file__).resolve().parents[2] / "icons/NoxForge")
     installed = next((candidate for candidate in theme_roots if scoped_file(candidate / "index.theme", root)), None)
     sheet_names = ("audio", "battery", "kdeconnect", "media", "network", "notification", "osd", "system")
 
     plasma_bases = [*roots]
     if root == Path("/"):
-        plasma_bases.append(Path(__file__).resolve().parents[1])
+        plasma_bases.append(Path(__file__).resolve().parents[2])
 
     def count_plasma_sheets(theme_id: str) -> int:
         best = 0
@@ -382,7 +382,7 @@ def reduced_motion_diagnostics(roots: list[Path], root: Path = Path("/")) -> dic
     kdeglobals_path: Path | None = None
 
     if root == Path("/"):
-        kdeglobals_path = Path.home() / ".config/kdeglobals"
+        kdeglobals_path = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "kdeglobals"
     else:
         for candidate in (root / ".config/kdeglobals", root / "etc/xdg/kdeglobals"):
             if candidate.is_file():
@@ -429,7 +429,7 @@ def reduced_motion_diagnostics(roots: list[Path], root: Path = Path("/")) -> dic
 def custom_accent_contrast_diagnostics(root: Path = Path("/")) -> dict[str, Any]:
     kdeglobals_path: Path | None = None
     if root == Path("/"):
-        kdeglobals_path = Path.home() / ".config/kdeglobals"
+        kdeglobals_path = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "kdeglobals"
     else:
         for candidate in (root / ".config/kdeglobals", root / "etc/xdg/kdeglobals"):
             if candidate.is_file():
@@ -601,9 +601,13 @@ def noxforge_core_diagnostics(root: Path) -> str:
         root / "usr/share/noxforge/noxforge_core.py",
         root / ".local/share/noxforge/noxforge_core.py",
         root / ".local/share/noxforge/bin/noxforge_core.py",
-        Path(__file__).resolve().parent / "noxforge_core.py",
-        Path(__file__).resolve().parents[1] / "noxforge_core.py",
     ]
+    if root == Path("/"):
+        candidates.extend([
+            Path(__file__).resolve().parent / "noxforge_core.py",
+            Path(__file__).resolve().parents[1] / "noxforge_core.py",
+            Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "noxforge/noxforge_core.py",
+        ])
     return "ok" if any(c.is_file() for c in candidates) else "missing"
 
 
@@ -708,7 +712,7 @@ def inspect_ecosystem(root: Path) -> dict[str, Any]:
             if (root / rel).is_file() or (root / "usr/share/noxforge" / rel).is_file():
                 return True
             if root == Path("/"):
-                repo_cand = Path(__file__).resolve().parents[1] / rel
+                repo_cand = Path(__file__).resolve().parents[2] / rel
                 if repo_cand.is_file():
                     return True
         return False
@@ -872,7 +876,7 @@ def day_night_timer_diagnostics(root: Path = Path("/")) -> dict[str, Any]:
 def union_style_diagnostics(roots: list[Path], active: dict[str, str], root: Path = Path("/")) -> dict[str, Any]:
     search_bases = [*roots, root, root / "usr/share", root / ".local/share"]
     if root == Path("/"):
-        search_bases.append(Path(__file__).resolve().parents[1])
+        search_bases.append(Path(__file__).resolve().parents[2])
     graphite_found = any(
         scoped_file(base / "union/styles/noxforge/metadata.json", root)
         and scoped_file(base / "union/styles/noxforge/contents/css/style.css", root)
@@ -1101,7 +1105,9 @@ def plasmoid_diagnostics(roots: list[Path], root: Path) -> dict[str, Any]:
             Path("/usr/lib64/qt6/qml") / qml_rel,
             Path("/usr/lib/qt6/qml") / qml_rel,
             Path("/usr/local/lib64/qt6/qml") / qml_rel,
+            Path("/usr/local/lib/qt6/qml") / qml_rel,
             Path.home() / ".local/lib64/qt6/qml" / qml_rel,
+            Path.home() / ".local/lib/qt6/qml" / qml_rel,
         ]
         if root == Path("/")
         else [
@@ -1110,6 +1116,12 @@ def plasmoid_diagnostics(roots: list[Path], root: Path) -> dict[str, Any]:
             root / "qml" / qml_rel,
         ]
     )
+    if root == Path("/"):
+        for env_var in ("QML_IMPORT_PATH", "QML2_IMPORT_PATH"):
+            raw = os.environ.get(env_var, "")
+            for entry in raw.split(":"):
+                if entry.strip():
+                    backend_candidates.append(Path(entry.strip()) / qml_rel)
     backend_paths = [display_path(p, root) for p in backend_candidates if scoped_file(p, root)]
 
     if not applet_dir:

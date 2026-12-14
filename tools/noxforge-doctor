@@ -1009,10 +1009,10 @@ def build_report(root: Path) -> dict[str, Any]:
         palette_targets["plasmaStyle"] = "obsidian"
     elif THEME_ID in active_plasma:
         palette_targets["plasmaStyle"] = "standard"
-    if THEME_OBSIDIAN_ID in active_aurorae:
-        palette_targets["aurorae"] = "obsidian"
-    elif THEME_ID in active_aurorae:
-        palette_targets["aurorae"] = "standard"
+    if THEME_OBSIDIAN_ID in active_aurorae or active_aurorae == "NoxForgeObsidian":
+        palette_targets["decoration"] = "obsidian"
+    elif THEME_ID in active_aurorae or active_aurorae == "NoxForge":
+        palette_targets["decoration"] = "standard"
     if THEME_OBSIDIAN_ID in active_splash:
         palette_targets["splash"] = "obsidian"
     elif THEME_ID in active_splash:
@@ -1320,14 +1320,29 @@ def apply_sync(target: str) -> None:
     writer = shutil.which("kwriteconfig6")
     config_root = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
 
+    kwinrc_file = config_root / "kwinrc"
+    cur_lib = ""
+    if kwinrc_file.is_file():
+        kp = configparser.ConfigParser(interpolation=None, strict=False)
+        kp.optionxform = str
+        try:
+            kp.read(kwinrc_file, encoding="utf-8")
+            cur_lib = kp.get("org.kde.kdecoration2", "library", fallback="").strip()
+        except (configparser.Error, OSError):
+            pass
+
+    use_kdec3 = cur_lib == "io.github.loofiboss.noxforge"
     settings = [
         ("kdeglobals", "General", "ColorScheme", color_scheme),
         ("kdeglobals", "KDE", "unionStyle", "noxforge-obsidian" if is_obsidian else "noxforge"),
         ("plasmarc", "Theme", "name", theme_id),
-        ("kwinrc", "org.kde.kdecoration2", "theme", aurorae),
+        ("kwinrc", "org.kde.kdecoration2", "library", "io.github.loofiboss.noxforge" if use_kdec3 else "org.kde.kwin.aurorae"),
+        ("kwinrc", "org.kde.kdecoration2", "theme", ("NoxForgeObsidian" if is_obsidian else "NoxForge") if use_kdec3 else aurorae),
         ("kwinrc", "TabBox", "LayoutName", tabbox),
         ("ksplashrc", "KSplash", "Theme", theme_id),
     ]
+    if use_kdec3:
+        settings.append(("noxforgerc", "Decoration", "Variant", target))
 
     for filename, section, key, val in settings:
         if writer:

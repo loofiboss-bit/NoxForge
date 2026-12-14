@@ -20,8 +20,10 @@ class ProfileAccentTab(OperationTab):
         parent: QtWidgets.QWidget | None = None,
         *,
         operations: OperationRunner | None = None,
+        defer_refresh: bool = False,
     ) -> None:
         super().__init__(parent, operations)
+        self._svg_cache: dict[tuple[str, int, str, int | None], QtGui.QPixmap] = {}
         root_layout = QtWidgets.QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
@@ -484,7 +486,17 @@ class ProfileAccentTab(OperationTab):
         layout.addStretch()
         scroll.setWidget(container)
         root_layout.addWidget(scroll)
-        self.refresh_state()
+        if not defer_refresh:
+            self.refresh_state()
+
+    def showEvent(self, event: QtGui.QShowEvent) -> None:
+        super().showEvent(event)
+        self._sync_anim_timer()
+
+    def hideEvent(self, event: QtGui.QHideEvent) -> None:
+        if hasattr(self, "kinetic_timer") and self.kinetic_timer.isActive():
+            self.kinetic_timer.stop()
+        super().hideEvent(event)
 
     def play_test_shake(self) -> None:
         status = noxforge_ctl.get_current_status()
@@ -496,10 +508,25 @@ class ProfileAccentTab(OperationTab):
         prev_anim = getattr(self, "_shake_anim", None)
         if prev_anim is not None and prev_anim.state() == QtCore.QAbstractAnimation.State.Running:
             prev_anim.stop()
-            if hasattr(self, "_test_box_orig_rect"):
-                self.test_box.setGeometry(self._test_box_orig_rect)
+            parent = self.test_box.parentWidget()
+            if parent is not None and parent.layout() is not None:
+                parent.layout().activate()
+
+        self.test_box.setStyleSheet(
+            f"background-color: {surf_sel}; border: 2px solid {acc}; border-radius: 5px; "
+            f"color: {acc}; padding: 6px 12px; font-size: 12px; font-weight: bold;"
+        )
+
+        if self.reduced_motion_active:
+            if not hasattr(self, "_edge_flash_timer"):
+                self._edge_flash_timer = QtCore.QTimer(self)
+                self._edge_flash_timer.setSingleShot(True)
+                self._edge_flash_timer.timeout.connect(lambda: self.test_box.setStyleSheet(""))
+            self._edge_flash_timer.start(220)
+            self.statusChanged.emit("Reduced Motion active: static edge-flash indicator (220ms, 0px translation).")
+            return
+
         orig_rect = self.test_box.geometry()
-        self._test_box_orig_rect = orig_rect
         anim = QtCore.QSequentialAnimationGroup(self)
         for dx, dur in [(-8, 40), (8, 40), (-4, 40), (4, 40), (0, 60)]:
             step = QtCore.QPropertyAnimation(self.test_box, b"geometry")
@@ -508,13 +535,13 @@ class ProfileAccentTab(OperationTab):
             target_rect = QtCore.QRect(orig_rect.x() + dx, orig_rect.y(), orig_rect.width(), orig_rect.height())
             step.setEndValue(target_rect)
             anim.addAnimation(step)
-        self.test_box.setStyleSheet(
-            f"background-color: {surf_sel}; border: 2px solid {acc}; border-radius: 5px; "
-            f"color: {acc}; padding: 6px 12px; font-size: 12px; font-weight: bold;"
-        )
-        def restore():
+
+        def restore() -> None:
             self.test_box.setStyleSheet("")
-            self.test_box.setGeometry(orig_rect)
+            parent = self.test_box.parentWidget()
+            if parent is not None and parent.layout() is not None:
+                parent.layout().activate()
+
         anim.finished.connect(restore)
         self._shake_anim = anim
         anim.start()
@@ -536,6 +563,10 @@ class ProfileAccentTab(OperationTab):
         accent_hex: str,
         sprite_frame: int | None = None,
     ) -> QtGui.QPixmap:
+        cache_key = (str(svg_path), size, accent_hex.upper(), sprite_frame)
+        cached = self._svg_cache.get(cache_key)
+        if cached is not None:
+            return cached
         pix = QtGui.QPixmap(size, size)
         pix.fill(QtCore.Qt.GlobalColor.transparent)
         if not svg_path.is_file():
@@ -553,10 +584,17 @@ class ProfileAccentTab(OperationTab):
             painter = QtGui.QPainter(sheet)
             renderer.render(painter)
             painter.end()
-            return sheet.copy(0, (sprite_frame % frame_count) * size, size, size)
+            if len(self._svg_cache) > 256:
+                self._svg_cache.clear()
+            for idx in range(frame_count):
+                self._svg_cache[(str(svg_path), size, accent_hex.upper(), idx)] = sheet.copy(0, idx * size, size, size)
+            return self._svg_cache[(str(svg_path), size, accent_hex.upper(), sprite_frame % frame_count)]
         painter = QtGui.QPainter(pix)
         renderer.render(painter)
         painter.end()
+        if len(self._svg_cache) > 256:
+            self._svg_cache.clear()
+        self._svg_cache[cache_key] = pix
         return pix
 
     def _sync_anim_timer(self) -> None:
@@ -567,8 +605,11 @@ class ProfileAccentTab(OperationTab):
         cyan_bg = "#08141A" if is_obs else "#16242C"
         anim_on = bool(self.anim_toggle.isChecked())
         if anim_on and not self.reduced_motion_active:
-            if not self.kinetic_timer.isActive():
-                self.kinetic_timer.start()
+            if self.isVisible():
+                if not self.kinetic_timer.isActive():
+                    self.kinetic_timer.start()
+            elif self.kinetic_timer.isActive():
+                self.kinetic_timer.stop()
             self.studio_motion_badge.setText("● LOOP ACTIVE")
             self.studio_motion_badge.setStyleSheet(
                 f"background-color: {cyan_bg}; color: #22D3EE; border: 1px solid #22D3EE; "
@@ -601,6 +642,9 @@ class ProfileAccentTab(OperationTab):
         self.update_kinetic_studio()
 
     def _advance_kinetic_frame(self) -> None:
+        if not self.isVisible():
+            self.kinetic_timer.stop()
+            return
         self._studio_frame = (self._studio_frame + 1) % 16
         self.update_kinetic_studio()
 
@@ -796,6 +840,12 @@ class ProfileAccentTab(OperationTab):
             )
             self.deco_status_lbl.setStyleSheet(
                 f"color: {'#A3FF47' if d_mode == 'KDECORATION3' else '#22D3EE'}; font-weight: 600;"
+            )
+            self.btn_deco_kdec3.setEnabled(kdec_avail)
+            self.btn_deco_kdec3.setToolTip(
+                "Activate the native C++20 KDecoration3 engine"
+                if kdec_avail
+                else "Native KDecoration3 plugin is not installed; install the system package to enable."
             )
             b_idx = self.deco_border_combo.findData(deco_info.get("borderSize", "tiny"))
             if b_idx >= 0:

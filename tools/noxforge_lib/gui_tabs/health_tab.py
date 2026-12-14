@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -44,9 +45,9 @@ class HealthTab(OperationTab):
         header.setStyleSheet("font-size: 15px; font-weight: bold; color: #E8F0F2;")
         layout.addWidget(header)
 
-        # Visual Health Summary Badges
-        badges_row = QtWidgets.QHBoxLayout()
-        badges_row.setSpacing(8)
+        # Visual Health Summary Badges (responsive 2x5 grid)
+        self.badges_grid = QtWidgets.QGridLayout()
+        self.badges_grid.setSpacing(8)
         self.badge_core = QtWidgets.QLabel("Core: Checking")
         self.badge_palette = QtWidgets.QLabel("Palette: Checking")
         self.badge_gtk = QtWidgets.QLabel("GTK/Libadwaita: Checking")
@@ -57,7 +58,7 @@ class HealthTab(OperationTab):
         self.badge_plasmoid = QtWidgets.QLabel("Plasmoid: Checking")
         self.badge_wayland = QtWidgets.QLabel("Wayland 6.8: Checking")
         self.badge_icons = QtWidgets.QLabel("Icons: Checking")
-        for b in (
+        for idx, b in enumerate((
             self.badge_core,
             self.badge_palette,
             self.badge_gtk,
@@ -68,14 +69,16 @@ class HealthTab(OperationTab):
             self.badge_plasmoid,
             self.badge_wayland,
             self.badge_icons,
-        ):
+        )):
             b.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
             b.setStyleSheet(
                 "background-color: #141E25; border: 1px solid #2F414B; border-radius: 5px; "
                 "padding: 6px 10px; font-size: 11px; font-weight: 700; color: #A6B4B9;"
             )
-            badges_row.addWidget(b, stretch=1)
-        layout.addLayout(badges_row)
+            self.badges_grid.addWidget(b, idx // 5, idx % 5)
+        for col in range(5):
+            self.badges_grid.setColumnStretch(col, 1)
+        layout.addLayout(self.badges_grid)
 
         self.info_text = QtWidgets.QTextEdit()
         self.info_text.setReadOnly(True)
@@ -155,10 +158,7 @@ class HealthTab(OperationTab):
         self.info_text.setPlainText(message)
         self.statusChanged.emit(message)
 
-    def show_doctor_report(self, data: dict[str, Any]) -> None:
-        status = data.get("status", "ok")
-        missing = data.get("missing", [])
-        edition = data.get("edition", {}).get("kind", "complete-system")
+    def _update_health_badges(self, data: dict[str, Any]) -> None:
         eco = data.get("ecosystem", {})
         flatpak = eco.get("flatpakThemesOverride", "ok")
         palette_sync = data.get("paletteSynchronization", {}).get("status", "synchronized")
@@ -196,6 +196,21 @@ class HealthTab(OperationTab):
         icon_matrix = data.get("iconLevelMatrix", {})
         icons_ok = icon_matrix.get("status") == "ok"
         self._style_health_badge(self.badge_icons, f"● Icons: {'Verified' if icons_ok else 'CHECK'}", icons_ok)
+
+    def show_doctor_report(self, data: dict[str, Any]) -> None:
+        self._update_health_badges(data)
+        status = data.get("status", "ok")
+        missing = data.get("missing", [])
+        edition = data.get("edition", {}).get("kind", "complete-system")
+        eco = data.get("ecosystem", {})
+        flatpak = eco.get("flatpakThemesOverride", "ok")
+        palette_sync = data.get("paletteSynchronization", {}).get("status", "synchronized")
+        gtk_chain = data.get("gtkChainStatus", {}).get("status", "ok")
+        core_status = data.get("noxforgeCoreStatus", "ok")
+        union_info = data.get("unionStyleStatus", {})
+        union_mode = union_info.get("mode", "hybrid").upper()
+        wayland_info = data.get("waylandCompositor", {})
+        icon_matrix = data.get("iconLevelMatrix", {})
 
         text = "=== NOXFORGE DOCTOR REPORT ===\n"
         text += f"Schema Version: {data.get('schemaVersion', 15)}\n"
@@ -266,20 +281,49 @@ class HealthTab(OperationTab):
         self.run_operation("Synchronizing desktop…", work, done)
 
     def run_safe_repair(self, *, dry_run: bool = False) -> None:
-        def work() -> dict[str, Any]:
+        def work() -> tuple[dict[str, Any], str | None, str | None, dict[str, Any] | None]:
             report = self.read_doctor_report()
-            return noxforge_ctl.run_repairs(doctor_report=report, dry_run=dry_run)
+            res = noxforge_ctl.run_repairs(doctor_report=report, dry_run=dry_run)
+            if dry_run:
+                return res, None, None, None
+            cur = noxforge_ctl.get_current_status()
+            prof = cur.get("profile", "graphite")
+            if prof not in ("graphite", "obsidian"):
+                prof = "graphite"
+            acc = cur.get("accentHex", "#A3FF47")
+            try:
+                refreshed = self.read_doctor_report()
+            except Exception:
+                refreshed = None
+            return res, prof, acc, refreshed
 
-        def done(res: dict[str, Any]) -> None:
+        def done(payload: tuple[dict[str, Any], str | None, str | None, dict[str, Any] | None]) -> None:
+            res, prof, acc, refreshed = payload
             status = res.get("status", "clean")
             applied = res.get("applied", [])
+            failed = res.get("failed", [])
             lines = [f"=== NOXFORGE SAFE REPAIR ({status.upper()}) ==="]
-            if not applied:
+            if not applied and not failed:
                 lines.append("No safe auto-repairs needed.")
             for item in applied:
                 lines.append(f"  - [{item.get('id')}] {item.get('status')}: {item.get('title', '')}")
+            for item in failed:
+                lines.append(f"  ! [{item.get('id')}] FAILED: {item.get('error', '')}")
+            if not dry_run and prof is not None and acc is not None:
+                self.themeChanged.emit(prof, acc)
+            if refreshed is not None:
+                self.doctor_requested = True
+                self._update_health_badges(refreshed)
+                lines.append(f"\nPost-repair Doctor Status: {str(refreshed.get('status', 'ok')).upper()}")
             self.info_text.setPlainText("\n".join(lines))
-            self.statusChanged.emit(f"Repair {status}: {len(applied)} item(s).")
+            self.statusChanged.emit(f"Repair {status}: {len(applied)} applied, {len(failed)} failed.")
+
+        def on_error(error: str) -> None:
+            message = f"Safe repair failed: {error}"
+            self.info_text.setPlainText(message)
+            self.statusChanged.emit(message)
+            if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+                QtWidgets.QMessageBox.warning(self, "Safe Repair Error", message)
 
         label = "Previewing safe repairs…" if dry_run else "Applying safe repairs…"
-        self.run_operation(label, work, done)
+        self.run_operation(label, work, done, on_error)

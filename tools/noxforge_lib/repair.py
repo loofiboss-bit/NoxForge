@@ -122,6 +122,15 @@ def run_repairs(
 
     applied: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
+    failed: list[dict[str, Any]] = []
+
+    def _backup_config_files(rel_paths: tuple[str, ...]) -> None:
+        cfg_dir = get_kde_config_dir()
+        for rel in rel_paths:
+            target = cfg_dir / rel
+            bak_file = Path(str(target) + ".noxforge.bak")
+            if target.is_file() and not bak_file.is_file():
+                shutil.copy2(target, bak_file)
 
     for item in planned:
         rid = str(item["id"])
@@ -129,49 +138,58 @@ def run_repairs(
             applied.append({"id": rid, "status": "dry-run", "title": item.get("title", rid)})
             continue
 
-        if rid == "gtk-import-order":
-            # Backup user gtk.css before re-syncing clean top-of-file @import chain.
-            cfg_dir = get_kde_config_dir()
-            for gtk_sub in ("gtk-3.0", "gtk-4.0"):
-                css_file = cfg_dir / gtk_sub / "gtk.css"
-                bak_file = Path(str(css_file) + ".noxforge.bak")
-                if css_file.is_file() and not bak_file.is_file():
-                    shutil.copy2(css_file, bak_file)
-            written = sync_gtk_config(profile=active_profile, accent_hex=active_accent, dry_run=False)
-            applied.append({"id": rid, "status": "repaired", "files": written})
+        try:
+            if rid == "gtk-import-order":
+                _backup_config_files(("gtk-3.0/gtk.css", "gtk-4.0/gtk.css"))
+                written = sync_gtk_config(profile=active_profile, accent_hex=active_accent, dry_run=False)
+                applied.append({"id": rid, "status": "repaired", "files": written})
 
-        elif rid == "palette-sync":
-            sync_res = sync_desktop(profile=active_profile, dry_run=False)
-            applied.append({"id": rid, "status": "repaired", "profile": sync_res.get("profile", active_profile)})
+            elif rid == "palette-sync":
+                _backup_config_files(("kdeglobals", "kwinrc", "plasmarc", "noxforgerc"))
+                sync_res = sync_desktop(profile=active_profile, dry_run=False)
+                applied.append({"id": rid, "status": "repaired", "profile": sync_res.get("profile", active_profile)})
 
-        elif rid == "ecosystem-drift":
-            drifted = report.get("ecosystemState", {}).get("configDrift", [])
-            apps = [str(a) for a in drifted if isinstance(a, str)]
-            if apps:
-                eco_res = ecosystem_apply(app_names=apps, profile=active_profile, accent_hex=active_accent, dry_run=False)
-                applied.append({"id": rid, "status": "repaired", "apps": eco_res.get("applied", [])})
+            elif rid == "ecosystem-drift":
+                drifted = report.get("ecosystemState", {}).get("configDrift", [])
+                apps = list(
+                    dict.fromkeys(
+                        str(entry["app"]) if isinstance(entry, dict) and entry.get("app") else str(entry)
+                        for entry in drifted
+                        if (isinstance(entry, dict) and entry.get("app")) or isinstance(entry, str)
+                    )
+                )
+                if apps:
+                    eco_res = ecosystem_apply(
+                        app_names=apps, profile=active_profile, accent_hex=active_accent, dry_run=False
+                    )
+                    applied.append({"id": rid, "status": "repaired", "apps": eco_res.get("applied", [])})
+                else:
+                    skipped.append({"id": rid, "reason": "no drifted apps reported"})
+
+            elif rid == "flatpak-overrides":
+                fp_res = manage_flatpak(action="enable", dry_run=False)
+                applied.append({"id": rid, "status": "repaired", "flatpak": fp_res.get("status")})
+
+            elif rid == "decoration-fallback":
+                _backup_config_files(("kwinrc", "noxforgerc"))
+                deco_res = manage_decoration(mode="aurorae", profile=active_profile, dry_run=False)
+                applied.append({"id": rid, "status": "repaired", "mode": deco_res.get("mode")})
+
+            elif rid == "stale-svg-cache":
+                rel_res = reload_running_apps(profile=active_profile, accent_hex=active_accent, dry_run=False)
+                applied.append({"id": rid, "status": "repaired", "reloaded": rel_res.get("reloaded", [])})
+
             else:
-                skipped.append({"id": rid, "reason": "no drifted apps reported"})
+                skipped.append({"id": rid, "reason": "unsupported repair id"})
+        except Exception as err:
+            failed.append({"id": rid, "status": "failed", "error": str(err)})
 
-        elif rid == "flatpak-overrides":
-            fp_res = manage_flatpak(action="enable", dry_run=False)
-            applied.append({"id": rid, "status": "repaired", "flatpak": fp_res.get("status")})
-
-        elif rid == "decoration-fallback":
-            deco_res = manage_decoration(mode="aurorae", profile=active_profile, dry_run=False)
-            applied.append({"id": rid, "status": "repaired", "mode": deco_res.get("mode")})
-
-        elif rid == "stale-svg-cache":
-            rel_res = reload_running_apps(profile=active_profile, accent_hex=active_accent, dry_run=False)
-            applied.append({"id": rid, "status": "repaired", "reloaded": rel_res.get("reloaded", [])})
-
-        else:
-            skipped.append({"id": rid, "reason": "unsupported repair id"})
-
+    final_status = "dry-run" if dry_run else ("partial" if (failed and applied) else ("failed" if failed else "repaired"))
     return {
-        "status": "dry-run" if dry_run else "repaired",
+        "status": final_status,
         "dryRun": dry_run,
         "planned": planned,
         "applied": applied,
         "skipped": skipped,
+        "failed": failed,
     }

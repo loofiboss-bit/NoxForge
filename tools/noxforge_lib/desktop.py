@@ -347,7 +347,7 @@ def sync_gtk_config(
             and "@define-color success_color" not in line
             and "@define-color success_bg_color" not in line
             and "@define-color success_fg_color" not in line
-            and not (line.strip().startswith("@import url(") and "NoxForge" in line)
+            and not re.match(r"^@import\b.*noxforge", line.strip(), re.IGNORECASE)
         ]
 
         base_css_path = find_gtk_theme_css(gtk_theme, gtk_dir)
@@ -442,11 +442,16 @@ def switch_profile(profile: str, dry_run: bool = False, no_reload: bool = False)
     konsole_profile = sync_konsole_profile(target, dry_run=dry_run)
     gtk_synced = sync_gtk_config(profile=target, accent_hex=None, dry_run=dry_run)
 
+    cur_deco_lib = read_kconfig("kwinrc", "org.kde.kdecoration2", "library").strip()
+    using_kdec3 = cur_deco_lib == "io.github.loofiboss.noxforge"
+    deco_theme = ("NoxForgeObsidian" if is_obsidian else "NoxForge") if using_kdec3 else aurorae_theme
     changes: dict[str, Any] = {
         "profile": target,
         "colorScheme": color_scheme,
         "plasmaStyle": theme_id,
         "unionStyle": union_style,
+        "decorationEngine": "kdecoration3" if using_kdec3 else "aurorae",
+        "decorationTheme": deco_theme,
         "auroraeTheme": aurorae_theme,
         "kwinTabBox": tabbox_layout,
         "splashTheme": theme_id,
@@ -473,7 +478,11 @@ def switch_profile(profile: str, dry_run: bool = False, no_reload: bool = False)
         write_kconfig("kdeglobals", "General", "ColorScheme", color_scheme)
     write_kconfig("kdeglobals", "KDE", "unionStyle", union_style)
     write_kconfig("plasmarc", "Theme", "name", theme_id)
-    write_kconfig("kwinrc", "org.kde.kdecoration2", "theme", aurorae_theme)
+    if using_kdec3:
+        write_kconfig("kwinrc", "org.kde.kdecoration2", "theme", deco_theme)
+        write_kconfig("noxforgerc", "Decoration", "Variant", target)
+    else:
+        write_kconfig("kwinrc", "org.kde.kdecoration2", "theme", aurorae_theme)
     write_kconfig("kwinrc", "TabBox", "LayoutName", tabbox_layout)
     write_kconfig("ksplashrc", "KSplash", "Theme", theme_id)
 
@@ -524,12 +533,20 @@ def sync_desktop(profile: str | None = None, dry_run: bool = False, no_reload: b
     prefs = _load_preferences()
     widget_style = "Union" if bool(prefs.get("unionFullMode", False)) else "NoxForge"
 
+    cur_deco_lib = read_kconfig("kwinrc", "org.kde.kdecoration2", "library").strip()
+    kdec3_available = find_kdecoration3_plugin() is not None
+    use_kdec3 = cur_deco_lib == "io.github.loofiboss.noxforge" and kdec3_available
+    target_deco_lib = "io.github.loofiboss.noxforge" if use_kdec3 else "org.kde.kwin.aurorae"
+    target_deco_theme = ("NoxForgeObsidian" if is_obsidian else "NoxForge") if use_kdec3 else aurorae_theme
+
     changes: dict[str, Any] = {
         "profile": target,
         "colorScheme": color_scheme,
         "plasmaStyle": theme_id,
         "widgetStyle": widget_style,
         "unionStyle": union_style,
+        "decorationEngine": "kdecoration3" if use_kdec3 else "aurorae",
+        "decorationTheme": target_deco_theme,
         "auroraeTheme": aurorae_theme,
         "kwinTabBox": tabbox_layout,
         "cursorTheme": "NoxForge-Cursors",
@@ -562,8 +579,10 @@ def sync_desktop(profile: str | None = None, dry_run: bool = False, no_reload: b
     write_kconfig("kcminputrc", "Mouse", "cursorTheme", "NoxForge-Cursors")
     write_kconfig("kdeglobals", "Mouse", "cursorTheme", "NoxForge-Cursors")
     write_kconfig("plasmarc", "Theme", "name", theme_id)
-    write_kconfig("kwinrc", "org.kde.kdecoration2", "library", "org.kde.kwin.aurorae")
-    write_kconfig("kwinrc", "org.kde.kdecoration2", "theme", aurorae_theme)
+    write_kconfig("kwinrc", "org.kde.kdecoration2", "library", target_deco_lib)
+    write_kconfig("kwinrc", "org.kde.kdecoration2", "theme", target_deco_theme)
+    if use_kdec3:
+        write_kconfig("noxforgerc", "Decoration", "Variant", target)
     write_kconfig("kwinrc", "TabBox", "LayoutName", tabbox_layout)
     write_kconfig("ksplashrc", "KSplash", "Theme", theme_id)
 
@@ -1222,7 +1241,14 @@ def manage_schedule(
             raise ValueError(f"Invalid time format (expected HH:MM): day={day_time!r}, night={night_time!r}")
         if not dry_run:
             systemd_user.mkdir(parents=True, exist_ok=True)
-            ctl_bin = Path(__file__).resolve()
+            ctl_candidates = [
+                ROOT / "tools/noxforge-ctl",
+                get_xdg_data_home() / "noxforge/bin/noxforge-ctl",
+                Path(shutil.which("noxforge-ctl") or "/usr/bin/noxforge-ctl"),
+                Path.home() / ".local/bin/noxforge-ctl",
+                Path("/usr/bin/noxforge-ctl"),
+            ]
+            ctl_bin = next((p.resolve() for p in ctl_candidates if p.is_file()), Path("/usr/bin/noxforge-ctl"))
             extra_flags = ""
             if day_preset:
                 safe_dp = day_preset.replace("\\", "\\\\").replace('"', '\\"')
@@ -1410,10 +1436,12 @@ def manage_presets(
         union_st = manage_union("status")
         profile = status.get("profile") if status.get("profile") in ("graphite", "obsidian") else "graphite"
         accent_val = status.get("accent") if status.get("accent") in ACCENT_COLORS else status.get("accentHex", ACCENT_COLORS["lime"])
+        prefs_data = _load_preferences()
         payload: dict[str, Any] = {
             "profile": profile,
             "accent": accent_val,
-            "opacity": _load_preferences().get("opacity", 88),
+            "opacity": prefs_data.get("opacity", 94),
+            "opacityPreset": prefs_data.get("opacityPreset", "default"),
             "wallpaper": wp.get("activeVariant", "obsidian" if profile == "obsidian" else "standard"),
             "reduced_motion": bool(motion.get("reducedMotion", False)),
             "union_mode": bool(union_st.get("enabled", False)),
@@ -1444,6 +1472,27 @@ def manage_presets(
         wp_var = str(preset.get("wallpaper", "obsidian" if profile == "obsidian" else "standard"))
         if wp_var in noxforge_core.WALLPAPER_VARIANTS:
             manage_wallpaper(wp_var, dry_run=dry_run)
+        if not dry_run:
+            op_preset = str(preset.get("opacityPreset") or "").strip().lower()
+            op_level = preset.get("opacity")
+            opacity_bin = next(
+                (
+                    p
+                    for p in (
+                        ROOT / "tools/noxforge-opacity",
+                        get_xdg_data_home() / "noxforge/bin/noxforge-opacity",
+                        Path(shutil.which("noxforge-opacity") or "/usr/bin/noxforge-opacity"),
+                        Path("/usr/bin/noxforge-opacity"),
+                    )
+                    if p.is_file()
+                ),
+                None,
+            )
+            if opacity_bin:
+                if op_preset in ("solid", "default", "original", "frost", "glass", "ultra"):
+                    run_cmd([sys.executable, str(opacity_bin), "--preset", op_preset, "--no-reload"])
+                elif isinstance(op_level, (int, float)) and 10 <= int(op_level) <= 100:
+                    run_cmd([sys.executable, str(opacity_bin), "--level", str(int(op_level)), "--no-reload"])
         reload_res = reload_running_apps(profile=profile, dry_run=dry_run, no_reload=no_reload)
         return {
             "status": "applied" if not dry_run else "dry-run",
@@ -1713,7 +1762,13 @@ def manage_decoration(
         else ("aurorae" if "aurorae" in cur_lib.lower() or cur_theme.startswith("__aurorae__") else "other")
     )
 
-    if mode == "status" and all(v is None for v in (border_size, opacity, forge_notch, accent_rail, shadow_strength)):
+    if opacity is not None and not (45 <= int(opacity) <= 100):
+        raise ValueError(f"Decoration opacity must be between 45 and 100, got {opacity}")
+    if shadow_strength is not None and not (0 <= int(shadow_strength) <= 100):
+        raise ValueError(f"Decoration shadow strength must be between 0 and 100, got {shadow_strength}")
+
+    has_tuning = any(v is not None for v in (border_size, opacity, forge_notch, accent_rail, shadow_strength))
+    if mode == "status" and not has_tuning and profile is None:
         return {
             "status": "ok",
             "mode": active_mode,
@@ -1732,6 +1787,7 @@ def manage_decoration(
 
     chosen_mode = mode
     fallback_used = False
+    preserve_external_engine = mode == "status" and active_mode == "other"
     if chosen_mode in ("kdecoration", "kdecoration3"):
         if plugin_path is None:
             chosen_mode = "aurorae"
@@ -1739,28 +1795,32 @@ def manage_decoration(
         else:
             chosen_mode = "kdecoration3"
     elif chosen_mode == "status":
-        chosen_mode = active_mode if active_mode in ("kdecoration3", "aurorae") else ("kdecoration3" if plugin_path else "aurorae")
+        chosen_mode = active_mode
 
     if chosen_mode == "kdecoration3":
         target_lib = "io.github.loofiboss.noxforge"
         target_theme = "NoxForgeObsidian" if cur_profile == "obsidian" else "NoxForge"
-    else:
+    elif chosen_mode == "aurorae":
         target_lib = "org.kde.kwin.aurorae"
         target_theme = (
             f"__aurorae__svg__{THEME_OBSIDIAN_ID}"
             if cur_profile == "obsidian"
             else f"__aurorae__svg__{THEME_GRAPHITE_ID}"
         )
+    else:
+        target_lib = cur_lib
+        target_theme = cur_theme
 
     eff_border = border_size if border_size in ("none", "tiny", "normal", "large") else cur_border
-    eff_opacity = max(45, min(100, int(opacity))) if opacity is not None else (int(cur_opacity) if cur_opacity.isdigit() else 100)
+    eff_opacity = int(opacity) if opacity is not None else (int(cur_opacity) if cur_opacity.isdigit() else 100)
     eff_notch = forge_notch if forge_notch is not None else (cur_notch.lower() != "false")
     eff_rail = accent_rail if accent_rail is not None else (cur_rail.lower() != "false")
-    eff_shadow = max(0, min(100, int(shadow_strength))) if shadow_strength is not None else (int(cur_shadow) if cur_shadow.isdigit() else 70)
+    eff_shadow = int(shadow_strength) if shadow_strength is not None else (int(cur_shadow) if cur_shadow.isdigit() else 70)
 
     if not dry_run:
-        write_kconfig("kwinrc", "org.kde.kdecoration2", "library", target_lib)
-        write_kconfig("kwinrc", "org.kde.kdecoration2", "theme", target_theme)
+        if not preserve_external_engine:
+            write_kconfig("kwinrc", "org.kde.kdecoration2", "library", target_lib)
+            write_kconfig("kwinrc", "org.kde.kdecoration2", "theme", target_theme)
         write_kconfig("noxforgerc", "Decoration", "BorderSize", eff_border)
         write_kconfig("noxforgerc", "Decoration", "TitlebarOpacity", str(eff_opacity))
         write_kconfig("noxforgerc", "Decoration", "ForgeNotchEnabled", "true" if eff_notch else "false")
@@ -1775,8 +1835,8 @@ def manage_decoration(
         "fallbackUsed": fallback_used,
         "kdecoration3Available": plugin_path is not None,
         "pluginPath": str(plugin_path) if plugin_path else None,
-        "library": target_lib,
-        "theme": target_theme,
+        "library": target_lib or None,
+        "theme": target_theme or None,
         "borderSize": eff_border,
         "titlebarOpacity": eff_opacity,
         "forgeNotchEnabled": eff_notch,
@@ -1791,27 +1851,39 @@ def manage_applet(action: str = "status") -> dict[str, Any]:
     """Inspect opt-in Plasma 6 Panel-Plasmoid installation without mutating panels."""
     applet_id = "io.github.loofiboss.noxforge.applet"
     data_home = get_xdg_data_home()
-    applet_candidates = [
-        ROOT / "plasma/plasmoids" / applet_id,
+    installed_candidates = [
         data_home / "plasma/plasmoids" / applet_id,
         Path("/usr/local/share/plasma/plasmoids") / applet_id,
         Path("/usr/share/plasma/plasmoids") / applet_id,
     ]
-    found_applet = next((p for p in applet_candidates if (p / "metadata.json").is_file()), None)
+    found_applet = next((p for p in installed_candidates if (p / "metadata.json").is_file()), None)
+    repo_applet = ROOT / "plasma/plasmoids" / applet_id
+    source_only = False
+    if found_applet is None and (repo_applet / "metadata.json").is_file():
+        found_applet = repo_applet
+        source_only = True
 
     qml_rel = "io/github/loofiboss/noxforge/applet/libnoxforgeappletplugin.so"
     backend_candidates = [
         Path("/usr/lib64/qt6/qml") / qml_rel,
         Path("/usr/lib/qt6/qml") / qml_rel,
         Path("/usr/local/lib64/qt6/qml") / qml_rel,
+        Path("/usr/local/lib/qt6/qml") / qml_rel,
         Path.home() / ".local/lib64/qt6/qml" / qml_rel,
+        Path.home() / ".local/lib/qt6/qml" / qml_rel,
     ]
+    for env_var in ("QML_IMPORT_PATH", "QML2_IMPORT_PATH"):
+        raw = os.environ.get(env_var, "")
+        for entry in raw.split(":"):
+            if entry.strip():
+                backend_candidates.append(Path(entry.strip()) / qml_rel)
     found_backend = next((p for p in backend_candidates if p.is_file()), None)
 
     return {
         "action": action,
         "id": applet_id,
-        "installed": found_applet is not None,
+        "installed": found_applet is not None and not source_only,
+        "sourceAvailable": found_applet is not None,
         "appletPath": str(found_applet) if found_applet else None,
         "backendAvailable": found_backend is not None,
         "backendPath": str(found_backend) if found_backend else None,
