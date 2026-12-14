@@ -245,6 +245,49 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    // Verify informational Doctor notes ("severity":"info") do not inflate doctorIssueCount
+    const QString infoDoc = tmp.path() + QStringLiteral("/info-doctor");
+    if (!require(writeExecutable(
+                     infoDoc,
+                     QStringLiteral("#!/usr/bin/env sh\necho '{\"status\":\"ok\",\"issues\":["
+                                    "{\"code\":\"duplicate-customized\",\"severity\":\"info\"},"
+                                    "{\"code\":\"duplicate-customized\",\"severity\":\"info\"}]}'\n")),
+                 "write info-only doctor")) {
+        return 1;
+    }
+    const QString usageErrCtl = tmp.path() + QStringLiteral("/usage-err-ctl");
+    if (!require(writeExecutable(
+                     usageErrCtl,
+                     QStringLiteral("#!/usr/bin/env sh\nprintf 'usage: noxforge-ctl [-h] ...\\n  more usage\\nnoxforge-ctl: error: invalid option\\n' >&2\nexit 2\n")),
+                 "write usage-err ctl")) {
+        return 1;
+    }
+    NoxForge::AppletBackend infoBackend(cfg, usageErrCtl, infoDoc);
+    QEventLoop infoLoop;
+    QObject::connect(&infoBackend, &NoxForge::AppletBackend::actionFinished, &infoLoop, &QEventLoop::quit);
+    infoBackend.refreshDoctor();
+    QTimer::singleShot(3000, &infoLoop, &QEventLoop::quit);
+    infoLoop.exec();
+    if (!require(infoBackend.doctorStatus() == QStringLiteral("ok") && infoBackend.doctorIssueCount() == 0,
+                 "info-severity Doctor entries must not increment doctorIssueCount")) {
+        return 1;
+    }
+
+    QEventLoop errFmtLoop;
+    QObject::connect(&infoBackend, &NoxForge::AppletBackend::actionFinished, &errFmtLoop, &QEventLoop::quit);
+    infoBackend.setOpacityPreset(QStringLiteral("frost"));
+    QTimer::singleShot(3000, &errFmtLoop, &QEventLoop::quit);
+    errFmtLoop.exec();
+    if (!require(infoBackend.lastError() == QStringLiteral("noxforge-ctl: error: invalid option"),
+                 "usage block must be stripped to concise error line")) {
+        std::cerr << "Actual sanitized error: " << infoBackend.lastError().toStdString() << "\n";
+        return 1;
+    }
+    infoBackend.clearError();
+    if (!require(infoBackend.lastError().isEmpty(), "clearError must reset lastError")) {
+        return 1;
+    }
+
     // Verify malformed Doctor JSON fails cleanly with single actionFinished signal & FailedToStart single emission
     const QString badDoc = tmp.path() + QStringLiteral("/bad-doctor");
     if (!require(writeExecutable(badDoc, QStringLiteral("#!/usr/bin/env sh\necho '{\"error\":\"broken\"}'\n")),

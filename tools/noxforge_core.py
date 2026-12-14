@@ -518,17 +518,24 @@ def build_qt_stylesheet(profile: str = "graphite", accent_hex: str = "#A3FF47") 
 
     return f"""
 QWidget {{
-    background-color: {bg_canvas};
     color: #E8F0F2;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
     font-size: 13px;
+}}
+
+QMainWindow, QDialog, QMessageBox {{
+    background-color: {bg_canvas};
+}}
+
+QLabel, QCheckBox, QRadioButton, QSlider {{
+    background-color: transparent;
 }}
 
 QGroupBox {{
     background-color: {bg_surface};
     border: 1px solid #2F414B;
     border-radius: 6px;
-    margin-top: 20px;
+    margin-top: 16px;
     padding: 16px 12px 12px 12px;
     font-weight: 600;
 }}
@@ -578,6 +585,13 @@ QPushButton.presetBtnActive {{
     border: 1px solid {acc};
     background-color: {surf_sel};
     color: #FFFFFF;
+}}
+
+QPushButton.tableBtn {{
+    padding: 3px 10px;
+    font-size: 11px;
+    min-height: 22px;
+    border-radius: 4px;
 }}
 
 QPushButton#applyButton {{
@@ -687,7 +701,6 @@ QHeaderView::section {{
 
 QTableWidget::item {{
     padding: 6px;
-    color: #E8F0F2;
 }}
 
 QTableWidget::item:selected {{

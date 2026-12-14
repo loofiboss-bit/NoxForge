@@ -304,6 +304,34 @@ class TestControlCenterGUI(unittest.TestCase):
         self.assertTrue(win.tab_health.btn_refresh.isEnabled())
         win.close()
 
+    def test_no_literal_double_ampersands_in_labels_and_post_repair_retains_report(self) -> None:
+        """No QLabel should render literal '&&', and post-repair keeps the full Doctor report."""
+        sample_report = {
+            "status": "ok",
+            "schemaVersion": 15,
+            "issues": [{"code": "duplicate-customized", "severity": "info", "message": "User opacity override"}],
+        }
+        with (
+            patch.object(control_center.HealthTab, "read_doctor_report", return_value=sample_report),
+            patch.object(
+                control_center.noxforge_ctl,
+                "run_repairs",
+                return_value={"status": "clean", "planned": [], "applied": [], "failed": []},
+            ),
+        ):
+            win = control_center.ControlCenterWindow()
+            for lbl in win.findChildren(QtWidgets.QLabel):
+                self.assertNotIn("&&", lbl.text(), f"QLabel contains literal '&&': {lbl.text()!r}")
+            self.assertTrue(hasattr(win.tab_health, "btn_copy_report"))
+
+            win.tab_health.run_safe_repair(dry_run=False)
+            self.wait_until(lambda: win.operations.worker is None)
+            report_text = win.tab_health.info_text.toPlainText()
+            self.assertIn("=== NOXFORGE SAFE REPAIR (CLEAN) ===", report_text)
+            self.assertIn("=== NOXFORGE DOCTOR REPORT ===", report_text)
+            self.assertIn("Informational Notes (Non-Blocking):", report_text)
+            win.close()
+
 
 if __name__ == "__main__":
     unittest.main()

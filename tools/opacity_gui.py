@@ -339,13 +339,13 @@ class PreviewCanvasWidget(QtWidgets.QWidget):
             tb_rect = QtCore.QRect(win_x, win_y, win_w, tb_h)
             draw_frosted_surface(tb_rect, titlebar_col)
 
-            # Forge Notch (4px corner cut top-left)
+            # Forge Notch subtle top-left hairline bevel (matches KDecoration3 v22 clean chrome)
             acc_col = QtGui.QColor(self.accent_hex)
-            painter.fillRect(QtCore.QRect(win_x, win_y, 4, 1), QtGui.QColor("#4B606A"))
-            painter.fillRect(QtCore.QRect(win_x + 6, win_y, 20, 2), acc_col)  # Active accent rail
+            painter.setPen(QtGui.QPen(QtGui.QColor(75, 96, 106, 175), 1))
+            painter.drawLine(win_x, win_y + 4, win_x + 4, win_y)
 
             # Titlebar Top Edge Highlight
-            painter.fillRect(QtCore.QRect(win_x + 4, win_y, win_w - 4, 1), QtGui.QColor(75, 96, 106, 160))
+            painter.fillRect(QtCore.QRect(win_x + 4, win_y, win_w - 4, 1), QtGui.QColor(75, 96, 106, 150))
 
             # Titlebar Text
             painter.setPen(QtGui.QColor("#E8F0F2"))
@@ -584,13 +584,16 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         # Palette Variant Switcher
         var_group = QtWidgets.QGroupBox("Palette Target")
         var_layout = QtWidgets.QHBoxLayout(var_group)
+        var_layout.setSpacing(10)
         self.radio_graphite = QtWidgets.QRadioButton("Graphite")
         self.radio_obsidian = QtWidgets.QRadioButton("Obsidian OLED")
-        self.radio_all = QtWidgets.QRadioButton("Both (Synchronized)")
+        self.radio_all = QtWidgets.QRadioButton("Both (Synced)")
+        self.radio_all.setToolTip("Apply transparency changes to both Graphite and Obsidian OLED")
         self.radio_all.setChecked(True)
         var_layout.addWidget(self.radio_all)
         var_layout.addWidget(self.radio_graphite)
         var_layout.addWidget(self.radio_obsidian)
+        var_layout.addStretch()
         self.radio_graphite.toggled.connect(self._on_variant_changed)
         self.radio_obsidian.toggled.connect(self._on_variant_changed)
         self.radio_all.toggled.connect(self._on_variant_changed)
@@ -601,8 +604,16 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         preset_layout = QtWidgets.QVBoxLayout(preset_group)
         preset_layout.setSpacing(6)
 
+        compact_preset_labels = {
+            "solid": "Solid OLED (98%) — Deep black, minimal light bleed",
+            "original": "Original Default (94%) — Factory standard NoxForge",
+            "frost": "Balanced Frost (78%) — Recommended with KWin Blur",
+            "glass": "Deep Glass (60%) — Clear frosted wallpaper glow",
+            "ultra": "Ultra Translucent (40%) — High transparency look",
+        }
         for p_key, p_desc in PRESET_DESCRIPTIONS.items():
-            btn = QtWidgets.QPushButton(p_desc)
+            btn = QtWidgets.QPushButton(compact_preset_labels.get(p_key, p_desc))
+            btn.setToolTip(p_desc)
             btn.setProperty("class", "presetBtn")
             btn.clicked.connect(lambda checked=False, k=p_key: self._on_preset_clicked(k))
             preset_layout.addWidget(btn)
@@ -624,7 +635,7 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
             row.setContentsMargins(0, 0, 0, 0)
             row.setSpacing(8)
             lbl = QtWidgets.QLabel(label_text)
-            lbl.setFixedWidth(130)
+            lbl.setFixedWidth(116)
             slider = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal)
             slider.setAccessibleName(label_text.replace(":", "").strip())
             slider.setRange(10, 100)
@@ -632,6 +643,7 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
             slider.setMinimumHeight(24)
             val_lbl = QtWidgets.QLabel(f"{default_val}%")
             val_lbl.setFixedWidth(40)
+            val_lbl.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
             val_lbl.setStyleSheet(f"font-weight: 700; color: {self.active_accent_hex};")
             self.slider_value_labels.append(val_lbl)
             slider.valueChanged.connect(lambda v: val_lbl.setText(f"{v}%"))
@@ -676,24 +688,29 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
 
         scroll_layout.addWidget(slider_group)
 
-        # Blur Tips Banner
+        # Blur Tips Banner (stacked cleanly so left scroll pane never overflows horizontally)
         blur_tip = QtWidgets.QFrame()
         blur_tip.setObjectName("tipBanner")
-        blur_layout = QtWidgets.QHBoxLayout(blur_tip)
-        blur_layout.setContentsMargins(10, 6, 10, 6)
+        blur_layout = QtWidgets.QVBoxLayout(blur_tip)
+        blur_layout.setContentsMargins(10, 8, 10, 8)
+        blur_layout.setSpacing(6)
         tip_text = QtWidgets.QLabel("Tip: Enable <b>Blur</b> in KDE Desktop Effects for frosted glass depth.")
+        tip_text.setWordWrap(True)
         tip_text.setStyleSheet("font-size: 11px; color: #A6B4B9;")
-        btn_effects = QtWidgets.QPushButton("KDE Effects...")
+        blur_btn_row = QtWidgets.QHBoxLayout()
+        blur_btn_row.setSpacing(8)
+        btn_effects = QtWidgets.QPushButton("KDE Effects…")
         btn_effects.setStyleSheet("font-size: 11px; padding: 4px 10px;")
         btn_effects.clicked.connect(self._open_kde_effects)
-        btn_restart = QtWidgets.QPushButton("Restart Shell...")
+        btn_restart = QtWidgets.QPushButton("Restart Shell…")
         btn_restart.setStyleSheet("font-size: 11px; padding: 4px 10px;")
         btn_restart.setToolTip("Restart the Plasma desktop shell session safely")
         btn_restart.clicked.connect(self._restart_plasma_shell)
+        blur_btn_row.addWidget(btn_effects)
+        blur_btn_row.addWidget(btn_restart)
+        blur_btn_row.addStretch()
         blur_layout.addWidget(tip_text)
-        blur_layout.addStretch()
-        blur_layout.addWidget(btn_effects)
-        blur_layout.addWidget(btn_restart)
+        blur_layout.addLayout(blur_btn_row)
         scroll_layout.addWidget(blur_tip)
 
         scroll_layout.addStretch()
@@ -763,9 +780,9 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         right_layout.addLayout(preview_header)
         right_layout.addWidget(self.preview_canvas)
 
-        # Assemble Panels
-        main_layout.addWidget(left_panel, 1)
-        main_layout.addWidget(right_widget, 1)
+        # Assemble Panels (give controls slightly wider room for comfortable sliders + presets)
+        main_layout.addWidget(left_panel, 11)
+        main_layout.addWidget(right_widget, 10)
 
         # Global Shortcuts (parented to central widget so they stay active when embedded in Control Center)
         for seq, slot in (

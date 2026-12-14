@@ -122,7 +122,30 @@ delete_kconfig = noxforge_core.delete_kconfig
 resolve_accent_palette = noxforge_core.resolve_accent_palette
 
 
-def main() -> int:
+def _delegate_subcommand(tool_name: str, sub_args: list[str]) -> int:
+    sibling_dir = Path(__file__).resolve().parent
+    candidates = [
+        sibling_dir / tool_name,
+        ROOT / "tools" / tool_name,
+        Path(shutil.which(tool_name) or f"/usr/bin/{tool_name}"),
+        Path(f"/usr/bin/{tool_name}"),
+        Path.home() / ".local/bin" / tool_name,
+    ]
+    tool_path = next((p for p in candidates if p.is_file()), None)
+    if not tool_path:
+        print(f"Error: {tool_name} executable not found", file=sys.stderr)
+        return 1
+    forwarded = sub_args[1:] if sub_args and sub_args[0] == "--" else sub_args
+    res = subprocess.run([sys.executable, str(tool_path)] + forwarded)
+    return res.returncode
+
+
+def main(argv: list[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if raw_argv and raw_argv[0] in ("opacity", "doctor"):
+        tool_name = "noxforge-opacity" if raw_argv[0] == "opacity" else "noxforge-doctor"
+        return _delegate_subcommand(tool_name, raw_argv[1:])
+
     parser = argparse.ArgumentParser(
         prog="noxforge-ctl",
         description="NoxForge Unified Control Hub - Profile, Accent, Opacity, Flatpak, Motion, Wallpaper, and Health Orchestration.",
@@ -381,7 +404,7 @@ def main() -> int:
     )
     comp_parser.add_argument("shell", choices=["bash", "zsh", "fish"], help="Target shell")
 
-    args = parser.parse_args()
+    args = parser.parse_args(raw_argv)
 
     if not args.command:
         status = get_current_status()
@@ -650,38 +673,10 @@ def main() -> int:
         return 0
 
     if args.command == "opacity":
-        sibling_dir = Path(__file__).resolve().parent
-        candidates = [
-            sibling_dir / "noxforge-opacity",
-            ROOT / "tools/noxforge-opacity",
-            Path(shutil.which("noxforge-opacity") or "/usr/bin/noxforge-opacity"),
-            Path("/usr/bin/noxforge-opacity"),
-            Path.home() / ".local/bin/noxforge-opacity",
-        ]
-        tool_opacity = next((p for p in candidates if p.is_file()), None)
-        if not tool_opacity:
-            print("Error: noxforge-opacity executable not found", file=sys.stderr)
-            return 1
-        sub_args = args.opacity_args or []
-        res = subprocess.run([sys.executable, str(tool_opacity)] + sub_args)
-        return res.returncode
+        return _delegate_subcommand("noxforge-opacity", args.opacity_args or [])
 
     if args.command == "doctor":
-        sibling_dir = Path(__file__).resolve().parent
-        candidates = [
-            sibling_dir / "noxforge-doctor",
-            ROOT / "tools/noxforge-doctor",
-            Path(shutil.which("noxforge-doctor") or "/usr/bin/noxforge-doctor"),
-            Path("/usr/bin/noxforge-doctor"),
-            Path.home() / ".local/bin/noxforge-doctor",
-        ]
-        tool_doctor = next((p for p in candidates if p.is_file()), None)
-        if not tool_doctor:
-            print("Error: noxforge-doctor executable not found", file=sys.stderr)
-            return 1
-        sub_args = args.doctor_args or []
-        res = subprocess.run([sys.executable, str(tool_doctor)] + sub_args)
-        return res.returncode
+        return _delegate_subcommand("noxforge-doctor", args.doctor_args or [])
 
     if args.command == "union":
         action = "enable" if args.enable else ("disable" if args.disable else "status")

@@ -48,14 +48,14 @@ class ProfileAccentTab(OperationTab):
         p_layout.addWidget(desc)
 
         btn_row = QtWidgets.QHBoxLayout()
-        self.btn_graphite = QtWidgets.QPushButton("NoxForge Graphite (Standard)")
+        self.btn_graphite = QtWidgets.QPushButton("●  NoxForge Graphite (Standard)")
         self.btn_graphite.setMinimumHeight(44)
-        self.btn_graphite.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_DesktopIcon))
+        self.btn_graphite.setAccessibleName("NoxForge Graphite (Standard)")
         self.btn_graphite.clicked.connect(lambda: self.apply_profile("graphite"))
 
-        self.btn_obsidian = QtWidgets.QPushButton("NoxForge Obsidian (OLED)")
+        self.btn_obsidian = QtWidgets.QPushButton("○  NoxForge Obsidian (OLED)")
         self.btn_obsidian.setMinimumHeight(44)
-        self.btn_obsidian.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_DesktopIcon))
+        self.btn_obsidian.setAccessibleName("NoxForge Obsidian (OLED)")
         self.btn_obsidian.clicked.connect(lambda: self.apply_profile("obsidian"))
 
         btn_row.addWidget(self.btn_graphite)
@@ -64,7 +64,7 @@ class ProfileAccentTab(OperationTab):
 
         # 1-Click Full Setup Action
         setup_row = QtWidgets.QHBoxLayout()
-        self.setup_full_btn = QtWidgets.QPushButton("  ⚡  Apply Complete Setup (Global Theme, Icons, Cursors && Wallpaper)")
+        self.setup_full_btn = QtWidgets.QPushButton("◆  Apply Complete Setup (Global Theme, Icons, Cursors && Wallpaper)")
         self.setup_full_btn.setMinimumHeight(34)
         self.setup_full_btn.setAccessibleName("Apply Complete Setup")
         self.setup_full_btn.clicked.connect(self.apply_full_active_setup)
@@ -780,9 +780,13 @@ class ProfileAccentTab(OperationTab):
             f"border-radius: 6px; color: #E8F0F2; font-weight: 500; padding: 7px 14px;"
         )
         if profile == "obsidian":
+            self.btn_obsidian.setText("●  NoxForge Obsidian (OLED)")
+            self.btn_graphite.setText("○  NoxForge Graphite (Standard)")
             self.btn_obsidian.setStyleSheet(active_btn_style)
             self.btn_graphite.setStyleSheet(inactive_btn_style)
         else:
+            self.btn_graphite.setText("●  NoxForge Graphite (Standard)")
+            self.btn_obsidian.setText("○  NoxForge Obsidian (OLED)")
             self.btn_graphite.setStyleSheet(active_btn_style)
             self.btn_obsidian.setStyleSheet(inactive_btn_style)
 

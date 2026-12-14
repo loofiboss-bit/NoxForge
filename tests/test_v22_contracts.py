@@ -442,6 +442,29 @@ class NoxForgeV22ContractsTests(unittest.TestCase):
                 op_data = json.loads(op_proc.stdout)
                 self.assertAlmostEqual(op_data["recipe"]["panel"], 0.94, places=2)
 
+                # noxforge-ctl opacity & doctor passthrough forwards arbitrary --flags cleanly
+                ctl_op = subprocess.run(
+                    [sys.executable, str(ROOT / "tools/noxforge-ctl"), "opacity", "--preset", "frost", "--dry-run", "--json"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(ctl_op.returncode, 0, ctl_op.stderr)
+                ctl_op_data = json.loads(ctl_op.stdout)
+                self.assertAlmostEqual(ctl_op_data["recipe"]["panel"], 0.78, places=2)
+
+                ctl_doc = subprocess.run(
+                    [sys.executable, str(ROOT / "tools/noxforge-ctl"), "doctor", "--json", "--root", str(home)],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertIn(ctl_doc.returncode, (0, 1), ctl_doc.stderr)
+                ctl_doc_data = json.loads(ctl_doc.stdout)
+                self.assertEqual(ctl_doc_data["schemaVersion"], 15)
+
                 # Doctor core check does NOT leak host /usr/share/noxforge when inspecting isolated --root
                 empty_root = Path(tmp) / "empty-root"
                 empty_root.mkdir()

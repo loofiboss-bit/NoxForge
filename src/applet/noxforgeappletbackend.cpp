@@ -81,6 +81,64 @@ QString accentKeyForHex(const QString &hexUpper)
     };
     return kMatrix.value(hexUpper, QStringLiteral("custom"));
 }
+QString sanitizeErrorText(const QString &raw)
+{
+    const QString trimmed = raw.trimmed();
+    if (trimmed.isEmpty()) {
+        return QString();
+    }
+
+    const QStringList lines = trimmed.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    QString picked;
+    // Prefer explicit CLI error lines over argparse usage blocks.
+    for (int i = lines.size() - 1; i >= 0; --i) {
+        const QString line = lines.at(i).trimmed();
+        if (line.contains(QStringLiteral("error:"), Qt::CaseInsensitive)
+            || line.startsWith(QStringLiteral("[NoxForge Error]"), Qt::CaseInsensitive)) {
+            picked = line;
+            break;
+        }
+    }
+    if (picked.isEmpty()) {
+        for (const QString &rawLine : lines) {
+            const QString line = rawLine.trimmed();
+            if (line.startsWith(QStringLiteral("usage:"), Qt::CaseInsensitive)) {
+                continue;
+            }
+            if (!line.isEmpty()) {
+                picked = line;
+                break;
+            }
+        }
+    }
+    if (picked.isEmpty()) {
+        picked = lines.first().trimmed();
+    }
+
+    picked = picked.simplified();
+    constexpr int kMaxLen = 180;
+    if (picked.size() > kMaxLen) {
+        picked = picked.left(kMaxLen - 1).trimmed() + QChar(0x2026);
+    }
+    return picked;
+}
+
+int countActionableIssues(const QJsonArray &issues)
+{
+    int count = 0;
+    for (const QJsonValue &entry : issues) {
+        if (!entry.isObject()) {
+            ++count;
+            continue;
+        }
+        const QString severity = entry.toObject().value(QStringLiteral("severity")).toString().trimmed().toLower();
+        if (severity != QStringLiteral("info")) {
+            ++count;
+        }
+    }
+    return count;
+}
+
 } // namespace
 
 AppletBackend::AppletBackend(const QString &configDirOverride,
@@ -504,7 +562,7 @@ void AppletBackend::handleProcessFinished(int exitCode, QProcess::ExitStatus exi
             const QJsonValue statusVal = obj.value(QStringLiteral("status"));
             if (statusVal.isString() && !statusVal.toString().isEmpty()) {
                 m_doctorStatus = statusVal.toString();
-                m_doctorIssueCount = static_cast<int>(obj.value(QStringLiteral("issues")).toArray().size());
+                m_doctorIssueCount = countActionableIssues(obj.value(QStringLiteral("issues")).toArray());
                 ok = true;
                 Q_EMIT stateChanged();
             } else {
@@ -522,7 +580,7 @@ void AppletBackend::handleProcessFinished(int exitCode, QProcess::ExitStatus exi
 
     if (!ok && errorMessage.isEmpty()) {
         if (!stderrText.trimmed().isEmpty()) {
-            errorMessage = stderrText.trimmed();
+            errorMessage = sanitizeErrorText(stderrText);
         } else {
             QJsonParseError parseErr;
             const QJsonDocument errDoc = QJsonDocument::fromJson(stdoutText.toUtf8(), &parseErr);
@@ -536,9 +594,11 @@ void AppletBackend::handleProcessFinished(int exitCode, QProcess::ExitStatus exi
             if (errorMessage.isEmpty()) {
                 errorMessage = stdoutText.trimmed().isEmpty()
                     ? QStringLiteral("Operation failed (exit %1)").arg(exitCode)
-                    : stdoutText.trimmed();
+                    : sanitizeErrorText(stdoutText);
             }
         }
+    } else if (!ok) {
+        errorMessage = sanitizeErrorText(errorMessage);
     }
 
     settleAction(act, ok, ok ? stdoutText : errorMessage);
@@ -604,6 +664,11 @@ bool AppletBackend::refreshDoctor()
 bool AppletBackend::openControlCenter()
 {
     return runAction(QStringLiteral("gui"));
+}
+
+void AppletBackend::clearError()
+{
+    setLastError(QString());
 }
 
 } // namespace NoxForge

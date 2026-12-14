@@ -61,6 +61,7 @@ public:
     Q_INVOKABLE bool runSafeRepair(bool dryRun = false);
     Q_INVOKABLE bool refreshDoctor();
     Q_INVOKABLE bool openControlCenter();
+    Q_INVOKABLE void clearError();
 
     static bool isAllowedAction(const QString &action, const QStringList &args, QString *reason = nullptr);
 

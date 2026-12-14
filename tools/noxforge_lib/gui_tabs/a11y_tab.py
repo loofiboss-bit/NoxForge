@@ -80,7 +80,6 @@ class AccessibilityTab(OperationTab):
         self.btn_sim_kinetic = QtWidgets.QPushButton("Test Kinetic Shake (Standard)")
         self.btn_sim_kinetic.clicked.connect(self.play_kinetic_shake)
         self.btn_sim_edge = QtWidgets.QPushButton("Test Static Edge-Flash (Reduced Motion)")
-        self.btn_sim_edge.setStyleSheet("background-color: #1A2832; border: 1px solid #A3FF47; color: #A3FF47; font-weight: bold;")
         self.btn_sim_edge.clicked.connect(self.play_edge_flash)
 
         sim_row.addWidget(self.sim_input, stretch=1)
@@ -178,12 +177,20 @@ class AccessibilityTab(OperationTab):
                 "background-color: #192D1E; color: #A3FF47; border: 1px solid #A3FF47; "
                 "border-radius: 4px; padding: 3px 8px; font-size: 11px; font-weight: 700;"
             )
+            self.btn_sim_edge.setStyleSheet(
+                "background-color: #192D1E; border: 1px solid #A3FF47; color: #A3FF47; font-weight: 700;"
+            )
+            self.btn_sim_kinetic.setStyleSheet("")
         else:
             self.motion_status_badge.setText("● Mode: STANDARD KINETIC")
             self.motion_status_badge.setStyleSheet(
                 f"background-color: {cyan_bg}; color: #22D3EE; border: 1px solid #22D3EE; "
                 "border-radius: 4px; padding: 3px 8px; font-size: 11px; font-weight: 700;"
             )
+            self.btn_sim_kinetic.setStyleSheet(
+                f"background-color: {cyan_bg}; border: 1px solid #22D3EE; color: #22D3EE; font-weight: 700;"
+            )
+            self.btn_sim_edge.setStyleSheet("")
 
     def toggle_reduced_motion(self, checked: bool) -> None:
         action = "reduced" if checked else "standard"
