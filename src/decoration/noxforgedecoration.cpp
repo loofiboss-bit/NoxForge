@@ -291,6 +291,7 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintArea)
     const auto colors = m_config ? m_config->resolveColors() : DecorationResolvedColors{};
     const bool active = !win || win->isActive();
     const bool maximized = win && win->isMaximized();
+    const bool tiled = win && win->adjacentScreenEdges() != Qt::Edges();
     const bool shaded = win && win->isShaded();
     const bool rtl = QGuiApplication::layoutDirection() == Qt::RightToLeft;
     const qreal scale = (win && win->scale() > 0.0) ? win->scale() : 1.0;
@@ -377,42 +378,55 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintArea)
     }
 
     // 3. Subtle pixel-snapped top edgeHighlight keyline + bottom titlebar hairline separator
+    const bool drawFloatingNotch = active && !maximized && !tiled && rTop > 0.0
+        && (!m_config || m_config->forgeNotchEnabled());
     QColor edgeCol = colors.edgeHighlight;
     edgeCol.setAlphaF((active ? 0.85 : 0.40) * titleAlpha);
-    const qreal topLineY = KDecoration3::snapToPixelGrid(frameRect.top() + px * 0.5, scale);
+    const qreal halfPx = px * 0.5;
+    const qreal topLineY = KDecoration3::snapToPixelGrid(frameRect.top() + halfPx, scale);
+    const qreal topLeftStart = (drawFloatingNotch && !rtl) ? (frameRect.left() + rTop + 2.0) : (frameRect.left() + rTop);
+    const qreal topRightEnd = (drawFloatingNotch && rtl) ? (frameRect.right() - rTop - 2.0) : (frameRect.right() - rTop);
     painter->setPen(QPen(edgeCol, px));
-    painter->drawLine(QPointF(frameRect.left() + rTop, topLineY),
-                      QPointF(frameRect.right() - rTop, topLineY));
+    if (topRightEnd > topLeftStart) {
+        painter->drawLine(QPointF(topLeftStart, topLineY), QPointF(topRightEnd, topLineY));
+    }
     if (!shaded) {
-        const qreal sepY = KDecoration3::snapToPixelGrid(titleH - px * 0.5, scale);
+        const qreal sepY = KDecoration3::snapToPixelGrid(titleH - halfPx, scale);
         painter->setPen(QPen(borderColor, px));
         painter->drawLine(QPointF(frameRect.left(), sepY),
                           QPointF(frameRect.right(), sepY));
     }
 
-    // 4. Signature 4px Forge Notch chamfer (active only, clipped to titlePath, RTL-mirrored)
-    if (active && (!m_config || m_config->forgeNotchEnabled())) {
+    // 4. Precision 1px Forge Notch corner hairline on floating active windows only (matches Aurorae v2;
+    //    maximized and tiled windows stay completely clean with zero corner triangle or dot)
+    if (drawFloatingNotch) {
         const qreal notch = m_metrics.forgeNotchPx;
-        QPolygonF poly;
+        const qreal leg = rTop + 2.0;
+        QPainterPath notchStroke;
         if (!rtl) {
-            poly << QPointF(frameRect.left(), frameRect.top())
-                 << QPointF(frameRect.left() + notch + 2.0, frameRect.top())
-                 << QPointF(frameRect.left(), frameRect.top() + notch + 2.0);
+            const qreal x0 = KDecoration3::snapToPixelGrid(frameRect.left() + halfPx, scale);
+            notchStroke.moveTo(x0, frameRect.top() + leg);
+            notchStroke.lineTo(x0, frameRect.top() + notch);
+            notchStroke.lineTo(frameRect.left() + notch, topLineY);
+            notchStroke.lineTo(frameRect.left() + leg, topLineY);
         } else {
-            poly << QPointF(frameRect.right(), frameRect.top())
-                 << QPointF(frameRect.right() - notch - 2.0, frameRect.top())
-                 << QPointF(frameRect.right(), frameRect.top() + notch + 2.0);
+            const qreal x1 = KDecoration3::snapToPixelGrid(frameRect.right() - halfPx, scale);
+            notchStroke.moveTo(x1, frameRect.top() + leg);
+            notchStroke.lineTo(x1, frameRect.top() + notch);
+            notchStroke.lineTo(frameRect.right() - notch, topLineY);
+            notchStroke.lineTo(frameRect.right() - leg, topLineY);
         }
         painter->save();
         painter->setClipPath(titlePath);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(colors.accent);
-        painter->drawPolygon(poly);
+        QPen notchPen(colors.accent, px, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin);
+        painter->setPen(notchPen);
+        painter->setBrush(Qt::NoBrush);
+        painter->drawPath(notchStroke);
         painter->restore();
     }
 
-    // 5. Active precision accent rail (16x2px centered cleanly below edgeHighlight; vanishes on inactive windows)
-    if (active && (!m_config || m_config->accentRailEnabled())) {
+    // 5. Optional opt-in centered active accent rail (disabled by default for a clean titlebar)
+    if (active && m_config && m_config->accentRailEnabled()) {
         const qreal railW = m_metrics.accentRailWidth;
         const qreal railH = m_metrics.accentRailHeight;
         const qreal railY = KDecoration3::snapToPixelGrid(frameRect.top() + std::max(1.5, px * 1.5), scale);

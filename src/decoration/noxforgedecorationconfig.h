@@ -107,7 +107,7 @@ private:
     DecorationBorderMode m_borderMode = DecorationBorderMode::Tiny;
     int m_titlebarOpacity = 100;
     bool m_forgeNotchEnabled = true;
-    bool m_accentRailEnabled = true;
+    bool m_accentRailEnabled = false;
     int m_shadowStrength = 70;
     bool m_reducedMotion = false;
     bool m_obsidian = false;

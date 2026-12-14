@@ -222,7 +222,7 @@ void DecorationConfig::reload()
     DecorationBorderMode nextBorderMode = DecorationBorderMode::Tiny;
     int nextOpacity = 100;
     bool nextNotch = true;
-    bool nextRail = true;
+    bool nextRail = false;
     int nextShadow = 70;
     QString configuredVariant = QStringLiteral("auto");
 
@@ -234,7 +234,7 @@ void DecorationConfig::reload()
         const int parsedOp = deco.value(QStringLiteral("TitlebarOpacity"), QStringLiteral("100")).toInt(&okOp);
         nextOpacity = std::clamp(okOp ? parsedOp : 100, 45, 100);
         nextNotch = parseBool(deco.value(QStringLiteral("ForgeNotchEnabled")), true);
-        nextRail = parseBool(deco.value(QStringLiteral("AccentRailEnabled")), true);
+        nextRail = parseBool(deco.value(QStringLiteral("AccentRailEnabled")), false);
         bool okSh = false;
         const int parsedSh = deco.value(QStringLiteral("ShadowStrength"), QStringLiteral("70")).toInt(&okSh);
         nextShadow = std::clamp(okSh ? parsedSh : 70, 0, 100);

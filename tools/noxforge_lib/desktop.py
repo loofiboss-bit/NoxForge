@@ -1753,7 +1753,7 @@ def manage_decoration(
     cur_border = read_kconfig("noxforgerc", "Decoration", "BorderSize") or "tiny"
     cur_opacity = read_kconfig("noxforgerc", "Decoration", "TitlebarOpacity") or "100"
     cur_notch = read_kconfig("noxforgerc", "Decoration", "ForgeNotchEnabled") or "true"
-    cur_rail = read_kconfig("noxforgerc", "Decoration", "AccentRailEnabled") or "true"
+    cur_rail = read_kconfig("noxforgerc", "Decoration", "AccentRailEnabled") or "false"
     cur_shadow = read_kconfig("noxforgerc", "Decoration", "ShadowStrength") or "70"
 
     active_mode = (
@@ -1779,7 +1779,7 @@ def manage_decoration(
             "borderSize": cur_border,
             "titlebarOpacity": int(cur_opacity) if cur_opacity.isdigit() else 100,
             "forgeNotchEnabled": cur_notch.lower() != "false",
-            "accentRailEnabled": cur_rail.lower() != "false",
+            "accentRailEnabled": cur_rail.lower() == "true",
             "shadowStrength": int(cur_shadow) if cur_shadow.isdigit() else 70,
             "configPath": str(noxrc),
             "dryRun": dry_run,
@@ -1814,7 +1814,7 @@ def manage_decoration(
     eff_border = border_size if border_size in ("none", "tiny", "normal", "large") else cur_border
     eff_opacity = int(opacity) if opacity is not None else (int(cur_opacity) if cur_opacity.isdigit() else 100)
     eff_notch = forge_notch if forge_notch is not None else (cur_notch.lower() != "false")
-    eff_rail = accent_rail if accent_rail is not None else (cur_rail.lower() != "false")
+    eff_rail = accent_rail if accent_rail is not None else (cur_rail.lower() == "true")
     eff_shadow = int(shadow_strength) if shadow_strength is not None else (int(cur_shadow) if cur_shadow.isdigit() else 70)
 
     if not dry_run:

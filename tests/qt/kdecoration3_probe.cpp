@@ -70,6 +70,19 @@ int main(int argc, char *argv[])
         loader.unload();
     }
 
+    // Verify clean defaults when noxforgerc is absent: Forge Notch enabled, centered AccentRail opt-in (false)
+    QTemporaryDir emptyTmp;
+    if (!require(emptyTmp.isValid(), "empty QTemporaryDir must be valid")) {
+        return 1;
+    }
+    NoxForge::DecorationConfig defaultCfg(QString(), emptyTmp.path());
+    if (!require(defaultCfg.forgeNotchEnabled(), "Default ForgeNotchEnabled must be true")) {
+        return 1;
+    }
+    if (!require(!defaultCfg.accentRailEnabled(), "Default AccentRailEnabled must be false (opt-in)")) {
+        return 1;
+    }
+
     // 2. Verify DecorationConfig parsing, Graphite/Obsidian palettes, 6 accents, and live QFileSystemWatcher reload
     QTemporaryDir tmp;
     if (!require(tmp.isValid(), "QTemporaryDir must be valid")) {
