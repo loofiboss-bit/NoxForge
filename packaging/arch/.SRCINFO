@@ -23,6 +23,6 @@ pkgbase = noxforge
 	optdepends = plasma-union: KDE Plasma 6.8 Union CSS/QQuick style engine integration
 	optdepends = python-pyside6: Control Center & Opacity GUI
 	source = https://github.com/loofiboss-bit/NoxForge/releases/download/v22.0.0/noxforge-22.0.0-source.tar.xz
-	sha256sums = 09e945684f163ec611cbc3f67fa9108f461a22f48de88357d5f56fd229cd1fb4
+	sha256sums = 4547f8e3d7de11273bfea088cc075fdff518a598483556fa32a2679b18de6f46
 
 pkgname = noxforge

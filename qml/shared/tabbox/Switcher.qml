@@ -16,19 +16,34 @@ Item {
     property real entryProgress: testProgress >= 0 ? testProgress : entryReady ? 1 : 0
     readonly property bool horizontalMode: screenGeometry.width >= 1000
     readonly property bool isRtl: Qt.locale().textDirection === Qt.RightToLeft
+    readonly property int outerPad: compositionMode ? Kirigami.Units.gridUnit : tokens.compactSpacing
+    readonly property int cardSpacing: tokens.standardSpacing
+    readonly property int listPad: tokens.focusWidth + 2
     readonly property int horizontalCardWidth: Kirigami.Units.gridUnit * 13
     readonly property int horizontalCardHeight: Kirigami.Units.gridUnit * 8
+    readonly property int maxVisibleHorizontalCards: Math.max(
+        1,
+        Math.floor((Math.round(screenGeometry.width * 0.88) - outerPad * 2 - listPad * 2 + cardSpacing)
+                   / (horizontalCardWidth + cardSpacing))
+    )
+    readonly property int visibleHorizontalCards: windowList.count > 0
+        ? Math.min(windowList.count, maxVisibleHorizontalCards)
+        : 0
+    readonly property int horizontalVisibleWidth: visibleHorizontalCards > 0
+        ? visibleHorizontalCards * horizontalCardWidth + Math.max(0, visibleHorizontalCards - 1) * cardSpacing
+        : Kirigami.Units.gridUnit * 18
     readonly property int cardWidth: horizontalMode
-        ? Math.min(
-            screenGeometry.width * 0.88,
-            Math.max(Kirigami.Units.gridUnit * 26, windowList.count * (horizontalCardWidth + tokens.compactSpacing))
-        )
-        : Math.min(screenGeometry.width * 0.82, Kirigami.Units.gridUnit * 34)
+        ? Math.max(Kirigami.Units.gridUnit * 18, horizontalVisibleWidth + outerPad * 2 + listPad * 2)
+        : Math.min(Math.round(screenGeometry.width * 0.82), Kirigami.Units.gridUnit * 34)
+    readonly property int horizontalInnerWidth: Math.max(1, cardWidth - outerPad * 2)
+    readonly property int horizontalAutoMargin: horizontalMode
+        ? Math.max(listPad, Math.floor((horizontalInnerWidth - horizontalVisibleWidth) / 2))
+        : 0
     readonly property int cardHeight: horizontalMode
-        ? horizontalCardHeight + Kirigami.Units.gridUnit * 4
+        ? horizontalCardHeight + outerPad * 2 + listPad * 2
         : Math.min(
-            Math.max(windowList.contentHeight, Kirigami.Units.gridUnit * 5) + Kirigami.Units.gridUnit * 2,
-            screenGeometry.height * 0.7
+            Math.max(windowList.contentHeight, Kirigami.Units.gridUnit * 5) + outerPad * 2 + listPad * 2,
+            Math.round(screenGeometry.height * 0.72)
         )
     width: compositionMode ? screenGeometry.width : cardWidth
     height: compositionMode ? screenGeometry.height : cardHeight
@@ -98,11 +113,11 @@ Item {
         width: root.cardWidth
         height: root.cardHeight
         y: (parent.height - height) / 2
-            + (root.reducedMotion ? 0 : tokens.standardSpacing * (1 - root.entryProgress))
+            + ((root.reducedMotion || !root.compositionMode) ? 0 : tokens.standardSpacing * (1 - root.entryProgress))
         opacity: root.entryProgress
-        color: tokens.surfaceOverlay
+        color: root.compositionMode ? tokens.surfaceOverlay : "transparent"
         border.color: tokens.edgeHighlight
-        border.width: tokens.borderWidth
+        border.width: root.compositionMode ? tokens.borderWidth : 0
         radius: tokens.overlayRadius
 
         Text {
@@ -121,21 +136,31 @@ Item {
             id: windowList
             objectName: "windowList"
             anchors.fill: parent
-            anchors.margins: Kirigami.Units.gridUnit
-            leftMargin: root.horizontalMode ? 0 : 6
-            rightMargin: root.horizontalMode ? 0 : 6
+            anchors.topMargin: root.outerPad
+            anchors.bottomMargin: root.outerPad
+            anchors.leftMargin: root.outerPad + (root.horizontalMode ? 0 : root.listPad)
+            anchors.rightMargin: root.outerPad + (root.horizontalMode ? 0 : root.listPad)
+            topMargin: root.listPad
+            bottomMargin: root.listPad
+            leftMargin: root.horizontalAutoMargin
+            rightMargin: root.horizontalAutoMargin
             model: root.windowModel
             currentIndex: root.currentIndex
             orientation: root.horizontalMode ? ListView.Horizontal : ListView.Vertical
-            spacing: tokens.compactSpacing
+            spacing: root.cardSpacing
+            snapMode: ListView.SnapToItem
             clip: true
             focus: true
             boundsBehavior: Flickable.StopAtBounds
-            highlightRangeMode: ListView.ApplyRange
+            highlightRangeMode: (root.horizontalMode && windowList.count <= root.maxVisibleHorizontalCards)
+                ? ListView.NoHighlightRange
+                : ListView.ApplyRange
             preferredHighlightBegin: root.horizontalMode
-                ? Math.round((width - root.horizontalCardWidth) / 2)
+                ? root.listPad
                 : Math.round((height - Kirigami.Units.gridUnit * 4) / 2)
-            preferredHighlightEnd: preferredHighlightBegin
+            preferredHighlightEnd: root.horizontalMode
+                ? Math.max(root.listPad, width - root.listPad - root.horizontalCardWidth)
+                : preferredHighlightBegin
             highlightMoveDuration: root.reducedMotion
                 ? tokens.reducedMotionDuration
                 : motion.duration(tokens.selectionDuration)
@@ -194,7 +219,7 @@ Item {
                     ? "application-x-executable"
                     : icon
                 readonly property bool isCurrent: index === windowList.currentIndex
-                width: root.horizontalMode ? root.horizontalCardWidth : Math.max(1, windowList.width - 12)
+                width: root.horizontalMode ? root.horizontalCardWidth : Math.max(1, windowList.width)
                 height: root.horizontalMode
                     ? root.horizontalCardHeight
                     : Math.max(Kirigami.Units.gridUnit * 3.5, delegateContent.implicitHeight + tokens.standardSpacing * 2)
@@ -202,11 +227,10 @@ Item {
                     ? tokens.surfaceSelected
                     : (hoverHandler.hovered ? tokens.surfaceHover : tokens.surfaceRaised)
                 border.color: isCurrent
-                    ? tokens.accentMuted
+                    ? tokens.accent
                     : (hoverHandler.hovered ? tokens.edgeHighlight : tokens.outlineMuted)
                 border.width: tokens.borderWidth
                 radius: tokens.radius
-                scale: (isCurrent && !root.reducedMotion) ? (root.horizontalMode ? 1.03 : 1.015) : 1.0
 
                 Behavior on color {
                     enabled: !root.reducedMotion
@@ -218,13 +242,6 @@ Item {
                     enabled: !root.reducedMotion
                     ColorAnimation {
                         duration: motion.duration(tokens.selectionDuration)
-                    }
-                }
-                Behavior on scale {
-                    enabled: !root.reducedMotion
-                    NumberAnimation {
-                        duration: motion.duration(tokens.selectionDuration)
-                        easing.type: Easing.OutQuad
                     }
                 }
 
@@ -271,10 +288,16 @@ Item {
                     id: delegateContent
                     objectName: "delegateContent"
                     anchors.fill: parent
-                    anchors.margins: tokens.standardSpacing
-                    anchors.leftMargin: root.horizontalMode ? tokens.standardSpacing : tokens.standardSpacing + tokens.activeMarkerWidth
+                    anchors.topMargin: root.horizontalMode ? tokens.standardSpacing * 2 : tokens.standardSpacing
+                    anchors.bottomMargin: root.horizontalMode
+                        ? tokens.standardSpacing * 2 + tokens.activeMarkerWidth
+                        : tokens.standardSpacing
+                    anchors.leftMargin: root.horizontalMode
+                        ? tokens.standardSpacing + 4
+                        : tokens.standardSpacing + tokens.activeMarkerWidth
+                    anchors.rightMargin: root.horizontalMode ? tokens.standardSpacing + 4 : tokens.standardSpacing
                     columns: root.horizontalMode ? 1 : 2
-                    rowSpacing: tokens.compactSpacing
+                    rowSpacing: tokens.standardSpacing
                     columnSpacing: tokens.standardSpacing
                     Kirigami.Icon {
                         source: windowDelegate.resolvedIcon
@@ -282,7 +305,9 @@ Item {
                             ? Kirigami.Units.iconSizes.large
                             : Kirigami.Units.iconSizes.medium
                         Layout.preferredHeight: Layout.preferredWidth
-                        Layout.alignment: root.horizontalMode ? Qt.AlignHCenter : Qt.AlignVCenter
+                        Layout.alignment: root.horizontalMode
+                            ? (Qt.AlignHCenter | Qt.AlignVCenter)
+                            : Qt.AlignVCenter
                         scale: (windowDelegate.index === windowList.currentIndex && !root.reducedMotion) ? 1.08 : 1.0
                         Behavior on scale {
                             enabled: !root.reducedMotion
@@ -294,7 +319,9 @@ Item {
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.alignment: root.horizontalMode ? Qt.AlignHCenter : Qt.AlignVCenter
+                        Layout.alignment: root.horizontalMode
+                            ? (Qt.AlignHCenter | Qt.AlignVCenter)
+                            : Qt.AlignVCenter
                         spacing: 2
                         Text {
                             text: windowDelegate.caption
@@ -316,7 +343,6 @@ Item {
                             Layout.fillWidth: true
                         }
                     }
-                    Item { Layout.fillHeight: true; visible: root.horizontalMode }
                 }
                 Accessible.role: Accessible.ListItem
                 Accessible.name: caption
