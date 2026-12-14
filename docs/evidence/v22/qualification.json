@@ -17,7 +17,7 @@
     {
       "id": "python",
       "status": "passed",
-      "passed": 277,
+      "passed": 278,
       "skipped": 0,
       "failures": 0,
       "errors": 0,
@@ -76,7 +76,7 @@
     {
       "id": "qml-and-dry-run-boundary",
       "status": "passed",
-      "evidence": "qmllint (including io.github.loofiboss.noxforge.applet) plus install.sh, uninstall.sh, install-system.sh, and uninstall-system.sh dry-runs"
+      "evidence": "qmllint (19 QML surfaces including Graphite/Obsidian LockScreen and io.github.loofiboss.noxforge.applet) plus install.sh, uninstall.sh, install-system.sh, and uninstall-system.sh dry-runs"
     }
   ],
   "liveCases": [
