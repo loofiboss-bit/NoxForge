@@ -559,6 +559,10 @@ int NoxForgeStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, c
     case PM_DefaultFrameWidth: return 1;
     case PM_ButtonMargin: return 8;
     case PM_ButtonDefaultIndicator: return 0;
+    case PM_ButtonShiftHorizontal:
+    case PM_ButtonShiftVertical: return 0;
+    case PM_HeaderMargin: return 6;
+    case PM_HeaderMarkSize: return 10;
     case PM_LayoutHorizontalSpacing:
     case PM_LayoutVerticalSpacing: return 8;
     case PM_ScrollBarExtent: return 16;
@@ -707,6 +711,19 @@ QSize NoxForgeStyle::sizeFromContents(ContentsType type, const QStyleOption *opt
     case CT_TabBarTab:
         size.setWidth(size.width() + 10);
         size.setHeight(qMax(size.height(), 32));
+        break;
+    case CT_HeaderSection: {
+        const auto *header = qstyleoption_cast<const QStyleOptionHeader *>(option);
+        const bool hasSort = header && header->sortIndicator != QStyleOptionHeader::None;
+        const int extraW = 12 + (hasSort ? 16 : 0);
+        size.setWidth(qMax(size.width(), contentsSize.width() + extraW));
+        size.setHeight(std::max({size.height(), contentsSize.height() + 10, 28}));
+        break;
+    }
+    case CT_ItemViewItem:
+        // Compensate for SE_ItemViewItemText leading/trailing clearance so auto-sized
+        // columns (e.g. KFileWidget / QTreeView Date & Size) never elide their values.
+        size.setWidth(size.width() + 14);
         break;
     default: break;
     }
@@ -888,12 +905,35 @@ QRect NoxForgeStyle::subElementRect(SubElement element, const QStyleOption *opti
     case SE_SliderLayoutItem:
     case SE_SpinBoxLayoutItem:
         return option->rect;
+    case SE_HeaderArrow: {
+        const auto *header = qstyleoption_cast<const QStyleOptionHeader *>(option);
+        if (!header || header->sortIndicator == QStyleOptionHeader::None) {
+            return QRect();
+        }
+        const int margin = pixelMetric(PM_HeaderMargin, option, widget);
+        const int mark = pixelMetric(PM_HeaderMarkSize, option, widget);
+        const QRect logicalArrow(
+            option->rect.right() - margin - mark + 1,
+            option->rect.top() + (option->rect.height() - mark) / 2,
+            mark,
+            mark);
+        return visualRect(option->direction, option->rect, logicalArrow);
+    }
+    case SE_HeaderLabel: {
+        const auto *header = qstyleoption_cast<const QStyleOptionHeader *>(option);
+        const int margin = pixelMetric(PM_HeaderMargin, option, widget);
+        const bool hasSort = header && header->sortIndicator != QStyleOptionHeader::None;
+        const int mark = hasSort ? (pixelMetric(PM_HeaderMarkSize, option, widget) + margin) : 0;
+        const QRect logicalLabel = option->rect.adjusted(margin, 2, -(margin + mark), -2);
+        return visualRect(option->direction, option->rect, logicalLabel);
+    }
     case SE_ItemViewItemText:
     case SE_ItemViewItemDecoration:
     case SE_ItemViewItemCheckIndicator: {
         QRect r = QCommonStyle::subElementRect(element, option, widget);
         if (!r.isEmpty() && option->rect.width() > 24) {
             constexpr int minLead = 7;
+            constexpr int minTrail = 5;
             if (option->direction == Qt::RightToLeft) {
                 const int leadGap = option->rect.right() - r.right();
                 if (leadGap < minLead) {
@@ -901,6 +941,12 @@ QRect NoxForgeStyle::subElementRect(SubElement element, const QStyleOption *opti
                     r.adjust(0, 0, -shift, 0);
                     if (element != SE_ItemViewItemText) {
                         r.translate(-shift, 0);
+                    }
+                }
+                if (element == SE_ItemViewItemText) {
+                    const int trailGap = r.left() - option->rect.left();
+                    if (trailGap < minTrail && r.width() > (minTrail - trailGap) + 8) {
+                        r.adjust(minTrail - trailGap, 0, 0, 0);
                     }
                 }
             } else {
@@ -911,6 +957,12 @@ QRect NoxForgeStyle::subElementRect(SubElement element, const QStyleOption *opti
                         r.adjust(shift, 0, 0, 0);
                     } else {
                         r.translate(shift, 0);
+                    }
+                }
+                if (element == SE_ItemViewItemText) {
+                    const int trailGap = option->rect.right() - r.right();
+                    if (trailGap < minTrail && r.width() > (minTrail - trailGap) + 8) {
+                        r.adjust(0, 0, -(minTrail - trailGap), 0);
                     }
                 }
             }
@@ -971,7 +1023,7 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
             painter->save();
             painter->setPen(Qt::NoPen);
             painter->setBrush(accent);
-            painter->drawRect(option->rect.left() + 6, option->rect.bottom() - 2,
+            painter->drawRect(option->rect.left() + 6, option->rect.bottom() - 1,
                               qMax(2, option->rect.width() - 12), 2);
             painter->restore();
         }

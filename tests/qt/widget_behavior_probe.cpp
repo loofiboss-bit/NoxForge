@@ -8,8 +8,11 @@
 #include <QStyle>
 #include <QStyleFactory>
 #include <QStyleOption>
+#include <QStyleOptionHeader>
 #include <QStyleOptionSpinBox>
+#include <QStyleOptionToolButton>
 #include <QStyleOptionViewItem>
+#include <QToolButton>
 
 #include <cmath>
 #include <iostream>
@@ -169,6 +172,94 @@ int main(int argc, char *argv[])
     const double bestContrast = std::max(contrastRatio(sampleBg, expectedInk), contrastRatio(sampleBg, altInk));
     if (!require(bestContrast >= 4.5, "Selected item view row must maintain >= 4.5:1 WCAG AA contrast")) {
         return 1;
+    }
+
+    // 5. Regression guard: checked QToolButton must remain strictly centered (0px button shift)
+    if (!require(style->pixelMetric(QStyle::PM_ButtonShiftHorizontal) == 0
+                 && style->pixelMetric(QStyle::PM_ButtonShiftVertical) == 0,
+                 "PM_ButtonShiftHorizontal and PM_ButtonShiftVertical must be 0 for centered checked icons")) {
+        return 1;
+    }
+    {
+        QImage iconImg(16, 16, QImage::Format_ARGB32_Premultiplied);
+        iconImg.fill(QColor(QStringLiteral("#FF00FF")));
+        QStyleOptionToolButton tbOpt;
+        tbOpt.rect = QRect(0, 0, 32, 32);
+        tbOpt.palette = pal;
+        tbOpt.state = QStyle::State_Enabled | QStyle::State_AutoRaise | QStyle::State_On | QStyle::State_Sunken;
+        tbOpt.subControls = QStyle::SC_ToolButton;
+        tbOpt.toolButtonStyle = Qt::ToolButtonIconOnly;
+        tbOpt.iconSize = QSize(16, 16);
+        tbOpt.icon = QIcon(QPixmap::fromImage(iconImg));
+
+        QImage rendered(32, 32, QImage::Format_ARGB32_Premultiplied);
+        rendered.fill(Qt::transparent);
+        QPainter tbPainter(&rendered);
+        style->drawComplexControl(QStyle::CC_ToolButton, &tbOpt, &tbPainter, nullptr);
+        tbPainter.end();
+
+        int minX = 32, maxX = -1, minY = 32, maxY = -1;
+        for (int y = 0; y < 32; ++y) {
+            for (int x = 0; x < 32; ++x) {
+                if (rendered.pixelColor(x, y) == QColor(QStringLiteral("#FF00FF"))) {
+                    minX = std::min(minX, x);
+                    maxX = std::max(maxX, x);
+                    minY = std::min(minY, y);
+                    maxY = std::max(maxY, y);
+                }
+            }
+        }
+        const int leftGap = minX;
+        const int rightGap = 31 - maxX;
+        const int topGap = minY;
+        const int botGap = 31 - maxY;
+        if (!require(maxX >= minX && leftGap == rightGap && topGap == botGap,
+                     "Checked QToolButton icon must be symmetrically centered")) {
+            std::cerr << "Observed gaps L/R/T/B: " << leftGap << "/" << rightGap
+                      << "/" << topGap << "/" << botGap << "\n";
+            return 1;
+        }
+    }
+
+    // 6. Regression guard: CT_ItemViewItem width must prevent SE_ItemViewItemText from eliding date columns
+    {
+        QStyleOptionViewItem dateOpt;
+        dateOpt.font = app.font();
+        dateOpt.fontMetrics = QFontMetrics(dateOpt.font);
+        dateOpt.text = QStringLiteral("2026-12-13 11:52");
+        dateOpt.features = QStyleOptionViewItem::HasDisplay;
+        dateOpt.direction = rtl ? Qt::RightToLeft : Qt::LeftToRight;
+        const int textAdv = dateOpt.fontMetrics.horizontalAdvance(dateOpt.text);
+        const QSize cellSz = style->sizeFromContents(
+            QStyle::CT_ItemViewItem, &dateOpt, QSize(textAdv, dateOpt.fontMetrics.height()), nullptr);
+        dateOpt.rect = QRect(0, 0, cellSz.width(), std::max(24, cellSz.height()));
+        const QRect textRect = style->subElementRect(QStyle::SE_ItemViewItemText, &dateOpt, nullptr);
+        const int focusMargin = 2 * style->pixelMetric(QStyle::PM_FocusFrameHMargin, &dateOpt, nullptr);
+        if (!require(textRect.width() - focusMargin >= textAdv,
+                     "SE_ItemViewItemText must provide enough room for full untruncated date string")) {
+            std::cerr << "advance=" << textAdv << " cellW=" << cellSz.width()
+                      << " textRectW=" << textRect.width() << " focusMargin=" << focusMargin << "\n";
+            return 1;
+        }
+    }
+
+    // 7. Regression guard: QHeaderView label and sort arrow must not overlap and stay vertically centered
+    {
+        QStyleOptionHeader hOpt;
+        hOpt.fontMetrics = QFontMetrics(app.font());
+        hOpt.text = QStringLiteral("Datum");
+        hOpt.sortIndicator = QStyleOptionHeader::SortUp;
+        hOpt.direction = rtl ? Qt::RightToLeft : Qt::LeftToRight;
+        const int hAdv = hOpt.fontMetrics.horizontalAdvance(hOpt.text);
+        const QSize hSz = style->sizeFromContents(
+            QStyle::CT_HeaderSection, &hOpt, QSize(hAdv, hOpt.fontMetrics.height()), nullptr);
+        hOpt.rect = QRect(0, 0, std::max(100, hSz.width()), hSz.height());
+        const QRect lblRect = style->subElementRect(QStyle::SE_HeaderLabel, &hOpt, nullptr);
+        const QRect arrRect = style->subElementRect(QStyle::SE_HeaderArrow, &hOpt, nullptr);
+        if (!require(hSz.height() >= 28 && !lblRect.intersects(arrRect) && arrRect.isValid(),
+                     "Header label and sort arrow must not overlap in LTR or RTL")) {
+            return 1;
+        }
     }
 
     std::cout << "widget_behavior_probe passed (" << variant.toStdString()

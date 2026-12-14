@@ -2049,7 +2049,7 @@
   "src/style/noxforgemotion.cpp": "ac9f7c17bc354198ba6946ce7b9a344ef2fc79206362902c0f34ff788f2c0022",
   "src/style/noxforgemotion.h": "49c3ad46e30469176b71a064aec64923702a002536bb58f2fe46d780a9e66499",
   "src/style/noxforgepalette.h": "7b3ad0b3032ce9b7a2087187b14ec5819f9b5614ea912420f6860d76af49b80e",
-  "src/style/noxforgestyle.cpp": "063972f7ead7a8346e4628a2a8dd80df194ad70524748a55e780ebb5f5c1afd2",
+  "src/style/noxforgestyle.cpp": "705cbf987ea9e70a7d53ebeb9c24ec5c7baec95450bac7961440f004061706c8",
   "src/style/noxforgestyle.h": "5b3606ba69d05554cca3a5b45d82e6f2e4c5559d4bab4357cfb3cb0a146754ce",
   "src/style/noxforgestyleplugin.cpp": "fc975cca83a0c59aa5a12cc1bcedd2d6c7546ddde5a64e0ef486888747faf8ba",
   "src/style/noxforgestyleplugin.json": "0dd81f894bf9d2bc02e0bc01429a7044f3730553b1b44671f5db180576297704",
