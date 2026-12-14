@@ -19,8 +19,8 @@ Item {
     readonly property int outerPad: compositionMode ? Kirigami.Units.gridUnit : tokens.compactSpacing
     readonly property int cardSpacing: tokens.standardSpacing
     readonly property int listPad: tokens.focusWidth + 2
-    readonly property int horizontalCardWidth: Kirigami.Units.gridUnit * 13
-    readonly property int horizontalCardHeight: Kirigami.Units.gridUnit * 8
+    readonly property int horizontalCardWidth: Kirigami.Units.gridUnit * 12
+    readonly property int horizontalCardHeight: Math.round(Kirigami.Units.gridUnit * 6.5)
     readonly property int maxVisibleHorizontalCards: Math.max(
         1,
         Math.floor((Math.round(screenGeometry.width * 0.88) - outerPad * 2 - listPad * 2 + cardSpacing)
@@ -288,16 +288,16 @@ Item {
                     id: delegateContent
                     objectName: "delegateContent"
                     anchors.fill: parent
-                    anchors.topMargin: root.horizontalMode ? tokens.standardSpacing * 2 : tokens.standardSpacing
+                    anchors.topMargin: root.horizontalMode ? tokens.standardSpacing + 2 : tokens.standardSpacing
                     anchors.bottomMargin: root.horizontalMode
-                        ? tokens.standardSpacing * 2 + tokens.activeMarkerWidth
+                        ? tokens.standardSpacing + tokens.activeMarkerWidth + tokens.compactSpacing
                         : tokens.standardSpacing
                     anchors.leftMargin: root.horizontalMode
                         ? tokens.standardSpacing + 4
                         : tokens.standardSpacing + tokens.activeMarkerWidth
                     anchors.rightMargin: root.horizontalMode ? tokens.standardSpacing + 4 : tokens.standardSpacing
                     columns: root.horizontalMode ? 1 : 2
-                    rowSpacing: tokens.standardSpacing
+                    rowSpacing: tokens.compactSpacing + 2
                     columnSpacing: tokens.standardSpacing
                     Kirigami.Icon {
                         source: windowDelegate.resolvedIcon
