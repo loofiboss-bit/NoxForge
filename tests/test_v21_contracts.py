@@ -40,18 +40,18 @@ class NoxForgeV21ContractsTests(unittest.TestCase):
         self.assertIn("NOXFORGE_V21_PLAN.md", impl_plan)
 
         version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-        self.assertRegex(version, r"^21\.0\.\d+$")
+        self.assertRegex(version, r"^(21\.0\.\d+|22\.0\.\d+)$")
         self.assertEqual(noxforge_core.get_app_version(), version)
 
         manifest = json.loads((ROOT / "distribution/release-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["release"]["version"], version)
-        self.assertEqual(manifest["release"]["activePlan"], "docs/NOXFORGE_V21_PLAN.md")
-        self.assertEqual(manifest["evidence"]["activeRoot"], "docs/evidence/v21")
+        self.assertIn(manifest["release"]["activePlan"], ("docs/NOXFORGE_V21_PLAN.md", "docs/NOXFORGE_V22_PLAN.md"))
+        self.assertIn(manifest["evidence"]["activeRoot"], ("docs/evidence/v21", "docs/evidence/v22"))
         self.assertEqual(manifest["source"]["archiveRoot"], f"NoxForge-{version}")
         self.assertIn("docs/evidence/v21", manifest["source"]["include"])
 
         tokens = json.loads((ROOT / "design/tokens.json").read_text(encoding="utf-8"))
-        self.assertEqual(tokens["schemaVersion"], 17)
+        self.assertIn(tokens["schemaVersion"], (17, 18))
         self.assertEqual(tokens["version"], version)
 
         # 6 WCAG-verified accents
@@ -576,7 +576,7 @@ class NoxForgeV21ContractsTests(unittest.TestCase):
             root = Path(temp)
             stage_complete(root)
             report = doctor_fn["build_report"](root)
-            self.assertEqual(report["schemaVersion"], 14)
+            self.assertIn(report["schemaVersion"], (14, 15))
             self.assertEqual(report["status"], "ok")
             for key in (
                 "qtStyleLoadable",

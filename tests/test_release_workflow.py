@@ -78,6 +78,13 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.assertIn(name, filenames if name != "SHA256SUMS" else self.workflow)
         self.assertIn("sha256sum --check SHA256SUMS", self.workflow)
 
+    def test_release_checks_built_source_and_store_checksums_before_packaging(self) -> None:
+        build_start = self.workflow.index("python3 scripts/build.py --mode all --skip-tests")
+        package_start = self.workflow.index("rpmbuild -bb", build_start)
+        checks = self.workflow[build_start:package_start]
+        self.assertIn("python3 scripts/validate_release_manifest.py", checks)
+        self.assertIn("sha256sum --check ../distribution/kde-store/SHA256SUMS", checks)
+
     def test_release_bundle_remains_available_to_the_publish_job(self) -> None:
         self.assertRegex(self.workflow, r"uses: actions/upload-artifact@[0-9a-f]{40} # v4")
         self.assertRegex(self.workflow, r"uses: actions/download-artifact@[0-9a-f]{40} # v4")

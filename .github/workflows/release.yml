@@ -34,8 +34,9 @@ jobs:
     steps:
       - name: Install declared dependencies
         run: >-
-          dnf install -y breeze-icon-theme cmake ffmpeg-free gcc-c++ git
-          glibc-langpack-en google-noto-sans-fonts ImageMagick kf6-kirigami
+          dnf install -y breeze-icon-theme cmake extra-cmake-modules ffmpeg-free
+          gcc-c++ git glibc-langpack-en google-noto-sans-fonts ImageMagick
+          kdecoration-devel kf6-kcoreaddons-devel kf6-kirigami
           kf6-kpackage kwin
           libasan libubsan ninja-build plasma-workspace python3
           python3-defusedxml
@@ -104,6 +105,8 @@ jobs:
         shell: bash
         run: |
           python3 scripts/build.py --mode all --skip-tests
+          python3 scripts/validate_release_manifest.py
+          (cd dist && sha256sum --check ../distribution/kde-store/SHA256SUMS)
           mkdir -p rpmbuild/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS} release
           source_archive=$(python3 - <<'PY'
           import json

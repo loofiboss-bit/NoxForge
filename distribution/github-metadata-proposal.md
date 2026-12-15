@@ -1,14 +1,4 @@
-# GitHub metadata proposal for NoxForge 8
+# GitHub metadata for NoxForge 22
 
-This file is a proposal only; it does not change remote settings.
-
-- **Homepage:** the KDE Store Global Theme page for product `2367662` until
-  the owner creates a dedicated V8 component page.
-- **Description:** `Forge Identity Plasma components for Fedora 44 and Fedora 45 and verified
-  Arch Plasma/KWin 6.8+ with reversible Store, portable, and complete-system
-  editions.`
-- **Topics:** `fedora`, `kde`, `kde-plasma`, `plasma-theme`, `qt6`, `wayland`,
-  `noxforge`, `plasma-style`.
-
-Store copy must state MIT licensing, verified compatibility, separate component
-installation, and the absence of one-click/complete-transaction behavior.
+- **Homepage:** https://store.kde.org/p/2367662/
+- **Description:** NoxForge 22 for KDE Plasma 6.8 and Wayland. Graphite and Obsidian themes, Qt 6 style, and native KDecoration3 for Fedora KDE 44/45 and Arch.

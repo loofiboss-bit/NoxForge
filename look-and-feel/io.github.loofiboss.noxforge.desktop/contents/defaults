@@ -17,8 +17,8 @@ name=io.github.loofiboss.noxforge.desktop
 cursorTheme=NoxForge-Cursors
 
 [kwinrc][org.kde.kdecoration2]
-library=org.kde.kwin.aurorae
-theme=__aurorae__svg__io.github.loofiboss.noxforge.desktop
+library=io.github.loofiboss.noxforge
+theme=NoxForge
 
 [kwinrc][TabBox]
 LayoutName=io.github.loofiboss.noxforge.desktop

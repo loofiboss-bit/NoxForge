@@ -40,13 +40,13 @@ class NoxForgeV19ContractsTests(unittest.TestCase):
 
         manifest = json.loads((ROOT / "distribution/release-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["release"]["version"], version)
-        self.assertIn(manifest["release"]["activePlan"], ("docs/NOXFORGE_V19_PLAN.md", "docs/NOXFORGE_V20_PLAN.md", "docs/NOXFORGE_V21_PLAN.md"))
+        self.assertIn(manifest["release"]["activePlan"], ("docs/NOXFORGE_V19_PLAN.md", "docs/NOXFORGE_V20_PLAN.md", "docs/NOXFORGE_V21_PLAN.md", "docs/NOXFORGE_V22_PLAN.md"))
         self.assertEqual(manifest["compatibility"]["arch"]["plasma"], ">=6.8")
-        self.assertIn(manifest["evidence"]["activeRoot"], ("docs/evidence/v19", "docs/evidence/v20", "docs/evidence/v21"))
+        self.assertIn(manifest["evidence"]["activeRoot"], ("docs/evidence/v19", "docs/evidence/v20", "docs/evidence/v21", "docs/evidence/v22"))
         self.assertIn("union", manifest["source"]["include"])
 
         tokens = json.loads((ROOT / "design/tokens.json").read_text(encoding="utf-8"))
-        self.assertIn(tokens["schemaVersion"], (15, 16, 17))
+        self.assertIn(tokens["schemaVersion"], (15, 16, 17, 18))
         self.assertEqual(tokens["version"], version)
         self.assertIn("union", tokens)
         self.assertEqual(tokens["union"]["engineVersion"], "6.8")
@@ -66,7 +66,7 @@ class NoxForgeV19ContractsTests(unittest.TestCase):
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             self.assertEqual(meta["input-type"], "css")
             self.assertEqual(meta["input-version"], 1)
-            self.assertRegex(meta["version"], r"^(19\.0\.0|20\.0\.0|21\.0\.\d+)$")
+            self.assertRegex(meta["version"], r"^(19\.0\.0|20\.0\.0|21\.0\.\d+|22\.0\.\d+)$")
             self.assertEqual(meta["license"], "MIT")
 
             vars_css = (style_dir / "contents/css/variables.css").read_text(encoding="utf-8")
@@ -175,7 +175,7 @@ class NoxForgeV19ContractsTests(unittest.TestCase):
             root = Path(temp)
             stage_complete(root)
             report = doctor_fn["build_report"](root)
-            self.assertIn(report["schemaVersion"], (12, 13, 14))
+            self.assertIn(report["schemaVersion"], (12, 13, 14, 15))
             self.assertEqual(report["status"], "ok")
             self.assertIn("unionStyleStatus", report)
             self.assertIn("waylandCompositor", report)
@@ -285,9 +285,11 @@ class NoxForgeV19ContractsTests(unittest.TestCase):
 
     def test_union_css_transitions_and_forge_notch(self) -> None:
         for style_id in ("noxforge", "noxforge-obsidian"):
-            css = (ROOT / f"union/styles/{style_id}/contents/css/style.css").read_text(encoding="utf-8")
+            css_dir = ROOT / f"union/styles/{style_id}/contents/css"
+            css = "\n".join(p.read_text(encoding="utf-8") for p in sorted(css_dir.glob("*.css")))
             self.assertIn("border-bottom: var(--forge-notch-size) solid var(--highlight-color);", css)
-            self.assertIn("transition: background-color 140ms ease", css)
+            self.assertNotIn("transition:", css)
+            self.assertNotIn("border-radius: 50%", css)
             self.assertIn("scrollbar {", css)
             self.assertIn("& > handle {", css)
             self.assertIn("tooltip {", css)

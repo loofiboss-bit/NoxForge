@@ -69,25 +69,82 @@ def _assert_safe_tree(root: Path) -> None:
             raise ValueError(f"unsafe package path: {relative}")
 
 
-def _rewrite_edition_defaults(root: Path, manifest: dict, edition: str) -> None:
+def _rewrite_edition_defaults(root: Path, manifest: dict, edition: str, *, obsidian: bool = False) -> None:
     defaults = root / "contents/defaults"
-    if defaults.is_file():
-        try:
-            widget_style = manifest["editions"][edition]["widgetStyle"]
-        except (KeyError, TypeError) as error:
-            raise ValueError(f"edition {edition!r} has no widgetStyle contract") from error
-        if widget_style not in {"Breeze", "NoxForge"}:
-            raise ValueError(f"unsupported widgetStyle for {edition}: {widget_style}")
-        text = defaults.read_text(encoding="utf-8")
-        lines = text.splitlines()
-        replaced = False
-        for index, line in enumerate(lines):
-            if line.startswith("widgetStyle="):
-                lines[index] = f"widgetStyle={widget_style}"
-                replaced = True
-        if not replaced:
-            lines.append(f"widgetStyle={widget_style}")
-        defaults.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    if not defaults.is_file():
+        return
+    try:
+        edition_cfg = manifest["editions"][edition]
+        widget_style = edition_cfg["widgetStyle"]
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"edition {edition!r} has no widgetStyle contract") from error
+    if widget_style not in {"Breeze", "NoxForge"}:
+        raise ValueError(f"unsupported widgetStyle for {edition}: {widget_style}")
+    deco_cfg = edition_cfg.get("windowDecoration", {})
+    deco_library = deco_cfg.get("library")
+    deco_theme = deco_cfg.get("themeObsidian" if obsidian else "theme")
+
+    # Parse into ordered (header | None, body_lines) sections to rewrite keys inside their owning INI group.
+    sections: list[tuple[str | None, list[str]]] = []
+    current_header: str | None = None
+    current_lines: list[str] = []
+    for line in defaults.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if current_header is not None or current_lines:
+                sections.append((current_header, current_lines))
+            current_header = stripped
+            current_lines = []
+        else:
+            current_lines.append(line)
+    if current_header is not None or current_lines:
+        sections.append((current_header, current_lines))
+
+    def _upsert_section_keys(header: str, updates: dict[str, str]) -> None:
+        if not updates:
+            return
+        for idx, (sec_header, body) in enumerate(sections):
+            if sec_header != header:
+                continue
+            seen: set[str] = set()
+            new_body: list[str] = []
+            for entry in body:
+                replaced_key = None
+                for key, val in updates.items():
+                    if entry.startswith(f"{key}="):
+                        new_body.append(f"{key}={val}")
+                        seen.add(key)
+                        replaced_key = key
+                        break
+                if replaced_key is None:
+                    new_body.append(entry)
+            missing = [f"{k}={v}" for k, v in updates.items() if k not in seen]
+            if missing:
+                insert_at = len(new_body)
+                while insert_at > 0 and new_body[insert_at - 1].strip() == "":
+                    insert_at -= 1
+                new_body[insert_at:insert_at] = missing
+            sections[idx] = (sec_header, new_body)
+            return
+        if sections and sections[-1][1] and sections[-1][1][-1].strip() != "":
+            sections[-1][1].append("")
+        sections.append((header, [f"{k}={v}" for k, v in updates.items()]))
+
+    _upsert_section_keys("[kdeglobals][KDE]", {"widgetStyle": widget_style})
+    deco_updates: dict[str, str] = {}
+    if deco_library:
+        deco_updates["library"] = str(deco_library)
+    if deco_theme:
+        deco_updates["theme"] = str(deco_theme)
+    if deco_updates:
+        _upsert_section_keys("[kwinrc][org.kde.kdecoration2]", deco_updates)
+
+    rendered: list[str] = []
+    for sec_header, body in sections:
+        if sec_header is not None:
+            rendered.append(sec_header)
+        rendered.extend(body)
+    defaults.write_text("\n".join(rendered) + "\n", encoding="utf-8", newline="\n")
 
 
 def _wallpaper_variant(source: Path, destination: Path, wallpaper_id: str, display_name: str) -> None:
@@ -123,10 +180,10 @@ def assemble_package(package: str, staging: Path, manifest: dict, *, edition: st
     }[package]
     if package == "global-theme":
         _copy_tree(ROOT / "look-and-feel/io.github.loofiboss.noxforge.desktop", staging)
-        _rewrite_edition_defaults(staging, manifest, edition)
+        _rewrite_edition_defaults(staging, manifest, edition, obsidian=False)
     elif package == "global-theme-obsidian":
         _copy_tree(ROOT / "look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop", staging)
-        _rewrite_edition_defaults(staging, manifest, edition)
+        _rewrite_edition_defaults(staging, manifest, edition, obsidian=True)
     elif package == "plasma-style":
         _copy_tree(ROOT / "plasma/desktoptheme/io.github.loofiboss.noxforge.desktop", staging)
     elif package == "plasma-style-obsidian":
@@ -243,6 +300,13 @@ def build_all(output_dir: Path, manifest: dict) -> list[tuple[Path, str]]:
         shutil.copy2(ROOT / "tools/control_center.py", cc)
         core = root / "bin/noxforge_core.py"
         shutil.copy2(ROOT / "tools/noxforge_core.py", core)
+        lib_dst = root / "bin/noxforge_lib"
+        shutil.copytree(
+            ROOT / "tools/noxforge_lib",
+            lib_dst,
+            symlinks=False,
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        )
         component_root = root / "components"
         for package in PACKAGE_KEYS:
             with tempfile.TemporaryDirectory(prefix=f"noxforge-portable-{package}-") as package_name:

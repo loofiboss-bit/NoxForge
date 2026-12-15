@@ -52,10 +52,16 @@ jobs:
         run: pytest -q
 
   release-gate:
-    name: Fedora 44 release gate
+    name: Fedora ${{ matrix.fedora }} release gate
     needs: preflight
     runs-on: ubuntu-24.04
-    container: fedora:44
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora:
+          - "44"
+          - "45"
+    container: fedora:${{ matrix.fedora }}
     timeout-minutes: 30
     steps:
       - name: Install declared dependencies
@@ -63,13 +69,17 @@ jobs:
           dnf install -y
           breeze-icon-theme
           cmake
+          extra-cmake-modules
           ffmpeg-free
           gcc-c++
           git
           glibc-langpack-en
           google-noto-sans-fonts
           ImageMagick
+          kdecoration-devel
+          kf6-kcoreaddons-devel
           kf6-kirigami
+          kf6-kpackage
           libasan
           libubsan
           ninja-build

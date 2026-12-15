@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <sys/stat.h>
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QDateTime>
@@ -303,14 +304,35 @@ void NoxForgeStyle::refreshConfigCache() const
         QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals"));
     const QFileInfo info(path);
     const bool exists = !path.isEmpty() && info.exists();
-    const QDateTime mtime = exists ? info.lastModified() : QDateTime();
-    const QDateTime ctime = exists ? info.metadataChangeTime() : QDateTime();
-    const qint64 sz = exists ? info.size() : -1;
+    qint64 inode = 0;
+    qint64 mtimeSec = 0;
+    qint64 mtimeNsec = 0;
+    qint64 ctimeSec = 0;
+    qint64 ctimeNsec = 0;
+    qint64 sz = -1;
+    if (exists) {
+        struct stat st {};
+        if (::stat(QFile::encodeName(path).constData(), &st) == 0) {
+            inode = static_cast<qint64>(st.st_ino);
+            mtimeSec = static_cast<qint64>(st.st_mtim.tv_sec);
+            mtimeNsec = static_cast<qint64>(st.st_mtim.tv_nsec);
+            ctimeSec = static_cast<qint64>(st.st_ctim.tv_sec);
+            ctimeNsec = static_cast<qint64>(st.st_ctim.tv_nsec);
+            sz = static_cast<qint64>(st.st_size);
+        } else {
+            mtimeSec = info.lastModified().toMSecsSinceEpoch();
+            ctimeSec = info.metadataChangeTime().toMSecsSinceEpoch();
+            sz = info.size();
+        }
+    }
 
     if (!m_configDirty
         && path == m_cachedConfigPath
-        && mtime == m_cachedConfigMtime
-        && ctime == m_cachedConfigCtime
+        && inode == m_cachedConfigInode
+        && mtimeSec == m_cachedConfigMtimeSec
+        && mtimeNsec == m_cachedConfigMtimeNsec
+        && ctimeSec == m_cachedConfigCtimeSec
+        && ctimeNsec == m_cachedConfigCtimeNsec
         && sz == m_cachedConfigSize) {
         return;
     }
@@ -334,42 +356,79 @@ void NoxForgeStyle::refreshConfigCache() const
     }
 
     m_cachedConfigPath = path;
-    m_cachedConfigMtime = mtime;
-    m_cachedConfigCtime = ctime;
+    m_cachedConfigInode = inode;
+    m_cachedConfigMtimeSec = mtimeSec;
+    m_cachedConfigMtimeNsec = mtimeNsec;
+    m_cachedConfigCtimeSec = ctimeSec;
+    m_cachedConfigCtimeNsec = ctimeNsec;
     m_cachedConfigSize = sz;
     m_configDirty = false;
     m_cachedScheme.clear();
     m_cachedAccent = QColor();
+    m_cachedMotionScale = 1.0;
+    m_cachedHasSingleClick = false;
+    m_cachedSingleClick = false;
 
     if (!exists) {
         return;
     }
 
+    auto parseColorVariant = [](const QVariant &val) -> QColor {
+        if (!val.isValid()) {
+            return {};
+        }
+        if (val.metaType().id() != QMetaType::QStringList) {
+            const QString s = val.toString().trimmed();
+            if (s.startsWith(QLatin1Char('#'))) {
+                const QColor c(s);
+                return c.isValid() ? c : QColor();
+            }
+        }
+        QStringList parts;
+        if (val.metaType().id() == QMetaType::QStringList) {
+            parts = val.toStringList();
+        } else {
+            const QString accentStr = val.toString().trimmed();
+            if (!accentStr.isEmpty()) {
+                parts = accentStr.split(QLatin1Char(','));
+            }
+        }
+        if (parts.size() >= 3) {
+            bool okR = false, okG = false, okB = false;
+            const int r = parts[0].trimmed().toInt(&okR);
+            const int g = parts[1].trimmed().toInt(&okG);
+            const int b = parts[2].trimmed().toInt(&okB);
+            if (okR && okG && okB
+                && r >= 0 && r <= 255
+                && g >= 0 && g <= 255
+                && b >= 0 && b <= 255) {
+                return QColor(r, g, b);
+            }
+        }
+        return {};
+    };
+
     QSettings settings(path, QSettings::IniFormat);
     settings.beginGroup(QStringLiteral("General"));
     m_cachedScheme = settings.value(QStringLiteral("ColorScheme")).toString();
-    const QVariant accentVal = settings.value(QStringLiteral("AccentColor"));
-    QStringList parts;
-    if (accentVal.metaType().id() == QMetaType::QStringList) {
-        parts = accentVal.toStringList();
-    } else {
-        const QString accentStr = accentVal.toString().trimmed();
-        if (!accentStr.isEmpty()) {
-            parts = accentStr.split(QLatin1Char(','));
-        }
+    m_cachedAccent = parseColorVariant(settings.value(QStringLiteral("AccentColor")));
+    settings.endGroup();
+
+    if (!m_cachedAccent.isValid()) {
+        settings.beginGroup(QStringLiteral("Colors:Selection"));
+        m_cachedAccent = parseColorVariant(settings.value(QStringLiteral("DecorationFocus")));
+        settings.endGroup();
     }
-    if (parts.size() >= 3) {
-        bool okR = false, okG = false, okB = false;
-        const int r = parts[0].trimmed().toInt(&okR);
-        const int g = parts[1].trimmed().toInt(&okG);
-        const int b = parts[2].trimmed().toInt(&okB);
-        if (okR && okG && okB
-            && r >= 0 && r <= 255
-            && g >= 0 && g <= 255
-            && b >= 0 && b <= 255) {
-            m_cachedAccent = QColor(r, g, b);
-        }
+
+    settings.beginGroup(QStringLiteral("KDE"));
+    bool validAnim = false;
+    const qreal factor = settings.value(QStringLiteral("AnimationDurationFactor"), 1.0).toDouble(&validAnim);
+    m_cachedMotionScale = validAnim ? qBound(0.0, factor, 4.0) : 1.0;
+    if (settings.contains(QStringLiteral("SingleClick"))) {
+        m_cachedHasSingleClick = true;
+        m_cachedSingleClick = settings.value(QStringLiteral("SingleClick")).toBool();
     }
+    settings.endGroup();
 }
 
 bool NoxForgeStyle::isObsidianConfig() const
@@ -484,16 +543,8 @@ void NoxForgeStyle::unpolish(QWidget *widget)
 qreal NoxForgeStyle::motionScale(const QWidget *widget) const
 {
     Q_UNUSED(widget)
-    const QString path = QStandardPaths::locate(
-        QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals"));
-    if (path.isEmpty())
-        return 1.0;
-    QSettings settings(path, QSettings::IniFormat);
-    settings.beginGroup(QStringLiteral("KDE"));
-    bool valid = false;
-    const qreal factor = settings.value(
-        QStringLiteral("AnimationDurationFactor"), 1.0).toDouble(&valid);
-    return valid ? qBound(0.0, factor, 4.0) : 1.0;
+    refreshConfigCache();
+    return m_cachedMotionScale;
 }
 
 qreal NoxForgeStyle::motionValue(
@@ -508,6 +559,10 @@ int NoxForgeStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, c
     case PM_DefaultFrameWidth: return 1;
     case PM_ButtonMargin: return 8;
     case PM_ButtonDefaultIndicator: return 0;
+    case PM_ButtonShiftHorizontal:
+    case PM_ButtonShiftVertical: return 0;
+    case PM_HeaderMargin: return 6;
+    case PM_HeaderMarkSize: return 10;
     case PM_LayoutHorizontalSpacing:
     case PM_LayoutVerticalSpacing: return 8;
     case PM_ScrollBarExtent: return 16;
@@ -545,13 +600,9 @@ int NoxForgeStyle::styleHint(StyleHint hint, const QStyleOption *option,
     case SH_Menu_MouseTracking:
         return 1;
     case SH_ItemView_ActivateItemOnSingleClick: {
-        const QString path = QStandardPaths::locate(
-            QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals"));
-        if (!path.isEmpty()) {
-            QSettings settings(path, QSettings::IniFormat);
-            settings.beginGroup(QStringLiteral("KDE"));
-            if (settings.contains(QStringLiteral("SingleClick")))
-                return settings.value(QStringLiteral("SingleClick")).toBool();
+        refreshConfigCache();
+        if (m_cachedHasSingleClick) {
+            return m_cachedSingleClick ? 1 : 0;
         }
         return QCommonStyle::styleHint(hint, option, widget, returnData);
     }
@@ -660,6 +711,19 @@ QSize NoxForgeStyle::sizeFromContents(ContentsType type, const QStyleOption *opt
     case CT_TabBarTab:
         size.setWidth(size.width() + 10);
         size.setHeight(qMax(size.height(), 32));
+        break;
+    case CT_HeaderSection: {
+        const auto *header = qstyleoption_cast<const QStyleOptionHeader *>(option);
+        const bool hasSort = header && header->sortIndicator != QStyleOptionHeader::None;
+        const int extraW = 12 + (hasSort ? 16 : 0);
+        size.setWidth(qMax(size.width(), contentsSize.width() + extraW));
+        size.setHeight(std::max({size.height(), contentsSize.height() + 10, 28}));
+        break;
+    }
+    case CT_ItemViewItem:
+        // Compensate for SE_ItemViewItemText leading/trailing clearance so auto-sized
+        // columns (e.g. KFileWidget / QTreeView Date & Size) never elide their values.
+        size.setWidth(size.width() + 14);
         break;
     default: break;
     }
@@ -841,12 +905,35 @@ QRect NoxForgeStyle::subElementRect(SubElement element, const QStyleOption *opti
     case SE_SliderLayoutItem:
     case SE_SpinBoxLayoutItem:
         return option->rect;
+    case SE_HeaderArrow: {
+        const auto *header = qstyleoption_cast<const QStyleOptionHeader *>(option);
+        if (!header || header->sortIndicator == QStyleOptionHeader::None) {
+            return QRect();
+        }
+        const int margin = pixelMetric(PM_HeaderMargin, option, widget);
+        const int mark = pixelMetric(PM_HeaderMarkSize, option, widget);
+        const QRect logicalArrow(
+            option->rect.right() - margin - mark + 1,
+            option->rect.top() + (option->rect.height() - mark) / 2,
+            mark,
+            mark);
+        return visualRect(option->direction, option->rect, logicalArrow);
+    }
+    case SE_HeaderLabel: {
+        const auto *header = qstyleoption_cast<const QStyleOptionHeader *>(option);
+        const int margin = pixelMetric(PM_HeaderMargin, option, widget);
+        const bool hasSort = header && header->sortIndicator != QStyleOptionHeader::None;
+        const int mark = hasSort ? (pixelMetric(PM_HeaderMarkSize, option, widget) + margin) : 0;
+        const QRect logicalLabel = option->rect.adjusted(margin, 2, -(margin + mark), -2);
+        return visualRect(option->direction, option->rect, logicalLabel);
+    }
     case SE_ItemViewItemText:
     case SE_ItemViewItemDecoration:
     case SE_ItemViewItemCheckIndicator: {
         QRect r = QCommonStyle::subElementRect(element, option, widget);
         if (!r.isEmpty() && option->rect.width() > 24) {
             constexpr int minLead = 7;
+            constexpr int minTrail = 5;
             if (option->direction == Qt::RightToLeft) {
                 const int leadGap = option->rect.right() - r.right();
                 if (leadGap < minLead) {
@@ -854,6 +941,12 @@ QRect NoxForgeStyle::subElementRect(SubElement element, const QStyleOption *opti
                     r.adjust(0, 0, -shift, 0);
                     if (element != SE_ItemViewItemText) {
                         r.translate(-shift, 0);
+                    }
+                }
+                if (element == SE_ItemViewItemText) {
+                    const int trailGap = r.left() - option->rect.left();
+                    if (trailGap < minTrail && r.width() > (minTrail - trailGap) + 8) {
+                        r.adjust(minTrail - trailGap, 0, 0, 0);
                     }
                 }
             } else {
@@ -864,6 +957,12 @@ QRect NoxForgeStyle::subElementRect(SubElement element, const QStyleOption *opti
                         r.adjust(shift, 0, 0, 0);
                     } else {
                         r.translate(shift, 0);
+                    }
+                }
+                if (element == SE_ItemViewItemText) {
+                    const int trailGap = option->rect.right() - r.right();
+                    if (trailGap < minTrail && r.width() > (minTrail - trailGap) + 8) {
+                        r.adjust(0, 0, -(minTrail - trailGap), 0);
                     }
                 }
             }
@@ -924,7 +1023,7 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
             painter->save();
             painter->setPen(Qt::NoPen);
             painter->setBrush(accent);
-            painter->drawRect(option->rect.left() + 6, option->rect.bottom() - 2,
+            painter->drawRect(option->rect.left() + 6, option->rect.bottom() - 1,
                               qMax(2, option->rect.width() - 12), 2);
             painter->restore();
         }

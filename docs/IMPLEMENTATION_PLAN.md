@@ -1,33 +1,31 @@
 # NoxForge Implementation Plan
 
-This file is the canonical scope and release-gate index. The v21 release contract is
-[`NOXFORGE_V21_PLAN.md`](NOXFORGE_V21_PLAN.md); the machine-readable companion is
+This file is the canonical scope and release-gate index. The v22 release contract is
+[`NOXFORGE_V22_PLAN.md`](NOXFORGE_V22_PLAN.md); the machine-readable companion is
 [`distribution/release-manifest.json`](../distribution/release-manifest.json).
 
 ## Current release scope
 
-NoxForge 21.0.6 is a maintenance candidate on top of v21.0.5. The patch
-qualifies native Qt menus and compact Dolphin status text, makes portable
-package ownership safe across upgrades and removal, and fixes concurrent
-Control Center operations and Fastfetch restore. Follow
-[`MANUAL_TESTING.md`](MANUAL_TESTING.md) for the patch acceptance cases.
-
-NoxForge 21.0.0 Duotone Visual Craft, Aurorae v2, Live Control Core & Ecosystem v4
-delivers optical `32x32`/`48x48`/`64x64` Duotone Surface iconography (`places/`,
-`mimetypes/`, ~52 curated `apps/` icons), 6-Accent Forge Matrix (`crimson` and
-`ice`), Plasma 6 Wayland `cursors_scalable/` + 4x anti-aliased Xcursors, PNG24
-accent-adaptive & KDE Dynamic wallpapers (`16:10`/`32:9`), Tactile Forge Audio v2,
-Aurorae v2 (`Shadow=true`, maximized frames, live accent-rail sync), Plasma SVG
-Forge Notch chamfer fix + rich `notes`/`clock`/`calendar`/`glowbar` widgets,
-Look-and-Feel `Osd.qml` & `SystemDialog.qml`, complete C++20 Qt 6 `libnoxforge6.so`
-with `QFileSystemWatcher` & expanded `NoxForgeMotion`, modular Union CSS,
-differentiated GTK3/GTK4/Libadwaita, async Control Center v6 (Named Presets,
-Wallpaper Accent Extractor, Live Surface Preview), live hot-reload `noxforge-ctl`,
-Ecosystem v4 (25 tools incl. Fastfetch v2, deep Neovim/VS Code/Zen/Vesktop,
-`bat`, `delta`, `fzf`, `eza`, `wofi`), Tokens Schema 17, and Doctor Schema 14.
-Host installation and active desktop mutation remain non-applying by default.
+NoxForge 22.0.0 Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality builds on
+the `v21.0.6` baseline across Fedora 44/45 and Arch KDE Plasma/KWin `6.8.4+` /
+Qt `6.11–6.12+` (Wayland). V22 delivers a native C++20 `KDecoration3` window
+decoration plugin (`org.kde.kdecoration3/io.github.loofiboss.noxforge.so`) as the
+complete-system default (with automatic edition rewrite to Aurorae v2 for Portable
+and KDE Store editions), full 16-module + RTL Plasma 6.8.4 Union Style Engine
+parity (`noxforge{,-obsidian}{,-rtl}` + vector masks), an opt-in pure Qt 6
+Plasma 6 Panel-Plasmoid (`io.github.loofiboss.noxforge.applet` with zero
+`plasma5support` dependency), modularized Python packages (`scripts/noxforge_gen/`,
+`scripts/noxforge_checks/`, `tools/noxforge_lib/`), Control Center v7, safe opt-in
+`noxforge-ctl repair [--dry-run]`, strictly read-only `noxforge-doctor` Schema 15,
+hardened 25-tool Ecosystem v4 atomic backup/restore & 6-accent parity, Tokens
+Schema 18, and expanded C++/Qt/CSS/KF6Svg Zero-Hotfix QA gates. Host installation
+and active desktop mutation remain non-applying by default.
 
 ## Historical release evidence
+
+- [`NOXFORGE_V21_PLAN.md`](NOXFORGE_V21_PLAN.md) records the completed 21.0.0–21.0.6
+  Duotone Visual Craft, Aurorae v2, Live Control Core, Ecosystem v4, and Qt/Dolphin
+  maintenance scope.
 
 - [`NOXFORGE_V20_PLAN.md`](NOXFORGE_V20_PLAN.md) records the completed 20.0.0
   Kinetic Iconography, Multi-Level Status Engine & Ecosystem v3 scope.

@@ -31,18 +31,23 @@ def main() -> int:
             check=True,
             stdout=subprocess.DEVNULL,
         )
+        targets = [
+            "noxforge_style",
+            "noxforge_style_probe",
+            "noxforge_widget_behavior_probe",
+            "noxforge_motion_probe",
+            "noxforge_motion_qualification_probe",
+            "noxforge_accessibility_probe",
+            "noxforge_applet_plugin",
+            "noxforge_applet_backend_probe",
+        ]
+        regex = "style-plugin-discovery|widget-behavior-graphite-100|motion-controller-lifecycle|motion-qualification-500-cycles|accessibility-platform-preference|applet-backend-probe"
+        cache_text = (build / "CMakeCache.txt").read_text(encoding="utf-8", errors="ignore")
+        if "KDecoration3_DIR:PATH=" in cache_text and "KDecoration3_DIR:PATH=KDecoration3_DIR-NOTFOUND" not in cache_text:
+            targets.extend(("noxforge_decoration", "noxforge_kdecoration3_probe"))
+            regex += "|kdecoration3-plugin-and-config"
         subprocess.run(
-            [
-                "cmake",
-                "--build",
-                str(build),
-                "--target",
-                "noxforge_style",
-                "noxforge_style_probe",
-                "noxforge_motion_probe",
-                "noxforge_motion_qualification_probe",
-                "noxforge_accessibility_probe",
-            ],
+            ["cmake", "--build", str(build), "--target", *targets],
             cwd=ROOT,
             check=True,
             stdout=subprocess.DEVNULL,
@@ -59,7 +64,7 @@ def main() -> int:
                 str(build),
                 "--output-on-failure",
                 "-R",
-                "style-plugin-discovery|motion-controller-lifecycle|motion-qualification-500-cycles|accessibility-platform-preference",
+                regex,
             ],
             cwd=ROOT,
             env=environment,

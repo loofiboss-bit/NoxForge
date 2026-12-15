@@ -37,7 +37,7 @@ class NoxForgeV18ContractsTests(unittest.TestCase):
         self.assertTrue(version >= "18.0.0")
 
         tokens = json.loads((ROOT / "design/tokens.json").read_text(encoding="utf-8"))
-        self.assertIn(tokens["schemaVersion"], (14, 15, 16, 17))
+        self.assertIn(tokens["schemaVersion"], (14, 15, 16, 17, 18))
         self.assertEqual(tokens["version"], version)
         self.assertIn("gtk", tokens)
         self.assertTrue(tokens["gtk"]["dynamicCssVariables"])
@@ -297,6 +297,9 @@ class NoxForgeV18ContractsTests(unittest.TestCase):
     def test_doctor_schema_11_and_packaging_parity(self) -> None:
         doctor = ROOT / "tools/noxforge-doctor"
         with tempfile.TemporaryDirectory(prefix="noxforge-v18-doctor-") as temp:
+            core_dst = Path(temp) / "usr/share/noxforge/noxforge_core.py"
+            core_dst.parent.mkdir(parents=True, exist_ok=True)
+            core_dst.write_text("# staged core\n", encoding="utf-8")
             result = subprocess.run(
                 [sys.executable, str(doctor), "--root", temp, "--json"],
                 capture_output=True,
@@ -305,7 +308,7 @@ class NoxForgeV18ContractsTests(unittest.TestCase):
                 cwd=ROOT,
             )
         report = json.loads(result.stdout)
-        self.assertIn(report["schemaVersion"], (11, 12, 13, 14))
+        self.assertIn(report["schemaVersion"], (11, 12, 13, 14, 15))
         self.assertEqual(report["noxforgeCoreStatus"], "ok")
         self.assertEqual(report["gtkChainStatus"]["status"], "ok")
         self.assertTrue(report["ecosystemState"]["reversible"])

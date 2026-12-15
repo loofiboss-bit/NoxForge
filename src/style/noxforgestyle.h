@@ -62,9 +62,15 @@ private:
     mutable QFileSystemWatcher m_configWatcher;
     mutable bool m_configDirty = true;
     mutable QString m_cachedConfigPath;
-    mutable QDateTime m_cachedConfigMtime;
-    mutable QDateTime m_cachedConfigCtime;
+    mutable qint64 m_cachedConfigInode = 0;
+    mutable qint64 m_cachedConfigMtimeSec = 0;
+    mutable qint64 m_cachedConfigMtimeNsec = 0;
+    mutable qint64 m_cachedConfigCtimeSec = 0;
+    mutable qint64 m_cachedConfigCtimeNsec = 0;
     mutable qint64 m_cachedConfigSize = -1;
     mutable QString m_cachedScheme;
     mutable QColor m_cachedAccent;
+    mutable qreal m_cachedMotionScale = 1.0;
+    mutable bool m_cachedHasSingleClick = false;
+    mutable bool m_cachedSingleClick = false;
 };

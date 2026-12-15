@@ -65,6 +65,10 @@ while IFS= read -r installed_path || [[ -n "${installed_path}" ]]; do
     case "${installed_path}" in
         /usr/lib/qt6/plugins/styles/libnoxforge6.so|\
         /usr/lib64/qt6/plugins/styles/libnoxforge6.so|\
+        /usr/lib/qt6/plugins/org.kde.kdecoration3/io.github.loofiboss.noxforge.so|\
+        /usr/lib64/qt6/plugins/org.kde.kdecoration3/io.github.loofiboss.noxforge.so|\
+        /usr/lib/qt6/qml/io/github/loofiboss/noxforge/applet/*|\
+        /usr/lib64/qt6/qml/io/github/loofiboss/noxforge/applet/*|\
         /usr/share/color-schemes/NoxForgeDark.colors|\
         /usr/share/color-schemes/NoxForgeObsidian.colors|\
         /usr/share/konsole/NoxForge.colorscheme|\
@@ -79,9 +83,12 @@ while IFS= read -r installed_path || [[ -n "${installed_path}" ]]; do
         /usr/share/noxforge/apps/*|\
         /usr/share/noxforge/fastfetch/*|\
         /usr/share/union/styles/noxforge/*|\
+        /usr/share/union/styles/noxforge-rtl/*|\
         /usr/share/union/styles/noxforge-obsidian/*|\
+        /usr/share/union/styles/noxforge-obsidian-rtl/*|\
         /usr/share/plasma/desktoptheme/io.github.loofiboss.noxforge.desktop/*|\
         /usr/share/plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop/*|\
+        /usr/share/plasma/plasmoids/io.github.loofiboss.noxforge.applet/*|\
         /usr/share/aurorae/themes/io.github.loofiboss.noxforge.desktop/*|\
         /usr/share/aurorae/themes/io.github.loofiboss.noxforge.obsidian.desktop/*|\
         /usr/share/icons/NoxForge/*|\
@@ -102,6 +109,7 @@ while IFS= read -r installed_path || [[ -n "${installed_path}" ]]; do
         /usr/bin/noxforge-opacity|\
         /usr/bin/noxforge-ctl|\
         /usr/share/noxforge/noxforge_core.py|\
+        /usr/share/noxforge/noxforge_lib/*|\
         /usr/share/noxforge/opacity_gui.py|\
         /usr/share/noxforge/control_center.py|\
         /usr/share/applications/io.github.loofiboss.noxforge.opacity.desktop|\

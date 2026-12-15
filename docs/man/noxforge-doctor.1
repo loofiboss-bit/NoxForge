@@ -1,4 +1,4 @@
-.TH NOXFORGE-DOCTOR 1 "October 2026" "NoxForge 21.0.6" "User Commands"
+.TH NOXFORGE-DOCTOR 1 "October 2026" "NoxForge 22.0.0" "User Commands"
 .SH NAME
 noxforge-doctor \- inspect a NoxForge installation without changing it
 .SH SYNOPSIS
@@ -18,11 +18,15 @@ In default inspection mode, it does not write files, clear caches, restart servi
 display managers, or request privileges. When \-\-apply\-sync is invoked, it writes user
 desktop configuration entries to align the active palette.
 .PP
-JSON schema 14 extends
+JSON schema 15 extends
 .B edition
 and
 .B loginSurface
 objects alongside
+.B kdecoration3Status ,
+.B unionStyleCoverage ,
+.B plasmoidStatus ,
+.B remediations ,
 .B unionStyleStatus ,
 .B waylandCompositor ,
 .B iconLevelMatrix ,
@@ -32,9 +36,11 @@ objects alongside
 .B flatpakIconAccess ,
 and
 .B dayNightTimerStatus
-diagnostics for KDE Plasma 6.8. \fBiconLevelMatrix\fR audits the 10%/20%/25% multi-level SVG ladders
+diagnostics for KDE Plasma 6.8.4. \fBiconLevelMatrix\fR audits the 10%/20%/25% multi-level SVG ladders
 (battery, Wi-Fi, signal, brightness, microphone, volume) and optical icon density, while
-version extraction strictly parses real headers without blind fallback. An installed SDDM theme is not
+version extraction strictly parses real headers without blind fallback. \fBremediations\fR emits
+structured repair hints consumable by \fBnoxforge-ctl repair\fR while keeping \fBnoxforge-doctor\fR
+strictly read-only by default. An installed SDDM theme is not
 reported as active when Plasma Login Manager is active. Unselected optional
 login assets do not make the installation incomplete. Doctor also discovers
 GTK 3/4 themes, KSyntaxHighlighting themes, Ecosystem v4 assets across 25 tools (including

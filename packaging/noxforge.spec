@@ -1,4 +1,4 @@
-%global upstream_version 21.0.6
+%global upstream_version 22.0.0
 %global use_source_date_epoch_as_buildtime 1
 %global _buildhost fedora
 %undefine _unique_build_ids
@@ -6,16 +6,19 @@
 %global debug_package %{nil}
 
 Name:           noxforge
-Version:        21.0.6
+Version:        22.0.0
 Release:        1%{?dist}
-Summary:        Ecosystem and app parity KDE Plasma components
+Summary:        Native KDE Plasma 6.8 theme suite, KDecoration3 engine, and Qt 6 style
 
 License:        MIT
 URL:            https://github.com/loofiboss-bit/NoxForge
 Source0:        %{url}/releases/download/v%{upstream_version}/noxforge-%{upstream_version}-source.tar.xz
 
 BuildRequires:  cmake >= 3.24
+BuildRequires:  extra-cmake-modules
 BuildRequires:  gcc-c++
+BuildRequires:  kdecoration-devel
+BuildRequires:  kf6-kcoreaddons-devel
 BuildRequires:  kf6-kirigami
 BuildRequires:  ninja-build
 BuildRequires:  qt6-qtbase-devel >= 6.7
@@ -29,14 +32,17 @@ Requires:       breeze-icon-theme
 Recommends:     python3-pyside6
 Recommends:     plasma-union
 %description
-NoxForge Ecosystem & App Parity is an MIT-licensed collection of separately
-installable KDE Plasma components for Fedora KDE. The package contains a Plasma
-Look-and-Feel package, Plasma Style, color scheme, Aurorae decoration, KWin
-switcher, icons, cursors, sounds, three wallpaper variants, the native Qt 6
-style plugin, and an SDDM compatibility theme. Fedora 44 and 45 Plasma Login
-Manager uses its standard wallpaper integration and does not support
-third-party greeter QML. Store and portable editions use Breeze app controls;
-this system package provides the optional native style integration. Package
+NoxForge is an MIT-licensed native KDE Plasma 6.8 theme suite and component
+collection for Fedora KDE. The package contains dual Graphite and Obsidian OLED
+Look-and-Feel packages, Plasma Styles, color schemes, a native C++20
+KDecoration3 window decoration plugin with Aurorae v2 fallback, 16-module plus
+RTL Plasma 6.8 Union CSS styles, an opt-in Plasma 6 Panel-Plasmoid, KWin
+switchers, icons, Wayland scalable cursors, sounds, five wallpaper variants,
+the native Qt 6 style plugin, and SDDM compatibility themes. Fedora 44 and 45
+Plasma Login Manager uses its standard wallpaper integration and does not
+support third-party greeter QML. Store and portable editions use Breeze app
+controls and Aurorae v2 decorations; this system package provides the optional
+native Qt 6 style, KDecoration3 engine, and Panel-Plasmoid backend. Package
 installation does not apply a theme, configure a login surface, or switch
 display managers.
 
@@ -44,7 +50,7 @@ display managers.
 %autosetup -n NoxForge-%{upstream_version}
 
 %build
-%cmake -GNinja -DCMAKE_BUILD_TYPE=Release
+%cmake -GNinja -DCMAKE_BUILD_TYPE=Release -DNOXFORGE_BUILD_KDECORATION=ON
 %cmake_build
 
 %install
@@ -63,6 +69,8 @@ display managers.
 %{_mandir}/man1/noxforge-opacity.1*
 %{_mandir}/man1/noxforge-ctl.1*
 %{_qt6_plugindir}/styles/libnoxforge6.so
+%{_qt6_plugindir}/org.kde.kdecoration3/io.github.loofiboss.noxforge.so
+%{_qt6_qmldir}/io/github/loofiboss/noxforge/applet/
 %{_datadir}/applications/io.github.loofiboss.noxforge.opacity.desktop
 %{_datadir}/applications/io.github.loofiboss.noxforge.controlcenter.desktop
 %{_datadir}/icons/hicolor/scalable/apps/io.github.loofiboss.noxforge.opacity.svg
@@ -72,6 +80,7 @@ display managers.
 %{_datadir}/noxforge/VERSION
 %{_datadir}/noxforge/release-manifest.json
 %{_datadir}/noxforge/noxforge_core.py
+%{_datadir}/noxforge/noxforge_lib/
 %{_datadir}/noxforge/opacity_gui.py
 %{_datadir}/noxforge/control_center.py
 %{_datadir}/color-schemes/NoxForgeDark.colors
@@ -88,9 +97,12 @@ display managers.
 %{_datadir}/noxforge/apps/
 %{_datadir}/noxforge/fastfetch/
 %{_datadir}/union/styles/noxforge/
+%{_datadir}/union/styles/noxforge-rtl/
 %{_datadir}/union/styles/noxforge-obsidian/
+%{_datadir}/union/styles/noxforge-obsidian-rtl/
 %{_datadir}/plasma/desktoptheme/io.github.loofiboss.noxforge.desktop/
 %{_datadir}/plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop/
+%{_datadir}/plasma/plasmoids/io.github.loofiboss.noxforge.applet/
 %{_datadir}/aurorae/themes/io.github.loofiboss.noxforge.desktop/
 %{_datadir}/aurorae/themes/io.github.loofiboss.noxforge.obsidian.desktop/
 %{_datadir}/icons/NoxForge/
@@ -109,6 +121,14 @@ display managers.
 %{_datadir}/sddm/themes/NoxForgeObsidian/
 
 %changelog
+* Sun Dec 13 2026 NoxForge Contributors <noxforge@users.noreply.github.com> - 22.0.0-1
+- Release v22.0.0 Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality
+- Add native C++20 KDecoration3 window decoration plugin (org.kde.kdecoration3/io.github.loofiboss.noxforge.so) with live noxforgerc/kdeglobals reactivity and automatic Aurorae v2 rewrite for Portable/Store editions
+- Expand Plasma 6.8.4 Union Style Engine to full 16-module CSS parity, generated SVG vector masks, and hidden RTL variants (noxforge-rtl, noxforge-obsidian-rtl)
+- Add opt-in Plasma 6 Panel-Plasmoid (io.github.loofiboss.noxforge.applet) backed by a pure Qt 6 C++ QML backend module (libnoxforgeappletplugin.so)
+- Modularize Python generator, validator, and tooling packages (scripts/noxforge_gen, scripts/noxforge_checks, tools/noxforge_lib)
+- Upgrade noxforge-doctor to Schema 15 (strictly read-only with structured remediations), noxforge-ctl (decoration, applet, safe repair), Control Center v7, Ecosystem v4 6-accent atomic propagation, and Zero-Hotfix C++/Qt6 regression probes
+
 * Sun Nov 29 2026 NoxForge Contributors <noxforge@users.noreply.github.com> - 21.0.6-1
 - Restore native Qt menu hover and compact Dolphin status text
 - Preserve portable ownership and Fastfetch originals across upgrades

@@ -1,10 +1,17 @@
 # Manual qualification
 
 Capture evidence for each release candidate. The current versioned record is
-under `docs/evidence/v21/`, with the visual index at `media/manifest.json`.
-Record automated results in the [qualification summary](evidence/v21/automated-gate.md).
+under `docs/evidence/v22/`, with the visual index at `media/manifest.json`.
+Record automated results in the [qualification summary](evidence/v22/automated-gate.md).
 Offscreen, generated, and composited material is never
 reported as live evidence.
+
+## 22.0.0 Native Plasma 6.8.4 / Qt 6.12 Craft cases
+
+- **Native KDecoration3**: In an isolated Fedora 45 Plasma/KWin `6.8.4+` Wayland session, inspect floating, maximized, tiled, and inactive windows across Graphite (`NoxForge`) and Obsidian (`NoxForgeObsidian`) at `100%`, `125%`, `150%`, and `200%` + RTL. Verify `1 px` razor border, top-left (or RTL top-right) `4 px` Forge Notch chamfer, active `16×2 px` accent rail vanishing on inactive windows, flush maximized/tiled edges, and instant live updates from `noxforge-ctl decoration` / `accent`.
+- **Plasma 6.8.4 Union 16-module + RTL**: Enable `noxforge-ctl union --enable` and inspect System Settings, Dolphin, Discover, and Kirigami dialogs in LTR and RTL; confirm visual parity with `libnoxforge6.so`.
+- **Opt-in Panel-Plasmoid**: Manually add *NoxForge Quick Control* in Plasma Edit Mode; test Graphite/Obsidian toggle, 6-accent swatches, opacity presets, KDecoration3/Union toggles, Doctor status refresh, and Control Center launch with zero shell errors.
+- **Safe `noxforge-ctl repair`**: Intentionally break a user GTK `@import` line and desynchronize a surface; verify `noxforge-doctor --json` remains read-only and emits structured `remediations`, `noxforge-ctl repair --dry-run` previews exact actions, and Control Center v7 1-Click Safe Repair restores cleanly with `.noxforge.bak` backups.
 
 ## 21.0.6 maintenance cases
 

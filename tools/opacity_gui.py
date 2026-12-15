@@ -31,6 +31,7 @@ else:
             apply_opacity,
             clear_cache_and_reload,
             get_status,
+            save_opacity_preferences,
         )
     except ImportError:
         # Fallback to local import if run from tools or system data directory
@@ -61,6 +62,7 @@ else:
         apply_opacity = mod.apply_opacity
         clear_cache_and_reload = mod.clear_cache_and_reload
         get_status = mod.get_status
+        save_opacity_preferences = mod.save_opacity_preferences
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -337,13 +339,13 @@ class PreviewCanvasWidget(QtWidgets.QWidget):
             tb_rect = QtCore.QRect(win_x, win_y, win_w, tb_h)
             draw_frosted_surface(tb_rect, titlebar_col)
 
-            # Forge Notch (4px corner cut top-left)
+            # Forge Notch subtle top-left hairline bevel (matches KDecoration3 v22 clean chrome)
             acc_col = QtGui.QColor(self.accent_hex)
-            painter.fillRect(QtCore.QRect(win_x, win_y, 4, 1), QtGui.QColor("#4B606A"))
-            painter.fillRect(QtCore.QRect(win_x + 6, win_y, 20, 2), acc_col)  # Active accent rail
+            painter.setPen(QtGui.QPen(QtGui.QColor(75, 96, 106, 175), 1))
+            painter.drawLine(win_x, win_y + 4, win_x + 4, win_y)
 
             # Titlebar Top Edge Highlight
-            painter.fillRect(QtCore.QRect(win_x + 4, win_y, win_w - 4, 1), QtGui.QColor(75, 96, 106, 160))
+            painter.fillRect(QtCore.QRect(win_x + 4, win_y, win_w - 4, 1), QtGui.QColor(75, 96, 106, 150))
 
             # Titlebar Text
             painter.setPen(QtGui.QColor("#E8F0F2"))
@@ -582,13 +584,16 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         # Palette Variant Switcher
         var_group = QtWidgets.QGroupBox("Palette Target")
         var_layout = QtWidgets.QHBoxLayout(var_group)
+        var_layout.setSpacing(10)
         self.radio_graphite = QtWidgets.QRadioButton("Graphite")
         self.radio_obsidian = QtWidgets.QRadioButton("Obsidian OLED")
-        self.radio_all = QtWidgets.QRadioButton("Both (Synchronized)")
+        self.radio_all = QtWidgets.QRadioButton("Both (Synced)")
+        self.radio_all.setToolTip("Apply transparency changes to both Graphite and Obsidian OLED")
         self.radio_all.setChecked(True)
         var_layout.addWidget(self.radio_all)
         var_layout.addWidget(self.radio_graphite)
         var_layout.addWidget(self.radio_obsidian)
+        var_layout.addStretch()
         self.radio_graphite.toggled.connect(self._on_variant_changed)
         self.radio_obsidian.toggled.connect(self._on_variant_changed)
         self.radio_all.toggled.connect(self._on_variant_changed)
@@ -599,8 +604,16 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         preset_layout = QtWidgets.QVBoxLayout(preset_group)
         preset_layout.setSpacing(6)
 
+        compact_preset_labels = {
+            "solid": "Solid OLED (98%) — Deep black, minimal light bleed",
+            "original": "Original Default (94%) — Factory standard NoxForge",
+            "frost": "Balanced Frost (78%) — Recommended with KWin Blur",
+            "glass": "Deep Glass (60%) — Clear frosted wallpaper glow",
+            "ultra": "Ultra Translucent (40%) — High transparency look",
+        }
         for p_key, p_desc in PRESET_DESCRIPTIONS.items():
-            btn = QtWidgets.QPushButton(p_desc)
+            btn = QtWidgets.QPushButton(compact_preset_labels.get(p_key, p_desc))
+            btn.setToolTip(p_desc)
             btn.setProperty("class", "presetBtn")
             btn.clicked.connect(lambda checked=False, k=p_key: self._on_preset_clicked(k))
             preset_layout.addWidget(btn)
@@ -622,7 +635,7 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
             row.setContentsMargins(0, 0, 0, 0)
             row.setSpacing(8)
             lbl = QtWidgets.QLabel(label_text)
-            lbl.setFixedWidth(130)
+            lbl.setFixedWidth(116)
             slider = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal)
             slider.setAccessibleName(label_text.replace(":", "").strip())
             slider.setRange(10, 100)
@@ -630,6 +643,7 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
             slider.setMinimumHeight(24)
             val_lbl = QtWidgets.QLabel(f"{default_val}%")
             val_lbl.setFixedWidth(40)
+            val_lbl.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
             val_lbl.setStyleSheet(f"font-weight: 700; color: {self.active_accent_hex};")
             self.slider_value_labels.append(val_lbl)
             slider.valueChanged.connect(lambda v: val_lbl.setText(f"{v}%"))
@@ -674,24 +688,29 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
 
         scroll_layout.addWidget(slider_group)
 
-        # Blur Tips Banner
+        # Blur Tips Banner (stacked cleanly so left scroll pane never overflows horizontally)
         blur_tip = QtWidgets.QFrame()
         blur_tip.setObjectName("tipBanner")
-        blur_layout = QtWidgets.QHBoxLayout(blur_tip)
-        blur_layout.setContentsMargins(10, 6, 10, 6)
+        blur_layout = QtWidgets.QVBoxLayout(blur_tip)
+        blur_layout.setContentsMargins(10, 8, 10, 8)
+        blur_layout.setSpacing(6)
         tip_text = QtWidgets.QLabel("Tip: Enable <b>Blur</b> in KDE Desktop Effects for frosted glass depth.")
+        tip_text.setWordWrap(True)
         tip_text.setStyleSheet("font-size: 11px; color: #A6B4B9;")
-        btn_effects = QtWidgets.QPushButton("KDE Effects...")
+        blur_btn_row = QtWidgets.QHBoxLayout()
+        blur_btn_row.setSpacing(8)
+        btn_effects = QtWidgets.QPushButton("KDE Effects…")
         btn_effects.setStyleSheet("font-size: 11px; padding: 4px 10px;")
         btn_effects.clicked.connect(self._open_kde_effects)
-        btn_restart = QtWidgets.QPushButton("Restart Shell...")
+        btn_restart = QtWidgets.QPushButton("Restart Shell…")
         btn_restart.setStyleSheet("font-size: 11px; padding: 4px 10px;")
         btn_restart.setToolTip("Restart the Plasma desktop shell session safely")
         btn_restart.clicked.connect(self._restart_plasma_shell)
+        blur_btn_row.addWidget(btn_effects)
+        blur_btn_row.addWidget(btn_restart)
+        blur_btn_row.addStretch()
         blur_layout.addWidget(tip_text)
-        blur_layout.addStretch()
-        blur_layout.addWidget(btn_effects)
-        blur_layout.addWidget(btn_restart)
+        blur_layout.addLayout(blur_btn_row)
         scroll_layout.addWidget(blur_tip)
 
         scroll_layout.addStretch()
@@ -761,16 +780,16 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         right_layout.addLayout(preview_header)
         right_layout.addWidget(self.preview_canvas)
 
-        # Assemble Panels
-        main_layout.addWidget(left_panel, 1)
-        main_layout.addWidget(right_widget, 1)
+        # Assemble Panels (give controls slightly wider room for comfortable sliders + presets)
+        main_layout.addWidget(left_panel, 11)
+        main_layout.addWidget(right_widget, 10)
 
         # Global Shortcuts (parented to central widget so they stay active when embedded in Control Center)
         for seq, slot in (
             ("Ctrl+S", self._on_apply_clicked),
             ("Ctrl+Return", self._on_apply_clicked),
             ("Ctrl+R", self._on_reset_clicked),
-            ("Escape", self.close),
+            ("Escape", lambda: self.close() if central.window() is self else None),
         ):
             sc = QtGui.QShortcut(QtGui.QKeySequence(seq), central)
             sc.setContext(QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -1014,7 +1033,20 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
             self.status_lbl.setText(f"[dry-run] Would update {count} file(s). No files written.")
             self.status_lbl.setStyleSheet("font-size: 12px; color: #22D3EE; padding-top: 4px; font-weight: 600;")
         else:
-            self.status_lbl.setText(f"Successfully applied {self.slider_panel.value()}% opacity to {count} file(s)!")
+            panel_val = self.slider_panel.value()
+            matched_preset = next(
+                (
+                    ("default" if key == "original" else key)
+                    for key, vals in PRESETS.items()
+                    if round(vals["panel"] * 100) == panel_val
+                ),
+                "custom",
+            )
+            try:
+                save_opacity_preferences(matched_preset, panel_val, dry_run=False)
+            except Exception:
+                pass
+            self.status_lbl.setText(f"Successfully applied {panel_val}% opacity to {count} file(s)!")
             self.status_lbl.setStyleSheet("font-size: 12px; color: #A3FF47; padding-top: 4px; font-weight: 600;")
 
     def _on_apply_error(self, err_msg: str) -> None:
@@ -1032,6 +1064,8 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
                 return
             except OSError:
                 continue
+        self.status_lbl.setText("Could not launch KDE Desktop Effects (systemsettings / kcmshell6 not found).")
+        self.status_lbl.setStyleSheet("font-size: 12px; color: #FBBF24; padding-top: 4px;")
 
 
 def main(argv: list[str] | None = None) -> int:

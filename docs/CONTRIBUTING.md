@@ -1,6 +1,6 @@
 # Contributing to NoxForge
 
-NoxForge 20.0 targets Fedora KDE 44/45 and Arch Plasma/KWin 6.8+, Qt 6.11 and Wayland,
+NoxForge 22.0.0 targets Fedora KDE 44/45 and Arch with Plasma/KWin 6.8+, Qt 6.11/6.12, and Wayland,
 with Graphite and Obsidian desktop surfaces plus GTK, syntax, editor, and
 terminal parity assets.
 Keep changes focused, preserve the Forge Identity design authority in `DESIGN.md`, and
@@ -13,7 +13,8 @@ On Fedora 44:
 ```bash
 sudo dnf install cmake ffmpeg-free gcc-c++ git ImageMagick ninja-build \
   google-noto-sans-fonts libasan libubsan python3 qt6-qtbase-devel \
-  qt6-qtdeclarative-devel \
+  qt6-qtdeclarative-devel extra-cmake-modules kdecoration-devel kf6-kcoreaddons-devel \
+  kf6-kirigami kwin plasma-workspace breeze-icon-theme python3-defusedxml \
   rpm-build rpmlint xz kf6-kpackage
 ```
 
@@ -38,6 +39,6 @@ The release gate never applies NoxForge, changes KDE settings, restarts Plasma,
 or publishes artifacts. Live desktop checks belong in an isolated Fedora KDE
 test session and must follow `docs/MANUAL_TESTING.md`.
 
-V20 Arch build/live qualification and pacman lifecycle remain pending. Record
-exact Qt, Plasma, KWin, OS and session versions with each test result;
-historical evidence does not qualify V20.
+Record exact Qt, Plasma, KWin, OS, and session versions with each result.
+Use the [current qualification procedures](MANUAL_TESTING.md) for physical
+login, mixed displays, and Arch live upgrade or rollback.

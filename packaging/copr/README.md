@@ -6,10 +6,10 @@ The authenticated COPR owner is `loofitheboss` and the release project is
 Create or configure the project:
 
 ```bash
-copr-cli modify noxforge \
+copr-cli modify loofitheboss/noxforge \
   --chroot fedora-44-x86_64 \
   --chroot fedora-45-x86_64 \
-  --description "NoxForge Forge Identity components for Fedora KDE" \
+  --description "NoxForge native KDE Plasma 6.8 theme suite, KDecoration3 engine, and Qt 6 style for Fedora KDE" \
   --instructions "Enable the repository, install noxforge, then select NoxForge explicitly in System Settings."
 
 # Configure buildroot packages required for CTest execution during %check

@@ -1,5 +1,24 @@
 # Changelog
 
+## 22.0.0 — Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality
+
+- **Native C++20 KDecoration3 Window Decoration Plugin (`src/decoration/`)**:
+  - Shipped native `org.kde.kdecoration3/io.github.loofiboss.noxforge.so` sharing canonical `src/style/noxforgepalette.h` tokens across Graphite (`NoxForge`) and Obsidian OLED (`NoxForgeObsidian`).
+  - Renders pixel-aligned `1 px` borders, top `edgeHighlight`, a `1 px` Forge Notch on active floating windows, and an opt-in `16×2 px` active accent rail, flush maximized/tiled edges, neutral `KDecoration3::DecorationShadow`, and `1.7 px` vector titlebar buttons with reduced-motion-safe transitions.
+  - Watches `~/.config/noxforgerc` and `kdeglobals` via `QFileSystemWatcher` for live reload without paint-loop polling or extra KCM binaries.
+  - Promoted to complete-system (RPM/Arch) Look-and-Feel default while `scripts/build_store_packages.py` automatically rewrites Portable and KDE Store archives to Breeze + Aurorae v2.
+- **Plasma 6.8.4 Union Style Engine 16-Module & RTL Parity (`union/styles/`)**:
+  - Expanded `noxforge` and `noxforge-obsidian` to all 16 modular Plasma 6.8.4 CSS files (`global.css`, `application.css`, `delegate.css`, `widgets.css` added; `style.css` converted to pure `@import` hub), plus deterministic `contents/images/{checkmark,indeterminate,radio}.svg` vector glyph masks and dedicated hidden RTL variants (`noxforge-rtl`, `noxforge-obsidian-rtl`).
+- **Pure Plasma 6 / Qt 6 Panel-Plasmoid (`src/applet/`, `plasma/plasmoids/`)**:
+  - Added opt-in `io.github.loofiboss.noxforge.applet` panel/tray quick-switcher backed by a pure Qt 6 C++ QML module (`Qt6::Core` + `Qt6::Qml`, strict allowlisted arg-list `QProcess`, `QFileSystemWatcher`, zero `plasma5support` dependency, zero raw hex literals in QML).
+- **Modular Python Core, Control Center v7, Safe `noxforge-ctl repair` & Doctor Schema 15**:
+  - Decomposed Python monoliths into `scripts/noxforge_gen/`, `scripts/noxforge_checks/`, and `tools/noxforge_lib/` (including modular `gui_tabs/`) while preserving 100% backwards-compatible CLI/script entrypoints.
+  - Added `noxforge-ctl decoration`, `noxforge-ctl applet`, and safe opt-in `noxforge-ctl repair [--dry-run]` with `.noxforge.bak` preservation, Control Center v7 KDecoration3/Plasmoid/1-click safe repair controls, strictly read-only `noxforge-doctor` **Schema 15** (`kdecoration3Status`, `unionStyleCoverage`, `plasmoidStatus`, `remediations`), and hardened atomic 6-accent propagation across all 25 Ecosystem v4 tools.
+- **Zero-Hotfix QA Suite & Tokens Schema 18**:
+  - Upgraded `design/tokens.json` to **Schema 18** (`kdecoration3`, `unionV2`, `plasmoid`) and added C++ offscreen probes (`kdecoration3_probe`, `applet_backend_probe`, `widget_behavior_probe`), GTK 3/4 + Plasma 6.8.4 Union CSS linters, and `KF6Svg`/`.svgz` parity guards.
+
+- **Desktop polish**: Centered checked Qt tool-button icons, kept tree-view headers and dates visible, and tightened horizontal Alt+Tab cards around their captions.
+
 ## 21.0.6
 
 - Restore native Qt menu hover and submenu navigation in Dolphin and other

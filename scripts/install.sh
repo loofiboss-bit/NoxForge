@@ -66,7 +66,9 @@ if [[ "${has_bundle}" == true ]]; then
     add_component "components/apps" "noxforge/apps"
     add_component "components/fastfetch" "noxforge/fastfetch"
     add_component "components/union/styles/noxforge" "union/styles/noxforge"
+    add_component "components/union/styles/noxforge-rtl" "union/styles/noxforge-rtl"
     add_component "components/union/styles/noxforge-obsidian" "union/styles/noxforge-obsidian"
+    add_component "components/union/styles/noxforge-obsidian-rtl" "union/styles/noxforge-obsidian-rtl"
     add_component "components/kwin-switcher-obsidian" "kwin/tabbox/io.github.loofiboss.noxforge.obsidian.desktop"
 else
     add_component "color-schemes/NoxForgeDark.colors" "color-schemes/NoxForgeDark.colors"
@@ -86,7 +88,9 @@ else
     add_component "apps" "noxforge/apps"
     add_component "tools/fastfetch" "noxforge/fastfetch"
     add_component "union/styles/noxforge" "union/styles/noxforge"
+    add_component "union/styles/noxforge-rtl" "union/styles/noxforge-rtl"
     add_component "union/styles/noxforge-obsidian" "union/styles/noxforge-obsidian"
+    add_component "union/styles/noxforge-obsidian-rtl" "union/styles/noxforge-obsidian-rtl"
     add_component "plasma/desktoptheme/io.github.loofiboss.noxforge.desktop" "plasma/desktoptheme/io.github.loofiboss.noxforge.desktop"
     add_component "plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop" "plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop"
     add_component "aurorae/io.github.loofiboss.noxforge.desktop" "aurorae/themes/io.github.loofiboss.noxforge.desktop"
@@ -213,6 +217,40 @@ for index in "${!source_paths[@]}"; do
     copy_into_stage "${portable_root}/${source_paths[index]}" "${target_paths[index]}"
 done
 
+# When installing directly from a source checkout (without pre-built portable bundles),
+# rewrite staged Look-and-Feel defaults to the portable Breeze + Aurorae contract.
+rewrite_portable_defaults() {
+    local file="$1"
+    local aurorae_theme="$2"
+    [[ -f "${file}" ]] || return 0
+    local tmp_out="${file}.portable.tmp"
+    awk -v deco_theme="${aurorae_theme}" '
+        /^widgetStyle=NoxForge$/ {
+            print "widgetStyle=Breeze"
+            next
+        }
+        /^library=io\.github\.loofiboss\.noxforge$/ {
+            print "library=org.kde.kwin.aurorae"
+            next
+        }
+        /^theme=NoxForge(Obsidian)?$/ {
+            print "theme=" deco_theme
+            next
+        }
+        { print }
+    ' "${file}" > "${tmp_out}"
+    mv -f -- "${tmp_out}" "${file}"
+    chmod 0644 -- "${file}"
+}
+if [[ "${has_bundle}" != true ]]; then
+    rewrite_portable_defaults \
+        "${payload}/plasma/look-and-feel/io.github.loofiboss.noxforge.desktop/contents/defaults" \
+        "__aurorae__svg__io.github.loofiboss.noxforge.desktop"
+    rewrite_portable_defaults \
+        "${payload}/plasma/look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop/contents/defaults" \
+        "__aurorae__svg__io.github.loofiboss.noxforge.obsidian.desktop"
+fi
+
 mkdir -p "${payload}/noxforge/bin"
 if [[ -f "${portable_root}/manifest.json" ]]; then
     install -m 0644 "${portable_root}/manifest.json" "${payload}/noxforge/manifest.json"
@@ -252,6 +290,12 @@ elif [[ -f "${source_root}/tools/noxforge_core.py" ]]; then
     install -m 0755 "${source_root}/tools/noxforge_core.py" "${payload}/noxforge/bin/noxforge_core.py"
     install -m 0644 "${source_root}/tools/noxforge_core.py" "${payload}/noxforge/noxforge_core.py"
 fi
+if [[ -d "${portable_root}/bin/noxforge_lib" ]]; then
+    copy_into_stage "${portable_root}/bin/noxforge_lib" "noxforge/noxforge_lib"
+elif [[ -d "${source_root}/tools/noxforge_lib" ]]; then
+    copy_into_stage "${source_root}/tools/noxforge_lib" "noxforge/noxforge_lib"
+fi
+find "${payload}/noxforge/noxforge_lib" \( -name '__pycache__' -o -name '*.pyc' \) -exec rm -rf {} + 2>/dev/null || true
 find "${payload}" -type f -printf '%P\0' | LC_ALL=C sort -z > "${stage}/files"
 mapfile -d '' -t payload_files < "${stage}/files"
 declare -A previous_owned=() candidate_owned=()

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
+#include <QtGlobal>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
 #include <QAccessibilityHints>
+#endif
 #include <QApplication>
 #include <QFont>
 #include <QGuiApplication>
@@ -12,23 +15,27 @@
 int main(int argc, char **argv)
 {
     QApplication application(argc, argv);
+    QString preferenceName = QStringLiteral("NoPreference");
+    bool highContrastExposed = false;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
     const QAccessibilityHints *accessibility =
         QGuiApplication::styleHints()->accessibility();
     if (!accessibility)
         return 1;
 
     const Qt::ContrastPreference preference = accessibility->contrastPreference();
-    QString preferenceName;
     switch (preference) {
     case Qt::ContrastPreference::NoPreference:
         preferenceName = QStringLiteral("NoPreference");
         break;
     case Qt::ContrastPreference::HighContrast:
         preferenceName = QStringLiteral("HighContrast");
+        highContrastExposed = true;
         break;
     default:
         return 2;
     }
+#endif
 
     if (!application.style()
         || application.style()->objectName().compare(
@@ -39,8 +46,7 @@ int main(int argc, char **argv)
 
     const QJsonObject report{
         {QStringLiteral("contrastPreference"), preferenceName},
-        {QStringLiteral("highContrastExposed"),
-         preference == Qt::ContrastPreference::HighContrast},
+        {QStringLiteral("highContrastExposed"), highContrastExposed},
         {QStringLiteral("platform"), QGuiApplication::platformName()},
         {QStringLiteral("style"), application.style()->objectName()},
         {QStringLiteral("systemFont"), application.font().family()},

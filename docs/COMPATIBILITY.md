@@ -1,7 +1,7 @@
-# NoxForge 21 compatibility
+# NoxForge 22 compatibility
 
 The intended compatibility target is Fedora 44 and Fedora 45 KDE and the target Arch
-Plasma/KWin 6.8+ and Qt 6.11 family on Wayland. The project makes no X11,
+Plasma/KWin 6.8+ (qualified on 6.8.4) and Qt 6.11–6.12+ family on Wayland. The project makes no X11,
 Plasma 6.0, Debian, Ubuntu, openSUSE, Nix, Flatpak, or AppImage claim.
 
 ## System package roots
@@ -26,7 +26,9 @@ Plasma 6.0, Debian, Ubuntu, openSUSE, Nix, Flatpak, or AppImage claim.
 | Starship prompts | `/usr/share/noxforge/terminals/starship/` |
 | Fastfetch configuration template | `/usr/share/noxforge/fastfetch/` |
 | System Monitor page preset | `/usr/share/noxforge/apps/systemmonitor/noxforge-telemetry.page` |
-| Union CSS styles (Plasma 6.8) | `/usr/share/union/styles/noxforge{,-obsidian}/` |
+| Union CSS styles (Plasma 6.8.4) | `/usr/share/union/styles/noxforge{,-obsidian}{,-rtl}/` |
+| Panel-Plasmoid (opt-in) | `/usr/share/plasma/plasmoids/io.github.loofiboss.noxforge.applet/` |
+| Panel-Plasmoid Qt 6 QML backend | `/usr/lib{,64}/qt6/qml/io/github/loofiboss/noxforge/applet/` |
 | Firefox CSS | `/usr/share/noxforge/browsers/firefox/` |
 | Aurorae | `/usr/share/aurorae/themes/io.github.loofiboss.noxforge.desktop/` |
 | Obsidian Aurorae | `/usr/share/aurorae/themes/io.github.loofiboss.noxforge.obsidian.desktop/` |
@@ -37,23 +39,26 @@ Plasma 6.0, Debian, Ubuntu, openSUSE, Nix, Flatpak, or AppImage claim.
 | Sounds | `/usr/share/sounds/NoxForge/` |
 | Wallpapers | `/usr/share/wallpapers/NoxForge{,-Quiet,-Ultrawide,-Obsidian,-Obsidian-Ultrawide}/` |
 | Qt style plugin | `/usr/lib{,64}/qt6/plugins/styles/libnoxforge6.so` |
+| Native KDecoration3 plugin | `/usr/lib{,64}/qt6/plugins/org.kde.kdecoration3/io.github.loofiboss.noxforge.so` |
 | PLM wallpaper asset | `/usr/share/wallpapers/NoxForge-Quiet/` |
 | SDDM compatibility theme | `/usr/share/sddm/themes/NoxForge/` |
 | Obsidian SDDM compatibility theme | `/usr/share/sddm/themes/NoxForgeObsidian/` |
 | Control Center desktop launcher | `/usr/share/applications/io.github.loofiboss.noxforge.controlcenter.desktop` |
 | Control Center helper script | `/usr/share/noxforge/control_center.py` |
+| Modular runtime library | `/usr/share/noxforge/noxforge_lib/` |
 | Control CLI tool | `/usr/bin/noxforge-ctl` |
 | Opacity CLI & GUI | `/usr/bin/noxforge-opacity` |
 | Doctor | `/usr/bin/noxforge-doctor` |
 
-Store and portable packages use Breeze application controls and install
-components separately. The complete-system edition adds the native Qt style;
-the doctor reports a portable installation as `ok` without Qt or login-manager
-integration.
+Store and portable packages use Breeze application controls and Aurorae v2 window
+decorations and install components separately. The complete-system edition adds the
+native Qt 6 style, native C++ KDecoration3 window decoration, and opt-in Plasma 6
+Panel-Plasmoid; the doctor reports a portable installation as `ok` without native C++
+plugins or login-manager integration.
 
 ## Login managers
 
-Fedora 44 defaults to Plasma Login Manager. NoxForge supports PLM only through
+Fedora 44 and 45 default to Plasma Login Manager. NoxForge supports PLM only through
 its standard wallpaper surface; arbitrary PLM QML themes are not supported.
 NoxForge Quiet is the recommended asset, but it is never selected automatically.
 The packaged SDDM theme supports upgraded Fedora systems that still use SDDM.
@@ -70,10 +75,9 @@ KPackage metadata is at the Global Theme and Plasma Style archive roots, and
 all packages reject symlinks. Installation, upgrade, and removal do not apply
 NoxForge, edit KDE/PLM/SDDM configuration, or switch display managers.
 
-The v21 release candidate is documented in the
-[v21 release plan](NOXFORGE_V21_PLAN.md). Its automated gates and single-source
-design system verification pass locally and in preflight CI. The machine-readable
-`docs/evidence/v21/qualification.json` contains verified candidate counters.
-Arch build/live login, pacman lifecycle, and physical qualification
-remain pending. Offscreen and generated results do not establish those
-behaviors.
+The [v22 release plan](NOXFORGE_V22_PLAN.md) defines the qualification scope.
+The [release artifacts](https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.0.0)
+include `qualification.json` with the automated checks and their runtime scope.
+The Arch container evidence covers package build, installation, integrity, and
+removal. Physical login/PAM, audio, input, mixed displays, live Arch upgrades
+and rollbacks, and the full hardware scale/RTL/motion matrix remain pending.

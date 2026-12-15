@@ -47,13 +47,24 @@ V6_GENERATOR_CHECKS = (
 )
 QML_SURFACES = (
     "sddm/NoxForge/Main.qml",
+    "sddm/NoxForgeObsidian/Main.qml",
     "look-and-feel/io.github.loofiboss.noxforge.desktop/contents/splash/Splash.qml",
     "look-and-feel/io.github.loofiboss.noxforge.desktop/contents/logout/Logout.qml",
+    "look-and-feel/io.github.loofiboss.noxforge.desktop/contents/lockscreen/LockScreen.qml",
     "look-and-feel/io.github.loofiboss.noxforge.desktop/contents/osd/Osd.qml",
     "look-and-feel/io.github.loofiboss.noxforge.desktop/contents/osd/OsdItem.qml",
     "look-and-feel/io.github.loofiboss.noxforge.desktop/contents/systemdialog/SystemDialog.qml",
+    "look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop/contents/splash/Splash.qml",
+    "look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop/contents/logout/Logout.qml",
+    "look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop/contents/lockscreen/LockScreen.qml",
+    "look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop/contents/osd/Osd.qml",
+    "look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop/contents/osd/OsdItem.qml",
+    "look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop/contents/systemdialog/SystemDialog.qml",
     "kwin/tabbox/io.github.loofiboss.noxforge.desktop/contents/ui/main.qml",
     "kwin/tabbox/io.github.loofiboss.noxforge.desktop/contents/ui/Switcher.qml",
+    "kwin/tabbox/io.github.loofiboss.noxforge.obsidian.desktop/contents/ui/main.qml",
+    "kwin/tabbox/io.github.loofiboss.noxforge.obsidian.desktop/contents/ui/Switcher.qml",
+    "plasma/plasmoids/io.github.loofiboss.noxforge.applet/contents/ui/main.qml",
 )
 
 
@@ -178,6 +189,10 @@ def check_rpm(temporary: Path, source_archive: Path) -> None:
     ).stdout
     for expected in (
         "/usr/lib64/qt6/plugins/styles/libnoxforge6.so",
+        "/usr/lib64/qt6/plugins/org.kde.kdecoration3/io.github.loofiboss.noxforge.so",
+        "/usr/lib64/qt6/qml/io/github/loofiboss/noxforge/applet/libnoxforgeappletplugin.so",
+        "/usr/share/plasma/plasmoids/io.github.loofiboss.noxforge.applet",
+        "/usr/share/union/styles/noxforge-rtl",
         "/usr/share/plasma/look-and-feel/io.github.loofiboss.noxforge.desktop",
         "/usr/share/sddm/themes/NoxForge",
     ):
@@ -214,6 +229,8 @@ def main() -> int:
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     generator_checks = GENERATOR_CHECKS
 
+    if shutil.which("ruff"):
+        run(["ruff", "check", "scripts", "tools", "tests"])
     run([sys.executable, "scripts/validate.py"])
     with tempfile.TemporaryDirectory(prefix="noxforge-store-gate-") as store_temp:
         for command in generator_checks:
@@ -248,6 +265,7 @@ def main() -> int:
                 "Ninja",
                 "-DCMAKE_BUILD_TYPE=Release",
                 "-DCMAKE_INSTALL_PREFIX=/usr",
+                "-DNOXFORGE_BUILD_KDECORATION=ON",
             ]
         )
         run(["cmake", "--build", str(build_dir)])

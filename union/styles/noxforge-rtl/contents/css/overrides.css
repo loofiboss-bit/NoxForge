@@ -1,0 +1,67 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * @noxforge-version: 22.0.0
+ * RTL mirror overrides for NoxForge Graphite KDE Plasma 6.8.4 Union Style.
+ */
+
+menuitem > arrow {
+    icon-name: "arrow-left-symbolic";
+}
+
+scrollbar.vertical {
+    border-left: none;
+    border-right: 1px solid var(--bar-active-border-color);
+}
+
+itemdelegate,
+checkdelegate,
+radiodelegate,
+switchdelegate,
+swipedelegate {
+    border-left: none;
+    border-right: var(--selection-rail-width) solid transparent;
+
+    &:highlighted,
+    &:checked {
+        border-left: none;
+        border-right: var(--selection-rail-width) solid var(--highlight-color);
+    }
+}
+
+spinbox > indicator {
+    &.decrease {
+        border-right: none;
+        border-left: 1px solid var(--input-border-color);
+    }
+
+    &.increase {
+        border-left: none;
+        border-right: 1px solid var(--input-border-color);
+    }
+}
+
+inlinemessage {
+    border-left: 1px solid var(--highlight-color);
+    border-right: var(--forge-notch-size) solid var(--highlight-color);
+
+    &[type="positive"] {
+        border-left: 1px solid var(--positive-text);
+        border-right: var(--forge-notch-size) solid var(--positive-text);
+    }
+
+    &[type="warning"] {
+        border-left: 1px solid var(--neutral-text);
+        border-right: var(--forge-notch-size) solid var(--neutral-text);
+    }
+
+    &[type="error"] {
+        border-left: 1px solid var(--negative-text);
+        border-right: var(--forge-notch-size) solid var(--negative-text);
+    }
+}
+
+overlaydrawer,
+applicationheader {
+    border-right: none;
+    border-left: 1px solid var(--window-border-color);
+}

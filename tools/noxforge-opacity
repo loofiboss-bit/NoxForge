@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-VERSION = "21.0.6"
+VERSION = "22.0.0"
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
 _ROOT = _SCRIPT_DIR.parent
@@ -82,6 +82,10 @@ PRESETS: dict[str, dict[str, float]] = {
     },
 }
 
+PRESET_ALIASES: dict[str, str] = {
+    "default": "original",
+}
+
 PRESET_DESCRIPTIONS: dict[str, str] = {
     "solid": "Solid OLED (98% panel) - Deep black, minimal light bleed",
     "original": "Original default (94% panel) - Factory standard NoxForge",
@@ -114,10 +118,34 @@ class OpacityRecipe:
 
     @classmethod
     def from_preset(cls, name: str) -> OpacityRecipe:
-        if name not in PRESETS:
+        canonical = PRESET_ALIASES.get(name, name)
+        if canonical not in PRESETS:
             raise ValueError(f"Unknown preset {name!r}. Available: {', '.join(PRESETS.keys())}")
-        values = PRESETS[name]
+        values = PRESETS[canonical]
         return cls(**values)
+
+
+def save_opacity_preferences(preset_name: str | None, panel_percent: int, *, dry_run: bool = False) -> None:
+    """Persist the active opacity preset and percentage atomically in preferences.json."""
+    if dry_run:
+        return
+    cfg_dir = noxforge_core.get_kde_config_dir() / "noxforge"
+    prefs_path = cfg_dir / "preferences.json"
+    prefs: dict[str, Any] = {}
+    if prefs_path.is_file():
+        try:
+            loaded = json.loads(prefs_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                prefs = loaded
+        except (OSError, json.JSONDecodeError):
+            prefs = {}
+    normalized_preset = "default" if preset_name in ("default", "original") else (preset_name or "custom")
+    prefs["opacityPreset"] = normalized_preset
+    prefs["opacity"] = int(max(10, min(100, round(panel_percent))))
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    tmp_path = prefs_path.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(prefs, indent=2) + "\n", encoding="utf-8")
+    tmp_path.replace(prefs_path)
 
 
 def colorize(text: str, color_code: str, use_color: bool = True) -> str:
@@ -345,11 +373,11 @@ def ensure_user_copy(target_path: Path, system_source: Path, dry_run: bool = Fal
 
     if system_source.is_dir():
         if dry_run:
-            print(f"[dry-run] Would copy system theme {system_source} -> {target_path}")
+            print(f"[dry-run] Would copy system theme {system_source} -> {target_path}", file=sys.stderr)
             return True
         target_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(system_source, target_path)
-        print(f"Created user-local theme copy at: {target_path}")
+        print(f"Created user-local theme copy at: {target_path}", file=sys.stderr)
         return True
     return False
 
@@ -753,8 +781,8 @@ examples:
     group.add_argument(
         "-p",
         "--preset",
-        choices=list(PRESETS.keys()),
-        help="Select a predefined opacity profile (solid, original, frost, glass, ultra).",
+        choices=[*PRESETS.keys(), *PRESET_ALIASES.keys()],
+        help="Select a predefined opacity profile (solid, original/default, frost, glass, ultra).",
     )
     group.add_argument(
         "-l",
@@ -888,6 +916,7 @@ def main(argv: list[str] | None = None) -> int:
     has_display = bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
     should_launch_gui = args.gui or (len(sys.argv) == 1 and has_display and sys.stdin.isatty())
 
+    active_preset_name: str | None = None
     if should_launch_gui:
         # First attempt: Launch rich Qt 6 graphical interface
         try:
@@ -917,18 +946,22 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         include_aurorae = include_aurorae or gui_aurorae
     elif args.reset:
+        active_preset_name = "default"
         recipe = OpacityRecipe.from_preset("original")
     elif args.preset:
+        active_preset_name = "default" if args.preset in ("default", "original") else args.preset
         recipe = OpacityRecipe.from_preset(args.preset)
     elif args.level is not None:
         if not (10 <= args.level <= 100):
             print("Error: --level must be between 10 and 100 (percentage).", file=sys.stderr)
             return 2
+        active_preset_name = "custom"
         recipe = OpacityRecipe.from_base(args.level / 100.0)
     elif args.opacity is not None:
         if not (0.10 <= args.opacity <= 1.0):
             print("Error: --opacity must be between 0.10 and 1.0.", file=sys.stderr)
             return 2
+        active_preset_name = "custom"
         recipe = OpacityRecipe.from_base(args.opacity)
     else:
         # If no display or non-interactive terminal, show status and usage
@@ -954,6 +987,9 @@ def main(argv: list[str] | None = None) -> int:
         include_aurorae=include_aurorae,
         dry_run=args.dry_run,
     )
+
+    if not args.dry_run and not args.theme_dir and not args.aurorae_dir:
+        save_opacity_preferences(active_preset_name, round(recipe.panel * 100), dry_run=False)
 
     reload_actions: list[str] = []
     if not args.no_reload and modified:
