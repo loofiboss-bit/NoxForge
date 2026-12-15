@@ -1,4 +1,4 @@
-# NoxForge — Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality
+# NoxForge 22.0.0 — Graphite & Obsidian for Plasma 6
 
 NoxForge 22.0.0 Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality is an original MIT-licensed Linux
 visual system with Graphite (`#0D1419`) and True Obsidian OLED (`#000000`) surfaces, 6 WCAG-AA verified accents
@@ -12,7 +12,7 @@ packages), canonical OSD & SystemDialog QML, full 16-module + RTL Plasma 6.8.4 U
 including Bat, Delta, Fzf, Eza, Wofi, Fastfetch Kinetic Studio v2, Neovim, VS Code, Zed, Yazi, Lazygit, Zellij, Tmux,
 Firefox, and Discord) while preserving the read-only, user-local installation boundary.
 
-The Global Theme is a coordinator, not a complete one-click installer. Install the matching Plasma Style, colors, Aurorae, icons, cursors, task switcher, sounds and wallpapers from the individual archives in the GitHub release using their matching KDE package managers. Store and portable editions use Breeze application controls and Aurorae v2 window decorations. Complete system packages (Fedora COPR/RPM and Arch) additionally supply the native Qt 6 style, native KDecoration3 window engine, and opt-in Panel-Plasmoid backend.
+The **Files** tab contains both the Graphite and Obsidian Global Themes. Each coordinates separately installed components. Install the matching Plasma Style, colors, Aurorae, icons, cursors, task switcher, sounds and wallpapers from the individual archives in the GitHub release using their matching KDE package managers. Store and portable editions use Breeze application controls and Aurorae v2 window decorations. Complete system packages (Fedora COPR/RPM and Arch) additionally supply the native Qt 6 style, native KDecoration3 window engine, and opt-in Panel-Plasmoid backend.
 
 Installation never applies the theme, changes panels or wallpaper, or switches the display manager. Plasma Login Manager integration remains standard wallpaper integration, with NoxForge Quiet recommended. SDDM is an optional compatibility component of the system edition.
 

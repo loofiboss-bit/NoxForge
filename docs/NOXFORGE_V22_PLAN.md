@@ -28,9 +28,8 @@ packages, and the non-applying installation boundary.
    - Delivers a native Qt 6 / C++20 `KDecoration3` plugin
      (`org.kde.kdecoration3/io.github.loofiboss.noxforge.so`) sharing the canonical
      generated `src/style/noxforgepalette.h` tokens.
-   - Paints pixel-aligned `1 px` borders, top `edgeHighlight`, crisp `4 px` Forge
-     Notch accent chamfers, `16×2 px` active accent rails (vanishing on inactive
-     windows), flush maximized/tiled edges, native `KDecoration3::DecorationShadow`,
+   - Paints pixel-aligned `1 px` borders, top `edgeHighlight`, a `1 px` Forge Notch on active floating windows,
+     an opt-in `16×2 px` active accent rail, flush maximized/tiled edges, native `KDecoration3::DecorationShadow`,
      and `1.7 px` vector titlebar buttons with reduced-motion-safe hover/press.
    - Watches `~/.config/noxforgerc` and `kdeglobals` via `QFileSystemWatcher` for
      instant live reload with zero paint-loop polling and zero extra KCM binaries.

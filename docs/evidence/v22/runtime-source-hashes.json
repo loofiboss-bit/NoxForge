@@ -2069,7 +2069,7 @@
   "tools/noxforge-opacity": "06888888f4a6ede8ea16cb4322dbcd9b26a5f19147c86f33b2598585ea503703",
   "tools/noxforge_core.py": "d8ae696ae4d03ded53120bbb153c829edabd7ba68eedc9cc05317dc03aad6057",
   "tools/noxforge_lib/__init__.py": "ea98ce846c1f9ce431656a09ed16d42c2d9288d0329ca47075e18ab4548eb809",
-  "tools/noxforge_lib/completions.py": "2b88afd22688a417da0889b095e5d0a0e031dc3d600d17cdc241a6b151f8bb76",
+  "tools/noxforge_lib/completions.py": "98abfb5121cebc242e1eb82d680d66f747c4e9205e5a3a575cdff8f4f65fbab7",
   "tools/noxforge_lib/desktop.py": "32ca9f2a5ff3c1d0d44f07f2a7971d122f7e1642cd914706117a0f5a1b786573",
   "tools/noxforge_lib/doctor_checks.py": "667903b0846e47d801063a2cb73fae8d5f3cc7db4d4ae3d55579fc308b4752ea",
   "tools/noxforge_lib/ecosystem.py": "4828900441bfade889fbf20c5690fdf19d68eea62f83cc1cddfbcf5c9fec0853",

@@ -215,7 +215,7 @@ noxforge-ctl gui
 
 ---
 
-## 3. Graphical Interface (NoxForge Control Center v5)
+## 3. Graphical Interface (NoxForge Control Center v7)
 
 Launch from the KDE Application Launcher under **Settings > NoxForge Control Center**, or run `noxforge-ctl gui` in the terminal.
 
@@ -223,7 +223,7 @@ The interface is organized into five dedicated tabs plus the integrated **Kineti
 
 1. **Profile & Accent**:
    - Visual toggle between **Graphite** (`#0D1419`) and **Obsidian OLED** (`#000000`) profiles.
-   - Live Forge Accent Matrix swatches (`Lime`, `Cyan`, `Violet`, `Amber`, `System`, or custom hex with live WCAG AA contrast badges).
+   - Live Forge Accent Matrix swatches (`Lime`, `Cyan`, `Violet`, `Amber`, `Crimson`, `Ice`, `System`, or custom hex with live WCAG AA contrast badges).
    - **Kinetic Icon Studio**: Live animated `process-working` spinner preview, interactive Battery/Wi-Fi/Volume level slider, and `16px`/`22px`/`scalable` optical toggle.
    - Configurable Day/Night diurnal scheduling controls.
 
@@ -236,11 +236,11 @@ The interface is organized into five dedicated tabs plus the integrated **Kineti
    - High-contrast focus ring and Plasma 6.8 `plasma-union` / KWin CSD controls.
 
 4. **System Health & Doctor**:
-   - Integrated `noxforge-doctor` (Schema 13) diagnostic view covering `iconLevelMatrix`, `animations`, `unionStyleStatus`, `waylandCompositor`, and `gtkChainStatus`.
-   - One-click non-destructive configuration alignment (`--apply-sync`) and diagnostic report export.
+   - Read-only `noxforge-doctor` (Schema 15) diagnostics include native decoration, Union coverage, panel widget status, and suggested repairs.
+   - Safe Repair previews and runs explicit `noxforge-ctl repair` actions; reports can be exported separately.
 
 5. **Ecosystem & Apps**:
-   - Detect, deploy, preview, or restore NoxForge Graphite/Obsidian themes across 18 supported CLI, editor, and desktop applications (including Yazi, Lazygit, Zellij, Tmux, Zed, Neovim, Helix, Ghostty, Kitty, Alacritty, Foot, btop, Starship, Obsidian, Rofi) and toggle Flatpak sandbox overrides.
+   - Detect, deploy, preview, or restore NoxForge Graphite/Obsidian themes across 25 supported CLI, editor, and desktop applications (including Yazi, Lazygit, Zellij, Tmux, Zed, Neovim, Helix, Ghostty, Kitty, Alacritty, Foot, btop, Starship, Obsidian, Rofi) and toggle Flatpak sandbox overrides.
 
 ---
 

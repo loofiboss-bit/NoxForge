@@ -12,13 +12,13 @@ Doctor Schema 15. Choose the edition that matches your installation boundary.
 
 ## Fedora complete-system edition
 
-Use the Fedora 44/45 COPR repository `loofitheboss/noxforge`. Verify the installed
-version with `rpm -q noxforge`; repository metadata may need refreshing after
-an upgrade is published.
+Use the [Fedora 44/45 COPR repository](https://copr.fedorainfracloud.org/coprs/loofitheboss/noxforge/).
+On existing installations, use `sudo dnf upgrade --refresh noxforge`.
 
 ```bash
 sudo dnf copr enable loofitheboss/noxforge
 sudo dnf install --refresh noxforge
+rpm -q noxforge
 rpm -V noxforge
 noxforge-doctor --json
 ```
@@ -35,13 +35,26 @@ noxforge-ctl apply graphite
 noxforge-ctl gui
 ```
 
-Fedora 44 uses Plasma Login Manager by default: select **NoxForge Quiet** as its
+Fedora 44 and 45 use Plasma Login Manager by default: select **NoxForge Quiet** as its
 wallpaper through System Settings if desired. Select
 Global Theme, application style, decorations, icons, cursors, sounds and one
 of the five wallpapers explicitly in System Settings, or orchestrate via
 `noxforge-ctl` / Control Center. Press `Ctrl+M` in Dolphin to hide the legacy menubar for the clean modern aesthetic.
 
+## KDE Store components
+
+Open the [NoxForge listing](https://store.kde.org/p/2367662/) and choose the
+22.0.0 Graphite or Obsidian Global Theme in **Files**. Download the matching
+Plasma Style, color scheme, Aurorae decoration, and any other components you
+want from the [GitHub release](https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.0.0).
+Verify the archives against `SHA256SUMS`, then install each through its
+matching System Settings module. This edition uses Breeze application
+controls and Aurorae v2 window decorations.
+
 ## Portable user-local edition
+
+Download the portable archive and `SHA256SUMS` from the
+[22.0.0 release](https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.0.0).
 
 ```bash
 tar -xJf noxforge-22.0.0-portable.tar.xz
@@ -53,8 +66,7 @@ cd noxforge
 
 Portable installs all user-local components, including both palette variants
 of the GTK, syntax, editor, and terminal assets. It uses Breeze application
-controls and writes no active KDE settings. Store components can likewise be
-installed individually; the Global Theme package is not a complete transaction.
+controls and writes no active KDE settings. Apply the components you want explicitly after installation.
 
 ## Build locally
 

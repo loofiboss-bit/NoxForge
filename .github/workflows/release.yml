@@ -105,6 +105,8 @@ jobs:
         shell: bash
         run: |
           python3 scripts/build.py --mode all --skip-tests
+          python3 scripts/validate_release_manifest.py
+          (cd dist && sha256sum --check ../distribution/kde-store/SHA256SUMS)
           mkdir -p rpmbuild/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS} release
           source_archive=$(python3 - <<'PY'
           import json

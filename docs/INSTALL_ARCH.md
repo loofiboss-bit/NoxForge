@@ -5,16 +5,16 @@ Download the exact 22.0.0 archive and `SHA256SUMS` from the
 Verify its checksum before installation.
 
 The intended target is Arch Linux with Plasma/KWin 6.8+ and Qt 6.11/6.12. The
-repository contains `packaging/arch/PKGBUILD`; it is not published
-to the AUR.
+repository provides the [tagged Arch recipe](https://github.com/loofiboss-bit/NoxForge/tree/v22.0.0/packaging/arch)
+for local builds.
 
-For a local candidate, preload the exact source archive into a temporary
-`SRCDEST` and verify it before building:
+Run these commands from the tagged `packaging/arch` directory. Replace the
+example path with the location of your verified download.
 
 ```bash
 export SRCDEST="$(mktemp -d)"
-cp noxforge-22.0.0-source.tar.xz "$SRCDEST/"
-makepkg --verifysource --cleanbuild
+cp /path/to/noxforge-22.0.0-source.tar.xz "$SRCDEST/"
+makepkg --verifysource
 makepkg --cleanbuild
 ```
 

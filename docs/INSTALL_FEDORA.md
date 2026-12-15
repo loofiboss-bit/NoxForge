@@ -17,13 +17,14 @@ Fedora 44 and 45 use Plasma Login Manager (PLM) by default. NoxForge Quiet is th
 recommended standard PLM wallpaper; NoxForge does not ship a custom PLM greeter
 or write PLM configuration.
 
-Use the Fedora 44/45 COPR repository `loofitheboss/noxforge`. Verify the installed
+Use the [Fedora 44/45 COPR repository](https://copr.fedorainfracloud.org/coprs/loofitheboss/noxforge/). Verify the installed
 version with `rpm -q noxforge`; repository metadata may need refreshing after
 an upgrade is published.
 
 ```bash
 sudo dnf copr enable loofitheboss/noxforge
 sudo dnf install --refresh noxforge
+rpm -q noxforge
 rpm -V noxforge
 noxforge-doctor --json
 ```

@@ -70,7 +70,7 @@ _noxforge_ctl() {{
             COMPREPLY=($(compgen -W "--status --json" -- "$cur"))
             ;;
         repair)
-            COMPREPLY=($(compgen -W "--only gtk-import-order palette-sync decoration-fallback reduced-motion-sync union-style-sync ecosystem-drift --dry-run --json" -- "$cur"))
+            COMPREPLY=($(compgen -W "--only gtk-import-order palette-sync ecosystem-drift flatpak-overrides decoration-fallback stale-svg-cache --dry-run --json" -- "$cur"))
             ;;
         icons)
             COMPREPLY=($(compgen -W "--status --sync-accent --verify --dry-run --json" -- "$cur"))

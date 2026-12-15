@@ -58,7 +58,7 @@ plugins or login-manager integration.
 
 ## Login managers
 
-Fedora 44 defaults to Plasma Login Manager. NoxForge supports PLM only through
+Fedora 44 and 45 default to Plasma Login Manager. NoxForge supports PLM only through
 its standard wallpaper surface; arbitrary PLM QML themes are not supported.
 NoxForge Quiet is the recommended asset, but it is never selected automatically.
 The packaged SDDM theme supports upgraded Fedora systems that still use SDDM.
@@ -75,10 +75,9 @@ KPackage metadata is at the Global Theme and Plasma Style archive roots, and
 all packages reject symlinks. Installation, upgrade, and removal do not apply
 NoxForge, edit KDE/PLM/SDDM configuration, or switch display managers.
 
-The v22 release candidate is documented in the
-[v22 release plan](NOXFORGE_V22_PLAN.md). Its automated gates and single-source
-design system verification pass locally. The machine-readable
-`docs/evidence/v22/qualification.json` contains verified candidate counters.
-Arch build/live login, pacman lifecycle, and physical qualification
-remain pending. Offscreen and generated results do not establish those
-behaviors.
+The [v22 release plan](NOXFORGE_V22_PLAN.md) defines the qualification scope.
+The [release artifacts](https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.0.0)
+include `qualification.json` with the automated checks and their runtime scope.
+The Arch container evidence covers package build, installation, integrity, and
+removal. Physical login/PAM, audio, input, mixed displays, live Arch upgrades
+and rollbacks, and the full hardware scale/RTL/motion matrix remain pending.

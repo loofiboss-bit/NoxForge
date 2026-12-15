@@ -14,7 +14,8 @@ wallpapers (`16:10`, `32:9`, dynamic `images_dark/`), native Qt 6 style plugin
 (`libnoxforge6.so`), differentiated GTK 3/4 Libadwaita themes, Control Center v7
 with 1-click safe repair (`noxforge-ctl repair`), Ecosystem v4 (`25` tools),
 Tokens Schema 18, and read-only Doctor Schema 15 diagnostics.
-See the [v22 release plan](docs/NOXFORGE_V22_PLAN.md).
+See the [22.0.0 release notes](https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.0.0)
+and the [v22 release plan](docs/NOXFORGE_V22_PLAN.md).
 
 ![NoxForge Hero Showcase](media/store/01_hero_desktop_showcase_2560x1440.png)
 
@@ -25,12 +26,12 @@ in [media/manifest.json](media/manifest.json).
 
 | Journey | What it includes | Boundary |
 | --- | --- | --- |
-| Store/component | Independently selectable KDE packages, including Graphite and Obsidian variants | User-local; no native Qt style, login-manager integration, or root |
+| Store/component | [KDE Store](https://store.kde.org/p/2367662/) Global Themes for Graphite and Obsidian, with companion archives on GitHub | User-local; Breeze controls and Aurorae v2 |
 | Portable | All user-local components, Breeze controls, Aurorae v2 decorations, installer, uninstaller, doctor | No login-manager integration, native plugins, or active-settings write |
 | Complete system | Portable content plus native Qt 6 style, native KDecoration3 plugin, opt-in Panel-Plasmoid backend, and system doctor | PLM wallpaper asset on Fedora; Graphite and Obsidian SDDM themes remain selectable |
 
 Start with [Quick start](docs/QUICKSTART.md), or read the dedicated
-[portable](docs/INSTALL_PORTABLE.md), [Fedora](docs/INSTALL_FEDORA.md), and
+[portable](docs/INSTALL_PORTABLE.md), [Fedora COPR](docs/INSTALL_FEDORA.md), and
 [Arch](docs/INSTALL_ARCH.md) guides. Package installation never applies a
 theme, resets a panel, edits KDE configuration, or restarts Plasma.
 
