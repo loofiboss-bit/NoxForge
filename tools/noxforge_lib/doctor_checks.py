@@ -1266,4 +1266,48 @@ def build_remediations(report: dict[str, Any]) -> list[dict[str, Any]]:
             }
         )
 
+    # Detect stale NoxForge-tool-managed user-local Plasma/Aurorae override copies after a system upgrade.
+    components = report.get("components", {})
+    if isinstance(components, dict):
+        data_home = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))
+        portable_manifest = data_home / "noxforge/.owned-files"
+        owned_entries: set[str] = set()
+        if portable_manifest.is_file():
+            try:
+                owned_entries = set(portable_manifest.read_text(encoding="utf-8").splitlines())
+            except OSError:
+                pass
+        stale_overrides: list[str] = []
+        for comp_name in ("plasma-style", "plasma-style-obsidian", "aurorae", "aurorae-obsidian"):
+            state = components.get(comp_name)
+            if not isinstance(state, dict) or state.get("duplicateStatus") != "conflict":
+                continue
+            copy_versions = [v for v in (state.get("copyVersions") or []) if isinstance(v, str) and v]
+            if len(set(copy_versions)) < 2:
+                continue
+            eff = str(state.get("effectivePath") or "")
+            if not eff.startswith("$XDG_DATA_HOME/"):
+                continue
+            rel_eff = eff[len("$XDG_DATA_HOME/") :]
+            if rel_eff in owned_entries:
+                continue
+            eff_dir = (data_home / rel_eff).parent
+            if not eff_dir.is_dir() or eff_dir.is_symlink():
+                continue
+            if (eff_dir / ".noxforge-customization.json").is_file() or (eff_dir / ".decoration.base.svg").is_file():
+                stale_overrides.append(comp_name)
+        if stale_overrides:
+            remediations.append(
+                {
+                    "id": "stale-user-overrides",
+                    "severity": "error",
+                    "title": (
+                        "Refresh stale user-local Plasma/Aurorae customization overrides "
+                        f"({', '.join(stale_overrides)}) to match installed system package"
+                    ),
+                    "safeAutoFix": True,
+                    "command": "noxforge-ctl repair --only stale-user-overrides",
+                }
+            )
+
     return remediations

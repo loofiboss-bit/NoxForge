@@ -356,6 +356,53 @@ def extract_aurorae_opacity(content: str) -> tuple[float | None, float | None]:
     return active_op, inactive_op
 
 
+def _theme_version_tuple(directory: Path) -> tuple[int, ...]:
+    """Extract numeric version tuple from metadata.json or metadata.desktop."""
+    meta_json = directory / "metadata.json"
+    if meta_json.is_file():
+        try:
+            ver = str(json.loads(meta_json.read_text(encoding="utf-8")).get("KPlugin", {}).get("Version", ""))
+            nums = [int(p) for p in re.findall(r"\d+", ver)]
+            if nums:
+                return tuple(nums)
+        except (OSError, ValueError, TypeError):
+            pass
+    meta_desktop = directory / "metadata.desktop"
+    if meta_desktop.is_file():
+        try:
+            for line in meta_desktop.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if line.strip().startswith("X-KDE-PluginInfo-Version="):
+                    nums = [int(p) for p in re.findall(r"\d+", line.split("=", 1)[1])]
+                    if nums:
+                        return tuple(nums)
+        except OSError:
+            pass
+    return ()
+
+
+def refresh_stale_user_copy(target_path: Path, system_source: Path, dry_run: bool = False) -> bool:
+    """Refresh an older NoxForge-tool-managed user-local copy when a newer system package is installed."""
+    if not (target_path.is_dir() and not target_path.is_symlink() and system_source.is_dir()):
+        return False
+    has_marker = (
+        (target_path / ".noxforge-customization.json").is_file()
+        or (target_path / ".decoration.base.svg").is_file()
+    )
+    if not has_marker:
+        return False
+    sys_ver = _theme_version_tuple(system_source)
+    user_ver = _theme_version_tuple(target_path)
+    if not sys_ver or user_ver >= sys_ver:
+        return False
+    if dry_run:
+        print(f"[dry-run] Would refresh stale user copy {target_path} from {system_source}", file=sys.stderr)
+        return True
+    shutil.rmtree(target_path)
+    shutil.copytree(system_source, target_path)
+    print(f"Refreshed stale user-local theme copy at: {target_path}", file=sys.stderr)
+    return True
+
+
 def ensure_user_copy(target_path: Path, system_source: Path, dry_run: bool = False) -> bool:
     """Ensure a writable user-local copy exists if only system package is present."""
     has_meta = (
@@ -454,6 +501,9 @@ def apply_opacity(
             if not ensure_user_copy(target_dir, theme_dir, dry_run=dry_run):
                 continue
             source_dir = target_dir if target_dir.is_dir() else theme_dir
+        elif origin == "user-local":
+            sys_candidate = Path("/usr/share/plasma/desktoptheme") / theme_id
+            refresh_stale_user_copy(target_dir, sys_candidate, dry_run=dry_run)
         elif not target_dir.is_dir():
             print(f"Warning: Theme directory not found: {target_dir}", file=sys.stderr)
             continue
@@ -524,6 +574,9 @@ def apply_opacity(
                 if not ensure_user_copy(target_dir, aurorae_dir, dry_run=dry_run):
                     continue
                 source_dir = target_dir if target_dir.is_dir() else aurorae_dir
+            elif origin == "user-local":
+                sys_candidate = Path("/usr/share/aurorae/themes") / theme_id
+                refresh_stale_user_copy(target_dir, sys_candidate, dry_run=dry_run)
             src_dec = source_dir / "decoration.svg"
             dst_dec = target_dir / "decoration.svg"
             if src_dec.is_file():

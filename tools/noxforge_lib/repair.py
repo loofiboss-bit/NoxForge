@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import importlib.machinery
+import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,9 +17,11 @@ from .desktop import (
     get_active_accent_hex,
     get_current_status,
     get_kde_config_dir,
+    get_xdg_data_home,
     manage_decoration,
     manage_flatpak,
     reload_running_apps,
+    sync_aurorae_accent,
     sync_desktop,
     sync_gtk_config,
 )
@@ -28,6 +33,7 @@ SAFE_REPAIR_IDS = (
     "ecosystem-drift",
     "flatpak-overrides",
     "decoration-fallback",
+    "stale-user-overrides",
     "stale-svg-cache",
 )
 
@@ -37,6 +43,7 @@ REPAIR_DESCRIPTIONS: dict[str, str] = {
     "ecosystem-drift": "Re-deploy tracked Ecosystem v4 app configs that drifted from active profile/accent",
     "flatpak-overrides": "Restore read-only Flatpak GTK/icon/cursor theme access overrides",
     "decoration-fallback": "Switch window decoration engine safely to Aurorae v2 when KDecoration3 is missing",
+    "stale-user-overrides": "Refresh stale user-local Plasma/Aurorae customization overrides to match installed system package",
     "stale-svg-cache": "Purge stale Plasma SVG/icon caches and notify running session",
 }
 
@@ -140,7 +147,7 @@ def plan_repairs(
         if unknown:
             raise ValueError(f"Unknown repair ID(s): {', '.join(unknown)}. Valid: {', '.join(SAFE_REPAIR_IDS)}")
         planned = [item for item in planned if item.get("id") in wanted]
-        # Allow explicit cache refresh even when doctor didn't flag it.
+        # Allow explicit cache refresh and user-override refresh even when doctor didn't flag them.
         if "stale-svg-cache" in wanted and not any(item.get("id") == "stale-svg-cache" for item in planned):
             planned.append(
                 {
@@ -151,7 +158,201 @@ def plan_repairs(
                     "command": "noxforge-ctl repair --only stale-svg-cache",
                 }
             )
+        if "stale-user-overrides" in wanted and not any(item.get("id") == "stale-user-overrides" for item in planned):
+            planned.append(
+                {
+                    "id": "stale-user-overrides",
+                    "severity": "info",
+                    "title": REPAIR_DESCRIPTIONS["stale-user-overrides"],
+                    "safeAutoFix": True,
+                    "command": "noxforge-ctl repair --only stale-user-overrides",
+                }
+            )
     return planned
+
+
+def _read_override_version(directory: Path) -> str:
+    meta_json = directory / "metadata.json"
+    if meta_json.is_file():
+        try:
+            ver = json.loads(meta_json.read_text(encoding="utf-8")).get("KPlugin", {}).get("Version")
+            if isinstance(ver, str) and ver.strip():
+                return ver.strip()
+        except (OSError, ValueError, TypeError):
+            pass
+    meta_desktop = directory / "metadata.desktop"
+    if meta_desktop.is_file():
+        try:
+            for line in meta_desktop.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if line.strip().startswith("X-KDE-PluginInfo-Version="):
+                    return line.split("=", 1)[1].strip()
+        except OSError:
+            pass
+    return ""
+
+
+def _load_opacity_module() -> Any | None:
+    tool_candidates = [
+        Path(__file__).resolve().parents[1] / "noxforge-opacity",
+        get_xdg_data_home() / "noxforge/bin/noxforge-opacity",
+        Path("/usr/bin/noxforge-opacity"),
+    ]
+    tool_path = next((p for p in tool_candidates if p.is_file()), None)
+    if tool_path is None:
+        return None
+    loader = importlib.machinery.SourceFileLoader("noxforge_opacity_repair", str(tool_path))
+    spec = importlib.util.spec_from_loader("noxforge_opacity_repair", loader)
+    if not spec or not spec.loader:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["noxforge_opacity_repair"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def refresh_stale_user_overrides(
+    *,
+    active_profile: str,
+    active_accent: str,
+    accent_mode: str = "lime",
+    system_share_root: Path = Path("/usr/share"),
+) -> dict[str, list[str]]:
+    """Refresh or prune stale NoxForge-tool-managed user-local Plasma/Aurorae override copies."""
+    data_home = get_xdg_data_home()
+    portable_manifest = data_home / "noxforge/.owned-files"
+    owned_prefixes: set[str] = set()
+    if portable_manifest.is_file():
+        try:
+            owned_prefixes = set(portable_manifest.read_text(encoding="utf-8").splitlines())
+        except OSError:
+            pass
+
+    targets = (
+        ("plasma", "graphite", "plasma/desktoptheme/io.github.loofiboss.noxforge.desktop"),
+        ("plasma", "obsidian", "plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop"),
+        ("aurorae", "graphite", "aurorae/themes/io.github.loofiboss.noxforge.desktop"),
+        ("aurorae", "obsidian", "aurorae/themes/io.github.loofiboss.noxforge.obsidian.desktop"),
+    )
+    refreshed: list[str] = []
+    removed: list[str] = []
+    opacity_mod: Any | None = None
+
+    for kind, variant, rel_subpath in targets:
+        user_dir = data_home / rel_subpath
+        sys_dir = system_share_root / rel_subpath
+        if not user_dir.is_dir() or user_dir.is_symlink() or not sys_dir.is_dir():
+            continue
+        # Never touch portable-installer-owned directories.
+        if any(entry == rel_subpath or entry.startswith(rel_subpath + "/") for entry in owned_prefixes):
+            continue
+        receipt_path = user_dir / ".noxforge-customization.json"
+        base_svg_path = user_dir / ".decoration.base.svg"
+        if not (receipt_path.is_file() or base_svg_path.is_file()):
+            continue
+
+        user_ver = _read_override_version(user_dir)
+        sys_ver = _read_override_version(sys_dir)
+        if not sys_ver or user_ver == sys_ver:
+            continue
+
+        saved_recipe: dict[str, Any] = {}
+        if receipt_path.is_file():
+            try:
+                raw_receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+                if isinstance(raw_receipt, dict) and isinstance(raw_receipt.get("recipe"), dict):
+                    saved_recipe = raw_receipt["recipe"]
+            except (OSError, ValueError, TypeError):
+                pass
+
+        if kind == "plasma":
+            p_val = float(saved_recipe.get("panel", 0.94))
+            d_val = float(saved_recipe.get("dialog", 0.94))
+            w_val = float(saved_recipe.get("widget", 0.92))
+            t_val = float(saved_recipe.get("tooltip", 0.96))
+            is_default_opacity = (
+                abs(p_val - 0.94) < 0.005
+                and abs(d_val - 0.94) < 0.005
+                and abs(w_val - 0.92) < 0.005
+                and (abs(t_val - 0.96) < 0.005 or abs(t_val - 1.0) < 0.005)
+            )
+            shutil.rmtree(user_dir)
+            if is_default_opacity:
+                removed.append(rel_subpath)
+            else:
+                shutil.copytree(sys_dir, user_dir)
+                if opacity_mod is None:
+                    opacity_mod = _load_opacity_module()
+                if opacity_mod is not None:
+                    recipe_obj = opacity_mod.OpacityRecipe(
+                        panel=p_val,
+                        dialog=d_val,
+                        widget=w_val,
+                        tooltip=t_val,
+                        aurorae_active=float(saved_recipe.get("aurorae_active", 1.0)),
+                        aurorae_inactive=float(saved_recipe.get("aurorae_inactive", 0.9)),
+                    )
+                    opacity_mod.apply_opacity(
+                        recipe=recipe_obj,
+                        theme_filter=variant,
+                        custom_theme_dir=user_dir,
+                        include_root=True,
+                        include_aurorae=False,
+                        dry_run=False,
+                    )
+                refreshed.append(rel_subpath)
+        else:
+            a_act = saved_recipe.get("aurorae_active")
+            a_inact = saved_recipe.get("aurorae_inactive")
+            if a_act is None and (user_dir / "decoration.svg").is_file():
+                try:
+                    svg_txt = (user_dir / "decoration.svg").read_text(encoding="utf-8", errors="ignore")
+                    m_act = re.search(r'class="ColorScheme-Raised"[^>]*?fill-opacity="([0-9.]+)"', svg_txt)
+                    m_inact = re.search(r'class="ColorScheme-Sunken"[^>]*?fill-opacity="([0-9.]+)"', svg_txt)
+                    if m_act:
+                        a_act = float(m_act.group(1))
+                    if m_inact:
+                        a_inact = float(m_inact.group(1))
+                except (OSError, ValueError):
+                    pass
+            has_custom_opacity = (
+                (isinstance(a_act, (int, float)) and abs(float(a_act) - 1.0) >= 0.005)
+                or (isinstance(a_inact, (int, float)) and abs(float(a_inact) - 0.90) >= 0.015)
+            )
+            has_custom_accent = (
+                accent_mode not in ("system", "default", "lime")
+                and bool(active_accent)
+                and active_accent.upper() != "#A3FF47"
+            )
+            shutil.rmtree(user_dir)
+            if not has_custom_opacity and not has_custom_accent:
+                removed.append(rel_subpath)
+            else:
+                shutil.copytree(sys_dir, user_dir)
+                if has_custom_opacity:
+                    if opacity_mod is None:
+                        opacity_mod = _load_opacity_module()
+                    if opacity_mod is not None:
+                        recipe_obj = opacity_mod.OpacityRecipe(
+                            panel=0.94,
+                            dialog=0.94,
+                            widget=0.92,
+                            tooltip=0.96,
+                            aurorae_active=float(a_act if a_act is not None else 1.0),
+                            aurorae_inactive=float(a_inact if a_inact is not None else 0.90),
+                        )
+                        opacity_mod.apply_opacity(
+                            recipe=recipe_obj,
+                            theme_filter=variant,
+                            custom_aurorae_dir=user_dir,
+                            include_root=False,
+                            include_aurorae=True,
+                            dry_run=False,
+                        )
+                if has_custom_accent:
+                    sync_aurorae_accent(active_accent, profile=variant, dry_run=False)
+                refreshed.append(rel_subpath)
+
+    return {"refreshed": refreshed, "removed": removed}
 
 
 def run_repairs(
@@ -238,6 +439,18 @@ def run_repairs(
                 _backup_config_files(("kwinrc", "noxforgerc"))
                 deco_res = manage_decoration(mode="aurorae", profile=active_profile, dry_run=False)
                 applied.append({"id": rid, "status": "repaired", "mode": deco_res.get("mode")})
+
+            elif rid == "stale-user-overrides":
+                ovr_res = refresh_stale_user_overrides(
+                    active_profile=active_profile,
+                    active_accent=active_accent,
+                    accent_mode=str(status.get("accent") or "lime"),
+                )
+                if ovr_res["refreshed"] or ovr_res["removed"]:
+                    reload_running_apps(profile=active_profile, accent_hex=active_accent, dry_run=False)
+                    applied.append({"id": rid, "status": "repaired", **ovr_res})
+                else:
+                    skipped.append({"id": rid, "reason": "no stale user-local overrides found"})
 
             elif rid == "stale-svg-cache":
                 rel_res = reload_running_apps(profile=active_profile, accent_hex=active_accent, dry_run=False)
