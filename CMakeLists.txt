@@ -13,8 +13,11 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    # Keep ELF contents and build IDs independent of rpmbuild's absolute topdir.
+    # Keep ELF contents and build IDs independent of rpmbuild's absolute topdir,
+    # and enforce clean warning hygiene across all native targets.
     add_compile_options(
+        "-Wall"
+        "-Wextra"
         "-ffile-prefix-map=${CMAKE_SOURCE_DIR}=NoxForge-${NOXFORGE_PUBLIC_VERSION}"
         "-ffile-prefix-map=${CMAKE_BINARY_DIR}=NoxForge-${NOXFORGE_PUBLIC_VERSION}/build"
         "-frandom-seed=NoxForge-${NOXFORGE_PUBLIC_VERSION}"
@@ -136,6 +139,7 @@ if(NOT NOXFORGE_BUILD_KDECORATION STREQUAL "OFF")
             Qt6::Core
             Qt6::Gui
             KDecoration3::KDecoration
+            KDecoration3::KDecoration3Private
         )
         target_compile_definitions(noxforge_kdecoration3_probe PRIVATE QT_NO_KEYWORDS)
     endif()
@@ -218,30 +222,6 @@ target_link_libraries(noxforge_accessibility_probe PRIVATE Qt6::Core Qt6::Gui Qt
 add_executable(noxforge_icon_resolution_probe tests/qt/icon_resolution_probe.cpp)
 target_link_libraries(noxforge_icon_resolution_probe PRIVATE Qt6::Core Qt6::Gui)
 
-if(NOXFORGE_ENABLE_SANITIZERS)
-    foreach(
-        target
-        noxforge_style
-        noxforge_style_probe
-        noxforge_menu_probe
-        noxforge_motion_probe
-        noxforge_motion_qualification_probe
-        noxforge_accessibility_probe
-        noxforge_widget_behavior_probe
-        noxforge_applet_plugin
-        noxforge_applet_backend_probe
-    )
-        target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
-        target_link_options(${target} PRIVATE -fsanitize=address,undefined)
-    endforeach()
-    if(NOXFORGE_KDECORATION_BUILT)
-        foreach(target noxforge_decoration noxforge_kdecoration3_probe)
-            target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
-            target_link_options(${target} PRIVATE -fsanitize=address,undefined)
-        endforeach()
-    endif()
-endif()
-
 add_executable(noxforge_widget_gallery tools/widget_gallery.cpp)
 target_link_libraries(noxforge_widget_gallery PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
 
@@ -261,6 +241,36 @@ add_executable(
 )
 target_include_directories(noxforge_north_star_renderer PRIVATE src/style)
 target_link_libraries(noxforge_north_star_renderer PRIVATE Qt6::Core Qt6::Gui)
+
+if(NOXFORGE_ENABLE_SANITIZERS)
+    foreach(
+        target
+        noxforge_style
+        noxforge_style_probe
+        noxforge_menu_probe
+        noxforge_motion_probe
+        noxforge_motion_qualification_probe
+        noxforge_accessibility_probe
+        noxforge_widget_behavior_probe
+        noxforge_icon_resolution_probe
+        noxforge_applet_plugin
+        noxforge_applet_backend_probe
+        noxforge_widget_gallery
+        noxforge_motion_state_renderer
+        noxforge_sddm_renderer
+        noxforge_session_renderer
+        noxforge_north_star_renderer
+    )
+        target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+        target_link_options(${target} PRIVATE -fsanitize=address,undefined)
+    endforeach()
+    if(NOXFORGE_KDECORATION_BUILT)
+        foreach(target noxforge_decoration noxforge_kdecoration3_probe)
+            target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+            target_link_options(${target} PRIVATE -fsanitize=address,undefined)
+        endforeach()
+    endif()
+endif()
 
 enable_testing()
 add_test(NAME style-plugin-discovery COMMAND noxforge_style_probe)

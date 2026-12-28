@@ -151,7 +151,8 @@ class TestV16Accessibility(unittest.TestCase):
             qml = lock_screen.read_text(encoding="utf-8")
             self.assertIn('typeof faceAuthenticator !== "undefined"', qml)
             self.assertIn('qrc:/fallbacktheme/FaceAuthenticationControl.qml', qml)
-            self.assertIn("onTextEdited: root.cancelFaceAuthentication()", qml)
+            self.assertIn("onTextEdited:", qml)
+            self.assertIn("root.cancelFaceAuthentication()", qml)
             self.assertIn("Keys.onEscapePressed", qml)
             self.assertIn("onUsePasswordRequested", qml)
 

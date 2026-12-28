@@ -306,16 +306,92 @@ int main(int argc, char *argv[])
     }
 
     QSignalSpy missingBinSpy(&errBackend, &NoxForge::AppletBackend::actionFinished);
-    errBackend.switchProfile(QStringLiteral("graphite"));
+    const bool launchedMissing = errBackend.switchProfile(QStringLiteral("graphite"));
     QEventLoop failLoop;
-    QObject::connect(&errBackend, &NoxForge::AppletBackend::actionFinished, &failLoop, &QEventLoop::quit);
-    QTimer::singleShot(3000, &failLoop, &QEventLoop::quit);
-    failLoop.exec();
+    if (launchedMissing && missingBinSpy.isEmpty()) {
+        QObject::connect(&errBackend, &NoxForge::AppletBackend::actionFinished, &failLoop, &QEventLoop::quit);
+        QTimer::singleShot(3000, &failLoop, &QEventLoop::quit);
+        failLoop.exec();
+    }
     if (!require(missingBinSpy.count() == 1 && !missingBinSpy.at(0).at(1).toBool() && !errBackend.busy(),
                  "FailedToStart must emit actionFinished exactly once and clear busy")) {
         return 1;
     }
 
-    std::cout << "applet_backend_probe passed (plugin, QQmlEngine import, security allowlist, state watcher, QProcess lifecycle)\n";
+    // 4. V22.1 regressions: QFileSystemWatcher debounced reload, 0-byte transient JSON guard,
+    //    #RRGGBB custom accent routing, and gui launch clearing stale m_lastError.
+    {
+        QFile pref(cfg + QStringLiteral("/noxforge/preferences.json"));
+        if (!require(pref.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text),
+                     "open preferences.json for live watcher test")) {
+            return 1;
+        }
+        pref.write("{\"opacityPreset\":\"glass\",\"presets\":{\"coding\":{}}}\n");
+        pref.close();
+
+        QEventLoop watchLoop;
+        QTimer::singleShot(250, &watchLoop, &QEventLoop::quit);
+        watchLoop.exec();
+        if (!require(backend.opacityPreset() == QStringLiteral("glass")
+                         && backend.presetNames() == QStringList({QStringLiteral("coding")}),
+                     "QFileSystemWatcher must debounce-reload updated preferences.json automatically")) {
+            return 1;
+        }
+
+        // Transient 0-byte write must preserve previous valid opacityPreset & presetNames
+        if (!require(pref.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text),
+                     "truncate preferences.json for transient write guard test")) {
+            return 1;
+        }
+        pref.close();
+        QEventLoop guardLoop;
+        QTimer::singleShot(250, &guardLoop, &QEventLoop::quit);
+        guardLoop.exec();
+        if (!require(backend.opacityPreset() == QStringLiteral("glass")
+                         && backend.presetNames() == QStringList({QStringLiteral("coding")}),
+                     "0-byte transient preferences.json write must preserve last known good state")) {
+            return 1;
+        }
+
+        // #RRGGBB custom accent dispatch via setAccent()
+        QString customOutput;
+        QEventLoop customLoop;
+        QObject::connect(&backend, &NoxForge::AppletBackend::actionFinished, &customLoop,
+                         [&](const QString &act, bool ok, const QString &msg) {
+                             if (act == QStringLiteral("accent") && ok) {
+                                 customOutput = msg;
+                                 customLoop.quit();
+                             }
+                         });
+        if (!require(backend.setAccent(QStringLiteral("#22D3EE")),
+                     "setAccent('#22D3EE') must route to accent custom #22D3EE")) {
+            return 1;
+        }
+        QTimer::singleShot(3000, &customLoop, &QEventLoop::quit);
+        customLoop.exec();
+        if (!require(customOutput.contains(QStringLiteral("custom #22D3EE")),
+                     "setAccent('#22D3EE') must pass 'custom #22D3EE' to noxforge-ctl")) {
+            return 1;
+        }
+
+        // openControlCenter() must clear a stale lastError when detached launch succeeds
+        NoxForge::AppletBackend guiBackend(cfg, mockCtl, badDoc);
+        QEventLoop seedErrLoop;
+        QObject::connect(&guiBackend, &NoxForge::AppletBackend::actionFinished, &seedErrLoop, &QEventLoop::quit);
+        guiBackend.refreshDoctor();
+        QTimer::singleShot(3000, &seedErrLoop, &QEventLoop::quit);
+        seedErrLoop.exec();
+        if (!require(!guiBackend.lastError().isEmpty(), "badDoc must seed non-empty lastError")) {
+            return 1;
+        }
+        if (!require(guiBackend.openControlCenter(), "openControlCenter() must succeed with mock-ctl")) {
+            return 1;
+        }
+        if (!require(guiBackend.lastError().isEmpty(), "openControlCenter() success must clear stale lastError")) {
+            return 1;
+        }
+    }
+
+    std::cout << "applet_backend_probe passed (plugin, QQmlEngine import, security allowlist, state watcher, QProcess lifecycle, v22.1 guards)\n";
     return 0;
 }

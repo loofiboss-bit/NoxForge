@@ -1,27 +1,32 @@
 # NoxForge Implementation Plan
 
-This file is the canonical scope and release-gate index. The v22 release contract is
-[`NOXFORGE_V22_PLAN.md`](NOXFORGE_V22_PLAN.md); the machine-readable companion is
+This file is the canonical scope and release-gate index. The v22.1 release contract is
+[`NOXFORGE_V22_1_PLAN.md`](NOXFORGE_V22_1_PLAN.md); the machine-readable companion is
 [`distribution/release-manifest.json`](../distribution/release-manifest.json).
 
 ## Current release scope
 
-NoxForge 22.0.0 Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality builds on
-the `v21.0.6` baseline across Fedora 44/45 and Arch KDE Plasma/KWin `6.8.4+` /
-Qt `6.11–6.12+` (Wayland). V22 delivers a native C++20 `KDecoration3` window
-decoration plugin (`org.kde.kdecoration3/io.github.loofiboss.noxforge.so`) as the
-complete-system default (with automatic edition rewrite to Aurorae v2 for Portable
-and KDE Store editions), full 16-module + RTL Plasma 6.8.4 Union Style Engine
-parity (`noxforge{,-obsidian}{,-rtl}` + vector masks), an opt-in pure Qt 6
-Plasma 6 Panel-Plasmoid (`io.github.loofiboss.noxforge.applet` with zero
-`plasma5support` dependency), modularized Python packages (`scripts/noxforge_gen/`,
-`scripts/noxforge_checks/`, `tools/noxforge_lib/`), Control Center v7, safe opt-in
-`noxforge-ctl repair [--dry-run]`, strictly read-only `noxforge-doctor` Schema 15,
-hardened 25-tool Ecosystem v4 atomic backup/restore & 6-accent parity, Tokens
-Schema 18, and expanded C++/Qt/CSS/KF6Svg Zero-Hotfix QA gates. Host installation
-and active desktop mutation remain non-applying by default.
+NoxForge 22.1.0 Craft, Visual Polish, Stability & Logical UX builds on the
+`v22.0.0` baseline across Fedora 44/45 and Arch KDE Plasma/KWin `6.8.4+` /
+Qt `6.11–6.12+` (Wayland). Within existing Tokens Schema 18, Doctor Schema 15,
+and three-edition packaging contracts, `22.1.0` fixes audited C++20 style,
+KDecoration3, and AppletBackend bugs, restores dynamic 6-accent and Obsidian
+OLED coherence across Plasma DesktopTheme SVGs, Panel-Plasmoid, KWin TabBox,
+Look-and-Feel QML overlays, Union CSS, GTK 3/4, and Control Center v7, hardens
+CLI/Doctor/Repair/Opacity/Ecosystem config safety (`ecosystem apply all`
+detected-only default, `repair --list`/`--rollback`, Aurorae opacity and
+`"system"` accent preservation), eliminates Control Center UI freezes, adds
+safe portable empty-directory cleanup, and expands C++/CSS/QML Zero-Hotfix QA
+gates. Host installation and active desktop mutation remain non-applying by
+default.
 
 ## Historical release evidence
+
+- [`NOXFORGE_V22_PLAN.md`](NOXFORGE_V22_PLAN.md) records the completed 22.0.0
+  Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality scope (native
+  KDecoration3, 16-module + RTL Union CSS, pure Qt 6 Panel-Plasmoid, modularized
+  Python core, Control Center v7, safe `noxforge-ctl repair`, Doctor Schema 15,
+  and Tokens Schema 18).
 
 - [`NOXFORGE_V21_PLAN.md`](NOXFORGE_V21_PLAN.md) records the completed 21.0.0–21.0.6
   Duotone Visual Craft, Aurorae v2, Live Control Core, Ecosystem v4, and Qt/Dolphin

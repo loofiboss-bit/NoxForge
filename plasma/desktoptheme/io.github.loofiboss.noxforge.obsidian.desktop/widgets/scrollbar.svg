@@ -80,15 +80,15 @@
   <rect id="slider-hint-bottom-inset" x="164" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="slider-hint-left-inset" x="170" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="slider-hint-stretch-borders" x="176" y="32" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="mouseover-slider-topleft"><path d="M198 0V6H192V6A6 6 0 0 1 198 0Z" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.7"/></g>
-  <g id="mouseover-slider-top"><rect x="198" y="0" width="12" height="6" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.7"/></g>
-  <g id="mouseover-slider-topright"><path d="M210 0A6 6 0 0 1 216 6H210Z" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.7"/></g>
-  <g id="mouseover-slider-left"><rect x="192" y="6" width="6" height="12" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.7"/></g>
-  <g id="mouseover-slider-center"><rect x="198" y="6" width="12" height="12" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.7"/></g>
-  <g id="mouseover-slider-right"><rect x="210" y="6" width="6" height="12" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.7"/></g>
-  <g id="mouseover-slider-bottomleft"><path d="M192 18H198V24A6 6 0 0 1 192 18Z" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.7"/></g>
-  <g id="mouseover-slider-bottom"><rect x="198" y="18" width="12" height="6" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.7"/></g>
-  <g id="mouseover-slider-bottomright"><path d="M210 18H216A6 6 0 0 1 210 24Z" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.7"/></g>
+  <g id="mouseover-slider-topleft"><path d="M198 0V6H192V6A6 6 0 0 1 198 0Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.7"/></g>
+  <g id="mouseover-slider-top"><rect x="198" y="0" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.7"/></g>
+  <g id="mouseover-slider-topright"><path d="M210 0A6 6 0 0 1 216 6H210Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.7"/></g>
+  <g id="mouseover-slider-left"><rect x="192" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.7"/></g>
+  <g id="mouseover-slider-center"><rect x="198" y="6" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.7"/></g>
+  <g id="mouseover-slider-right"><rect x="210" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.7"/></g>
+  <g id="mouseover-slider-bottomleft"><path d="M192 18H198V24A6 6 0 0 1 192 18Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.7"/></g>
+  <g id="mouseover-slider-bottom"><rect x="198" y="18" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.7"/></g>
+  <g id="mouseover-slider-bottomright"><path d="M210 18H216A6 6 0 0 1 210 24Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.7"/></g>
   <rect id="mouseover-slider-hint-top-margin" x="192" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="mouseover-slider-hint-right-margin" x="198" y="32" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="mouseover-slider-hint-bottom-margin" x="204" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>
@@ -98,15 +98,15 @@
   <rect id="mouseover-slider-hint-bottom-inset" x="228" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="mouseover-slider-hint-left-inset" x="234" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="mouseover-slider-hint-stretch-borders" x="240" y="32" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="sunken-slider-topleft"><path d="M262 0V6H256V6A6 6 0 0 1 262 0Z" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.92"/></g>
-  <g id="sunken-slider-top"><rect x="262" y="0" width="12" height="6" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.92"/></g>
-  <g id="sunken-slider-topright"><path d="M274 0A6 6 0 0 1 280 6H274Z" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.92"/></g>
-  <g id="sunken-slider-left"><rect x="256" y="6" width="6" height="12" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.92"/></g>
-  <g id="sunken-slider-center"><rect x="262" y="6" width="12" height="12" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.92"/></g>
-  <g id="sunken-slider-right"><rect x="274" y="6" width="6" height="12" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.92"/></g>
-  <g id="sunken-slider-bottomleft"><path d="M256 18H262V24A6 6 0 0 1 256 18Z" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.92"/></g>
-  <g id="sunken-slider-bottom"><rect x="262" y="18" width="12" height="6" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.92"/></g>
-  <g id="sunken-slider-bottomright"><path d="M274 18H280A6 6 0 0 1 274 24Z" class="NoxForge-Progress" fill="currentColor" fill-opacity="0.92"/></g>
+  <g id="sunken-slider-topleft"><path d="M262 0V6H256V6A6 6 0 0 1 262 0Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.92"/></g>
+  <g id="sunken-slider-top"><rect x="262" y="0" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.92"/></g>
+  <g id="sunken-slider-topright"><path d="M274 0A6 6 0 0 1 280 6H274Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.92"/></g>
+  <g id="sunken-slider-left"><rect x="256" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.92"/></g>
+  <g id="sunken-slider-center"><rect x="262" y="6" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.92"/></g>
+  <g id="sunken-slider-right"><rect x="274" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.92"/></g>
+  <g id="sunken-slider-bottomleft"><path d="M256 18H262V24A6 6 0 0 1 256 18Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.92"/></g>
+  <g id="sunken-slider-bottom"><rect x="262" y="18" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.92"/></g>
+  <g id="sunken-slider-bottomright"><path d="M274 18H280A6 6 0 0 1 274 24Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.92"/></g>
   <rect id="sunken-slider-hint-top-margin" x="256" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="sunken-slider-hint-right-margin" x="262" y="32" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="sunken-slider-hint-bottom-margin" x="268" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>

@@ -87,6 +87,9 @@ int main(int argc, char **argv)
     if (motion.value(button, NoxForgeMotion::Channel::Hover, true) != 0.0
         || motion.value(button, NoxForgeMotion::Channel::Press, true) != 0.0
         || motion.timerActive()) return 8;
+    // V22.1: Hover Enter on an already-disabled widget must not wake the motion timer
+    sendEnter(button);
+    if (motion.timerActive() || motion.value(button, NoxForgeMotion::Channel::Hover, false) != 0.0) return 30;
     button->setEnabled(true);
 
     QEvent leave(QEvent::Leave);

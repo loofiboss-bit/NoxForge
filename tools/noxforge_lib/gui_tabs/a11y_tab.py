@@ -7,7 +7,7 @@ from typing import Any
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from .runtime import noxforge_ctl
+from .runtime import noxforge_core, noxforge_ctl
 from .workers import OperationRunner, OperationTab
 
 
@@ -147,6 +147,7 @@ class AccessibilityTab(OperationTab):
         if accent_hex is None:
             accent_hex = (status or {}).get("accentHex", "#A3FF47")
         self._active_profile = profile
+        self._active_accent = accent_hex or "#A3FF47"
         is_obs = profile == "obsidian"
         sunken_bg = "#05080A" if is_obs else "#10191F"
         self.sim_input.setStyleSheet(
@@ -170,15 +171,18 @@ class AccessibilityTab(OperationTab):
 
     def _update_motion_badge(self, is_reduced: bool) -> None:
         is_obs = getattr(self, "_active_profile", "graphite") == "obsidian"
+        pal = noxforge_core.resolve_accent_palette(getattr(self, "_active_accent", "#A3FF47"), is_obsidian=is_obs)
+        acc = pal["accent"]
+        surf_sel = pal["surfaceSelected"]
         cyan_bg = "#08141A" if is_obs else "#16242C"
         if is_reduced:
             self.motion_status_badge.setText("● Mode: REDUCED MOTION (0ms)")
             self.motion_status_badge.setStyleSheet(
-                "background-color: #192D1E; color: #A3FF47; border: 1px solid #A3FF47; "
+                f"background-color: {surf_sel}; color: {acc}; border: 1px solid {acc}; "
                 "border-radius: 4px; padding: 3px 8px; font-size: 11px; font-weight: 700;"
             )
             self.btn_sim_edge.setStyleSheet(
-                "background-color: #192D1E; border: 1px solid #A3FF47; color: #A3FF47; font-weight: 700;"
+                f"background-color: {surf_sel}; border: 1px solid {acc}; color: {acc}; font-weight: 700;"
             )
             self.btn_sim_kinetic.setStyleSheet("")
         else:
@@ -221,11 +225,14 @@ class AccessibilityTab(OperationTab):
                 parent.layout().activate()
         orig = self.sim_input.geometry()
         anim = QtCore.QSequentialAnimationGroup(self)
+        prev_rect = orig
         for dx, dur in [(-8, 40), (8, 40), (-4, 40), (4, 40), (0, 60)]:
             step = QtCore.QPropertyAnimation(self.sim_input, b"geometry")
             step.setDuration(dur)
-            step.setStartValue(self.sim_input.geometry())
-            step.setEndValue(QtCore.QRect(orig.x() + dx, orig.y(), orig.width(), orig.height()))
+            step.setStartValue(prev_rect)
+            target_rect = QtCore.QRect(orig.x() + dx, orig.y(), orig.width(), orig.height())
+            step.setEndValue(target_rect)
+            prev_rect = target_rect
             anim.addAnimation(step)
         self.sim_input.setStyleSheet(
             "background-color: #2D1418; border: 2px solid #FF5555; border-radius: 5px; "
@@ -269,9 +276,11 @@ class AccessibilityTab(OperationTab):
         if len(clean) == 7 and clean.startswith("#"):
             try:
                 cg, co = noxforge_ctl.validate_custom_accent_contrast(clean)
-                self.color_swatch.setStyleSheet(f"background-color: {clean}; color: #0D1419; font-weight: bold; border-radius: 4px; padding: 6px 12px;")
+                is_obs = getattr(self, "_active_profile", "graphite") == "obsidian"
+                ink = "#000000" if is_obs else "#0D1419"
+                self.color_swatch.setStyleSheet(f"background-color: {clean}; color: {ink}; font-weight: bold; border-radius: 4px; padding: 6px 12px;")
                 self.contrast_label.setText(f"Contrast: Graphite {cg:.2f}:1 (PASS) | Obsidian {co:.2f}:1 (PASS)")
-                self.contrast_label.setStyleSheet("color: #A3FF47; font-weight: 600; margin-top: 6px;")
+                self.contrast_label.setStyleSheet(f"color: {clean}; font-weight: 600; margin-top: 6px;")
                 self.btn_apply_custom.setEnabled(True)
             except Exception as err:
                 self.contrast_label.setText(f"FAIL: {err}")

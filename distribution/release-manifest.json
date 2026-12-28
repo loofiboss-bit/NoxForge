@@ -2,20 +2,20 @@
   "schemaVersion": 2,
   "project": "NoxForge",
   "release": {
-    "version": "22.0.0",
-    "stableVersion": "22.0.0",
-    "activePlan": "docs/NOXFORGE_V22_PLAN.md",
+    "version": "22.1.0",
+    "stableVersion": "22.1.0",
+    "activePlan": "docs/NOXFORGE_V22_1_PLAN.md",
     "baseline": {
-      "version": "21.0.6",
-      "commit": "13f38f661998f5b0a94a3ccf841eca29ce0780f5",
-      "tag": "v21.0.6",
-      "tagCommit": "c437d0dd836680792140d52285d25ec2172aacf2",
-      "rpmBytes": 8304388,
-      "srpmBytes": 24657894,
-      "githubSourceBytes": 24603536,
-      "githubSource": "https://github.com/loofiboss-bit/NoxForge/releases/tag/v21.0.6",
-      "rpmFilename": "noxforge-21.0.6-1.fc44.x86_64.rpm",
-      "rpmSha256": "3415bee3c547503da2279432ffc91fb781fba1b0039a898813b6658cace6e8cd",
+      "version": "22.0.0",
+      "commit": "0575a9306cce6646d858666b88bcde7e5c9bb517",
+      "tag": "v22.0.0",
+      "tagCommit": "d3d37d36c8ec28c1c2ae9afd2da9917871ad1046",
+      "rpmBytes": 8420151,
+      "srpmBytes": 24719755,
+      "githubSourceBytes": 24661040,
+      "githubSource": "https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.0.0",
+      "rpmFilename": "noxforge-22.0.0-1.fc44.x86_64.rpm",
+      "rpmSha256": "1f2eb9b2a89625d4858438caf7530be653d28a30869f24e6bdd1cabf543ab736",
       "kdeStoreProduct": "2367662"
     }
   },
@@ -248,109 +248,109 @@
   "artifacts": [
     {
       "key": "source",
-      "filename": "noxforge-22.0.0-source.tar.xz",
+      "filename": "noxforge-22.1.0-source.tar.xz",
       "kind": "source",
       "budgetBytes": 31457280
     },
     {
       "key": "portable",
-      "filename": "noxforge-22.0.0-portable.tar.xz",
+      "filename": "noxforge-22.1.0-portable.tar.xz",
       "kind": "portable",
       "budgetBytes": 16777216
     },
     {
       "key": "global-theme",
-      "filename": "noxforge-22.0.0-global-theme.tar.xz",
+      "filename": "noxforge-22.1.0-global-theme.tar.xz",
       "kind": "store",
       "package": "globalTheme",
       "budgetBytes": 10485760
     },
     {
       "key": "global-theme-obsidian",
-      "filename": "noxforge-22.0.0-global-theme-obsidian.tar.xz",
+      "filename": "noxforge-22.1.0-global-theme-obsidian.tar.xz",
       "kind": "store",
       "package": "globalThemeObsidian",
       "budgetBytes": 10485760
     },
     {
       "key": "plasma-style",
-      "filename": "noxforge-22.0.0-plasma-style.tar.xz",
+      "filename": "noxforge-22.1.0-plasma-style.tar.xz",
       "kind": "store",
       "package": "plasmaStyle",
       "budgetBytes": 10485760
     },
     {
       "key": "plasma-style-obsidian",
-      "filename": "noxforge-22.0.0-plasma-style-obsidian.tar.xz",
+      "filename": "noxforge-22.1.0-plasma-style-obsidian.tar.xz",
       "kind": "store",
       "package": "plasmaStyleObsidian",
       "budgetBytes": 10485760
     },
     {
       "key": "colors",
-      "filename": "noxforge-22.0.0-colors.tar.xz",
+      "filename": "noxforge-22.1.0-colors.tar.xz",
       "kind": "store",
       "package": "colors",
       "budgetBytes": 10485760
     },
     {
       "key": "aurorae",
-      "filename": "noxforge-22.0.0-aurorae.tar.xz",
+      "filename": "noxforge-22.1.0-aurorae.tar.xz",
       "kind": "store",
       "package": "aurorae",
       "budgetBytes": 10485760
     },
     {
       "key": "aurorae-obsidian",
-      "filename": "noxforge-22.0.0-aurorae-obsidian.tar.xz",
+      "filename": "noxforge-22.1.0-aurorae-obsidian.tar.xz",
       "kind": "store",
       "package": "auroraeObsidian",
       "budgetBytes": 10485760
     },
     {
       "key": "icons",
-      "filename": "noxforge-22.0.0-icons.tar.xz",
+      "filename": "noxforge-22.1.0-icons.tar.xz",
       "kind": "store",
       "package": "icons",
       "budgetBytes": 10485760
     },
     {
       "key": "cursors",
-      "filename": "noxforge-22.0.0-cursors.tar.xz",
+      "filename": "noxforge-22.1.0-cursors.tar.xz",
       "kind": "store",
       "package": "cursors",
       "budgetBytes": 10485760
     },
     {
       "key": "kwin-switcher",
-      "filename": "noxforge-22.0.0-kwin-switcher.tar.xz",
+      "filename": "noxforge-22.1.0-kwin-switcher.tar.xz",
       "kind": "store",
       "package": "kwinSwitcher",
       "budgetBytes": 10485760
     },
     {
       "key": "sounds",
-      "filename": "noxforge-22.0.0-sounds.tar.xz",
+      "filename": "noxforge-22.1.0-sounds.tar.xz",
       "kind": "store",
       "package": "sounds",
       "budgetBytes": 10485760
     },
     {
       "key": "wallpapers",
-      "filename": "noxforge-22.0.0-wallpapers.tar.xz",
+      "filename": "noxforge-22.1.0-wallpapers.tar.xz",
       "kind": "store",
       "package": "wallpapers",
       "budgetBytes": 16777216
     },
     {
       "key": "rpm",
-      "filename": "noxforge-22.0.0-1.fc44.x86_64.rpm",
+      "filename": "noxforge-22.1.0-1.fc44.x86_64.rpm",
       "kind": "rpm",
       "budgetBytes": 12582912
     },
     {
       "key": "srpm",
-      "filename": "noxforge-22.0.0-1.fc44.src.rpm",
+      "filename": "noxforge-22.1.0-1.fc44.src.rpm",
       "kind": "srpm",
       "budgetBytes": 31457280
     },
@@ -368,7 +368,7 @@
     }
   ],
   "source": {
-    "archiveRoot": "NoxForge-22.0.0",
+    "archiveRoot": "NoxForge-22.1.0",
     "include": [
       "LICENSE",
       "LICENSES.md",
@@ -412,6 +412,7 @@
       "docs/evidence/v20",
       "docs/evidence/v21",
       "docs/evidence/v22",
+      "docs/evidence/v22.1",
       "docs/man",
       "docs/QUICKSTART.md",
       "docs/INSTALL_FEDORA.md",
@@ -438,6 +439,7 @@
       "docs/NOXFORGE_V20_PLAN.md",
       "docs/NOXFORGE_V21_PLAN.md",
       "docs/NOXFORGE_V22_PLAN.md",
+      "docs/NOXFORGE_V22_1_PLAN.md",
       "docs/EXPERIMENTAL_FACE_AUTH.md",
       "docs/IMPLEMENTATION_PLAN.md",
       "docs/MANUAL_TESTING.md"
@@ -460,7 +462,7 @@
     ]
   },
   "evidence": {
-    "activeRoot": "docs/evidence/v22",
+    "activeRoot": "docs/evidence/v22.1",
     "policy": {
       "offscreenIsLiveEvidence": false,
       "physicalUnavailable": "pending"

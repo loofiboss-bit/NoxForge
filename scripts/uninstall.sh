@@ -88,6 +88,41 @@ read_portable_manifest() {
     done < "${manifest}"
 }
 
+prune_portable_empty_dirs() {
+    local rel_dir dir_path
+    local -a owned_roots=(
+        "noxforge"
+        "themes/NoxForge"
+        "themes/NoxForgeObsidian"
+        "plasma/desktoptheme/io.github.loofiboss.noxforge.desktop"
+        "plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop"
+        "plasma/look-and-feel/io.github.loofiboss.noxforge.desktop"
+        "plasma/look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop"
+        "aurorae/themes/io.github.loofiboss.noxforge.desktop"
+        "aurorae/themes/io.github.loofiboss.noxforge.obsidian.desktop"
+        "kwin/tabbox/io.github.loofiboss.noxforge.desktop"
+        "kwin/tabbox/io.github.loofiboss.noxforge.obsidian.desktop"
+        "icons/NoxForge"
+        "icons/NoxForge-Cursors"
+        "sounds/NoxForge"
+        "wallpapers/NoxForge"
+        "wallpapers/NoxForge-Quiet"
+        "wallpapers/NoxForge-Ultrawide"
+        "wallpapers/NoxForge-Obsidian"
+        "wallpapers/NoxForge-Obsidian-Ultrawide"
+        "union/styles/noxforge"
+        "union/styles/noxforge-rtl"
+        "union/styles/noxforge-obsidian"
+        "union/styles/noxforge-obsidian-rtl"
+    )
+    for rel_dir in "${owned_roots[@]}"; do
+        dir_path="${data_home}/${rel_dir}"
+        if [[ -d "${dir_path}" && ! -L "${dir_path}" ]]; then
+            find -P "${dir_path}" -depth -type d -exec rmdir --ignore-fail-on-non-empty -- {} + 2>/dev/null || true
+        fi
+    done
+}
+
 uninstall_portable() {
     local user_mode=false dry_run=false lock_fd relative argument
     local -a previous_files
@@ -124,6 +159,7 @@ uninstall_portable() {
     if [[ "${dry_run}" == true ]]; then
         printf 'Dry run complete; no files or settings were changed.\n'
     else
+        prune_portable_empty_dirs
         printf 'Removed only NoxForge-owned files. KDE settings were not changed.\n'
     fi
 }

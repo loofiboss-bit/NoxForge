@@ -1,8 +1,8 @@
-# NoxForge 22.0.0 — Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality
+# NoxForge 22.1.0 — Native Plasma 6.8 / Qt 6.12 Craft, Dynamic 6-Accent Coherence & UX Polish
 
 NoxForge is an original MIT-licensed Plasma visual system: quiet graphite
 surfaces, true-black OLED variants, an adaptive 6-accent engine, restrained
-detail, and a compact Forge Notch. Version 22.0.0 targets Fedora 44, Fedora 45, and Arch
+detail, and a compact Forge Notch. Version 22.1.0 targets Fedora 44, Fedora 45, and Arch
 Plasma/KWin 6.8+ with Qt 6.11/6.12 on Wayland. It delivers a native C++20
 KDecoration3 window decoration plugin (`io.github.loofiboss.noxforge.so`) with
 Aurorae v2 portable fallback, full 16-module + RTL Plasma 6.8.4 Union CSS
@@ -11,11 +11,12 @@ Aurorae v2 portable fallback, full 16-module + RTL Plasma 6.8.4 Union CSS
 (`430` scalable + `896` optical variants preserving upstream app icons), Plasma 6
 Wayland `cursors_scalable/` + 4× AA Xcursors, Tactile Forge Audio v2, true PNG24
 wallpapers (`16:10`, `32:9`, dynamic `images_dark/`), native Qt 6 style plugin
-(`libnoxforge6.so`), differentiated GTK 3/4 Libadwaita themes, Control Center v7
-with 1-click safe repair (`noxforge-ctl repair`), Ecosystem v4 (`25` tools),
-Tokens Schema 18, and read-only Doctor Schema 15 diagnostics.
-See the [22.0.0 release notes](https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.0.0)
-and the [v22 release plan](docs/NOXFORGE_V22_PLAN.md).
+(`libnoxforge6.so`) with live reduced-motion and HighContrast preference support,
+token-driven GTK 3/4 Libadwaita themes with RTL & reduced-motion support, Control Center v7
+with non-blocking scoped progress/Cancel and 1-click safe repair (`noxforge-ctl repair --list|--dry-run|--rollback`),
+detected-only Ecosystem v4 (`25` tools), Tokens Schema 18, and read-only Doctor Schema 15 diagnostics.
+See the [22.1.0 release notes](https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.1.0)
+and the [v22.1 release plan](docs/NOXFORGE_V22_1_PLAN.md).
 
 ![NoxForge Hero Showcase](media/store/01_hero_desktop_showcase_2560x1440.png)
 

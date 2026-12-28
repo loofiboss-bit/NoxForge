@@ -22,7 +22,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-VERSION = "22.0.0"
+VERSION = "22.1.0"
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_DIR = Path(__file__).resolve().parent
 
@@ -80,7 +80,9 @@ from noxforge_lib.desktop import (  # noqa: E402,F401
 from noxforge_lib.repair import (  # noqa: E402,F401
     SAFE_REPAIR_IDS,
     collect_doctor_report,
+    list_repairs,
     plan_repairs,
+    rollback_repairs,
     run_repairs,
 )
 from noxforge_lib.ecosystem import (  # noqa: E402,F401
@@ -312,6 +314,11 @@ def main(argv: list[str] | None = None) -> int:
 
     eco_apply = eco_sub.add_parser("apply", help="Deploy themes to ecosystem applications (with automatic .noxforge.bak backup)")
     eco_apply.add_argument("apps", nargs="*", default=["all"], help="Target app names or 'all'")
+    eco_apply.add_argument(
+        "--include-undetected",
+        action="store_true",
+        help="Also write configs for undetected/uninstalled apps when applying 'all'",
+    )
     eco_apply.add_argument("-n", "--dry-run", action="store_true", help="Simulate without copying files")
     eco_apply.add_argument("--json", action="store_true", help="Output result as JSON")
 
@@ -394,6 +401,8 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Comma-separated repair IDs (e.g. gtk-import-order,palette-sync,ecosystem-drift)",
     )
+    repair_parser.add_argument("--list", action="store_true", help="List all supported safe repair IDs and descriptions")
+    repair_parser.add_argument("--rollback", action="store_true", help="Restore KDE/GTK configs from .noxforge.bak backups created by repair")
     repair_parser.add_argument("-n", "--dry-run", action="store_true", help="Preview planned repairs without modifying files")
     repair_parser.add_argument("--json", action="store_true", help="Output result as JSON")
 
@@ -533,7 +542,21 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "status":
-        status = get_current_status()
+        status = dict(get_current_status())
+        try:
+            wp = manage_wallpaper("status")
+            deco = manage_decoration("status")
+            mot = manage_motion("status")
+            ff = manage_fastfetch(action="status")
+            sched = manage_schedule("status")
+            status["wallpaperVariant"] = wp.get("activeVariant", "standard")
+            status["decorationMode"] = deco.get("mode", "aurorae")
+            status["reducedMotion"] = bool(mot.get("reducedMotion", False))
+            status["fastfetchPreset"] = ff.get("preset", "main")
+            status["schedule"] = sched.get("schedule", "none")
+            status["scheduleActive"] = bool(sched.get("active", False))
+        except Exception:
+            pass
         if args.json:
             print(json.dumps(status, indent=2))
         else:
@@ -629,7 +652,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "ecosystem":
         eco_cmd = getattr(args, "eco_command", None)
         if eco_cmd == "apply":
-            res = ecosystem_apply(app_names=args.apps, dry_run=args.dry_run)
+            res = ecosystem_apply(
+                app_names=args.apps,
+                dry_run=args.dry_run,
+                include_undetected=getattr(args, "include_undetected", False),
+            )
             if args.json:
                 print(json.dumps(res, indent=2))
             else:
@@ -756,6 +783,24 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "repair":
+        if getattr(args, "list", False):
+            items = list_repairs()
+            if args.json:
+                print(json.dumps({"status": "ok", "repairs": items}, indent=2))
+            else:
+                print("Supported safe repair IDs:")
+                for item in items:
+                    print(f"  - {item['id']:<22} {item['description']}")
+            return 0
+        if getattr(args, "rollback", False):
+            res = rollback_repairs(dry_run=args.dry_run)
+            if args.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(f"[NoxForge Repair Rollback] {res['status'].upper()} (restored={len(res['restored'])})")
+                for path in res["restored"]:
+                    print(f"  - restored: {path}")
+            return 0
         only_list = [x.strip() for x in args.only.split(",") if x.strip()] if args.only else None
         try:
             res = run_repairs(only=only_list, dry_run=args.dry_run)

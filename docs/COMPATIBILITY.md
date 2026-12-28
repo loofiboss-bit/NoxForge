@@ -75,8 +75,8 @@ KPackage metadata is at the Global Theme and Plasma Style archive roots, and
 all packages reject symlinks. Installation, upgrade, and removal do not apply
 NoxForge, edit KDE/PLM/SDDM configuration, or switch display managers.
 
-The [v22 release plan](NOXFORGE_V22_PLAN.md) defines the qualification scope.
-The [release artifacts](https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.0.0)
+The [v22.1 release plan](NOXFORGE_V22_1_PLAN.md) defines the qualification scope.
+The [release artifacts](https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.1.0)
 include `qualification.json` with the automated checks and their runtime scope.
 The Arch container evidence covers package build, installation, integrity, and
 removal. Physical login/PAM, audio, input, mixed displays, live Arch upgrades

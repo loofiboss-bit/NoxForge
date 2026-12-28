@@ -105,6 +105,7 @@ private:
     QString m_currentAction;
     QProcess *m_process = nullptr;
     QTimer m_timeoutTimer;
+    QTimer m_reloadDebounceTimer;
 };
 
 } // namespace NoxForge

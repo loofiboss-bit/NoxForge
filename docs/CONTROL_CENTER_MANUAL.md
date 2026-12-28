@@ -6,17 +6,17 @@
 
 ## 1. Overview
 
-In **v22.0.0**, NoxForge provides a live hot-reload command-line utility (`noxforge-ctl`) and a 5-tab interactive PySide6 graphical interface (**Control Center v7** / `noxforge-ctl gui` / application launcher) using non-blocking `CommandWorker(QThread)` execution and native `NoxForge` QStyle dogfooding.
+In **v22.1.0**, NoxForge provides a live hot-reload command-line utility (`noxforge-ctl`) and a 5-tab interactive PySide6 graphical interface (**Control Center v7** / `noxforge-ctl gui` / application launcher) using non-blocking `CommandWorker(QThread)` execution, scoped action disabling with a live status-bar progress indicator + Cancel control, and native `NoxForge` QStyle dogfooding.
 
 Key capabilities:
-- **Profile Switching & Live Hot-Reload**: Instantly switch between deep slate **Graphite** and pure `#000000` **Obsidian OLED**, preserving active native KDecoration3 (or Aurorae v2) decorations while hot-reloading Plasma (`KGlobalSettings`), KWin, GTK (`gsettings`), terminals (`SIGUSR1` to current-UID Kitty/Foot/Ghostty), `tmux`, and Neovim (opt out via `--no-reload` or `NOXFORGE_SKIP_LIVE_RELOAD=1`).
-- **Native KDecoration3, Panel-Plasmoid & Safe Repair (`decoration`, `applet`, `repair`)**: Switch between native C++20 KDecoration3 (`io.github.loofiboss.noxforge`) and Aurorae v2, tune border size (`none|tiny|normal|large`), opacity (`45–100`), shadow strength (`0–100`), Forge Notch, and accent rail; inspect the opt-in pure Qt 6 Plasma 6 Panel-Plasmoid; and preview/apply safe reversible Doctor Schema 15 repairs (`--dry-run` + `.noxforge.bak` preservation).
-- **6-Accent Matrix & Wallpaper Accent Extractor**: Choose from 6 WCAG-verified accents (`lime`, `cyan`, `violet`, `amber`, `crimson`, `ice`, `system`, or custom WCAG AA hex), extract a safe accent directly from any wallpaper (`accent --from-wallpaper`), and optionally render an accent-tinted wallpaper (`--sync-wallpaper`) with user-local Aurorae rail sync.
-- **Named Presets (`preset`)**: Save, list, apply, and delete named configuration snapshots (`profile`, `accent`, `opacity`, `opacityPreset`, `wallpaper`, `reduced_motion`, `union_mode`) and bind them to Day/Night schedules (`--day-preset`/`--night-preset`).
+- **Profile Switching & Live Hot-Reload**: Instantly switch between deep slate **Graphite** and pure `#000000` **Obsidian OLED**, preserving active native KDecoration3 (or Aurorae v2, including custom titlebar opacity) decorations while hot-reloading Plasma (`KGlobalSettings`), KWin, GTK (`gsettings`), terminals (`SIGUSR1` to current-UID Kitty/Foot/Ghostty), `tmux`, and Neovim (opt out via `--no-reload` or `NOXFORGE_SKIP_LIVE_RELOAD=1`).
+- **Native KDecoration3, Panel-Plasmoid & Safe Repair (`decoration`, `applet`, `repair`)**: Switch between native C++20 KDecoration3 (`io.github.loofiboss.noxforge`) and Aurorae v2, tune border size (`none|tiny|normal|large`), opacity (`45–100`), shadow strength (`0–100`), Forge Notch, and accent rail; inspect the opt-in pure Qt 6 Plasma 6 Panel-Plasmoid; and list, preview, apply, or roll back safe reversible Doctor Schema 15 repairs (`--list`, `--dry-run`, `--rollback` with `.noxforge.bak` preservation).
+- **Dynamic 6-Accent Matrix & Wallpaper Accent Extractor**: Choose from 6 WCAG-verified accents (`lime`, `cyan`, `violet`, `amber`, `crimson`, `ice`, `system`, or custom WCAG AA hex) — propagated dynamically across Plasma DesktopTheme SVGs (`ColorScheme-Highlight`), Panel-Plasmoid, TabBox, OSD, LockScreen, Logout/SystemDialog, GTK, and Control Center — extract a safe accent directly from any wallpaper (`accent --from-wallpaper`), and optionally render an accent-tinted wallpaper (`--sync-wallpaper`) with user-local Aurorae rail sync.
+- **Named Presets (`preset`)**: Save, list, apply, and delete named configuration snapshots (`profile`, `accent`, `opacity`, `opacityPreset`, `wallpaper`, `reduced_motion`, `union_mode`) preserving `"system"` accent mode, and bind them to Day/Night schedules (`--day-preset`/`--night-preset`).
 - **Kinetic & Duotone Icon Studio (`icons`)**: Preview cached live 16-frame animated sprites and 10%/20%/25% multi-level status ladders alongside 430 scalable + 896 optical Duotone Surface system icons (preserving authentic upstream third-party app icons).
-- **Transparency & Opacity (`opacity`)**: Integrated tuning of panel, dialog, tooltip, and Aurorae v2 window decoration opacity via presets (`solid`, `default`/`original`, `frost`, `glass`, `ultra`) or fine-grained sliders, persisted to `~/.config/noxforge/preferences.json`.
-- **Ecosystem v4 & Flatpak (`ecosystem`, `fastfetch`, `flatpak`)**: Non-destructively deploy or restore themes across 25 developer tools (with XDG isolation, symlink-safe `.noxforge.bak` backups, `bat`, `delta`, `fzf`, `eza`, `wofi`, and strictly opt-in Fastfetch Kinetic Studio v2 `main`/`cyber`/`minimal` presets) plus Flatpak theme, icon, and cursor overrides.
-- **Diagnostics (`doctor`)**: Built-in integration with strictly read-only `noxforge-doctor` (**Schema 15**) displaying a responsive 2×5 health badge grid (`Core`, `Palette`, `GTK/Adw`, `Flatpak`, `Ecosystem`, `Union 6.8.4`, `KDec3`, `Plasmoid`, `Wayland 6.8`, `Icons`) and 1-click safe repair.
+- **Transparency & Opacity (`opacity`)**: Integrated tuning of panel, dialog, widget, tooltip, and Aurorae v2 window decoration opacity via presets (`solid`, `default`/`original`, `frost`, `glass`, `ultra`) or fine-grained sliders, persisted to `~/.config/noxforge/preferences.json`.
+- **Ecosystem v4 & Flatpak (`ecosystem`, `fastfetch`, `flatpak`)**: Non-destructively deploy or restore themes across 25 developer tools — targeting **detected apps only** by default for `ecosystem apply all` (with `--include-undetected` CLI opt-in and `"Show Detected Only"` filter in the GUI), XDG isolation, symlink-safe `.noxforge.bak` backups (`"Restore Backup"` vs `"Remove Theme"` distinction), and opt-in Fastfetch Kinetic Studio v2 (`main`/`cyber`/`minimal`) plus Flatpak overrides.
+- **Diagnostics (`doctor`)**: Built-in integration with strictly read-only `noxforge-doctor` (**Schema 15**) displaying a responsive health badge grid (`Core`, `Palette`, `GTK/Adw`, `Flatpak`, `Ecosystem`, `Union 6.8.4`, `KDec3`, `Plasmoid`, `Wayland 6.8`, `Icons`) with contextual tooltips and 1-click safe repair.
 
 ---
 
@@ -39,9 +39,11 @@ noxforge-ctl decoration --mode aurorae --dry-run
 # Inspect the opt-in Plasma 6 Panel-Plasmoid (never auto-added to panels)
 noxforge-ctl applet --status --json
 
-# Preview or execute safe, reversible repairs based on Doctor Schema 15 findings
+# List, preview, execute, or roll back safe reversible repairs based on Doctor Schema 15 findings
+noxforge-ctl repair --list
 noxforge-ctl repair --dry-run --json
 noxforge-ctl repair --only gtk-import-order,ecosystem-drift
+noxforge-ctl repair --rollback --dry-run
 ```
 
 ### Subcommands
@@ -74,7 +76,8 @@ Deploy or restore NoxForge themes for supported tools (`bat`, `delta`, `fzf`, `e
 
 ```bash
 noxforge-ctl ecosystem status
-noxforge-ctl ecosystem apply all
+noxforge-ctl ecosystem apply all                      # Detected apps only (default)
+noxforge-ctl ecosystem apply all --include-undetected # Opt-in: include undetected apps
 noxforge-ctl ecosystem apply yazi lazygit zellij tmux bat delta
 noxforge-ctl ecosystem restore all
 ```
@@ -168,10 +171,11 @@ noxforge-ctl fastfetch --status
 ```
 
 #### `status`
-Inspect the currently active profile, accent color, color scheme, Plasma style, Aurorae decoration, and TabBox switcher:
+Inspect the currently active profile, accent color, color scheme, Plasma style, Aurorae/KDecoration3 window decoration mode, TabBox switcher, wallpaper variant, reduced-motion state, Fastfetch preset, and Day/Night schedule status:
 
 ```bash
 noxforge-ctl status
+noxforge-ctl status --json
 ```
 
 #### `opacity`
@@ -219,28 +223,29 @@ noxforge-ctl gui
 
 Launch from the KDE Application Launcher under **Settings > NoxForge Control Center**, or run `noxforge-ctl gui` in the terminal.
 
-The interface is organized into five dedicated tabs plus the integrated **Kinetic Icon Studio**:
+The interface is organized into five dedicated tabs, with a persistent header banner (`Export Preset…` / `Import Preset…` with change-summary confirmation) and a non-blocking status bar (`ProgressBar` + `Cancel`):
 
 1. **Profile & Accent**:
-   - Visual toggle between **Graphite** (`#0D1419`) and **Obsidian OLED** (`#000000`) profiles.
-   - Live Forge Accent Matrix swatches (`Lime`, `Cyan`, `Violet`, `Amber`, `Crimson`, `Ice`, `System`, or custom hex with live WCAG AA contrast badges).
+   - Visual toggle between **Graphite** (`#0D1419`) and **Obsidian OLED** (`#000000`) profiles, plus `1-Click Full Setup`.
+   - Live Forge Accent Matrix swatches (`Lime`, `Cyan`, `Violet`, `Amber`, `Crimson`, `Ice`, `System`) plus an inline **Custom Hex** quick-input/Apply row synchronized with Tab 3's WCAG AA contrast analyzer.
+   - **Wallpaper Selector** with cached preview, **Window Decoration Engine** (native KDecoration3 vs Aurorae v2 + debounced border-size selector), **Plasma 6.8 Union & KWin CSD** controls, and **Named Presets** (with overwrite confirmation).
    - **Kinetic Icon Studio**: Live animated `process-working` spinner preview, interactive Battery/Wi-Fi/Volume level slider, and `16px`/`22px`/`scalable` optical toggle.
-   - Configurable Day/Night diurnal scheduling controls.
+   - Configurable Day/Night diurnal scheduling controls (debounced time updates + explicit `Apply Schedule` button preserving assigned presets).
 
 2. **Transparency & Depth**:
    - Quick presets: **Solid** (98%), **Original** (94%), **Frost** (78%, recommended with KWin Blur), **Glass** (60%), and **Ultra** (40%).
-   - Granular adjustment sliders for Panels, Dialogs, Widgets, and Aurorae Titlebars with a real-time blur preview.
+   - Granular adjustment sliders for Panels, Dialogs, Widgets, Tooltips, and Aurorae v2 Titlebars (with an inline notice when native KDecoration3 is active), real-time KWin Blur preview, and clear **Reset Sliders** (preview only) vs **Reset & Apply** (write factory defaults) buttons.
 
 3. **Accessibility & Motion**:
-   - System-wide Reduced Motion toggles (`AnimationDurationFactor` & GTK `enable-animations`).
-   - High-contrast focus ring and Plasma 6.8 `plasma-union` / KWin CSD controls.
+   - System-wide Reduced Motion toggles (`AnimationDurationFactor` & GTK `enable-animations`) and kinetic shake/flash simulation previews.
+   - Full Custom Accent Hex Picker & live WCAG AA/AAA contrast analyzer (synchronized with Tab 1).
 
 4. **System Health & Doctor**:
-   - Read-only `noxforge-doctor` (Schema 15) diagnostics include native decoration, Union coverage, panel widget status, and suggested repairs.
-   - Safe Repair previews and runs explicit `noxforge-ctl repair` actions; reports can be exported separately.
+   - Read-only `noxforge-doctor` (Schema 15) diagnostics with a responsive 10-badge summary grid (with contextual tooltips explaining `OK` / `OPT-IN` / `CHECK` states) and copyable full report.
+   - Clearly separated **`1-Click Safe Repair`** (targeted Doctor Schema 15 remediations) and **`Sync & Remediate Desktop`** (full palette/GTK/ecosystem alignment).
 
 5. **Ecosystem & Apps**:
-   - Detect, deploy, preview, or restore NoxForge Graphite/Obsidian themes across 25 supported CLI, editor, and desktop applications (including Yazi, Lazygit, Zellij, Tmux, Zed, Neovim, Helix, Ghostty, Kitty, Alacritty, Foot, btop, Starship, Obsidian, Rofi) and toggle Flatpak sandbox overrides.
+   - Detect, filter (`Search` + **`Show Detected Only`**), deploy (`Deploy All Detected Themes` targets detected tools only), or revert NoxForge Graphite/Obsidian themes across 25 supported CLI, editor, and desktop applications — clearly distinguishing **`Restore Backup`** (restores `.noxforge.bak`) from **`Remove Theme`** (removes NoxForge-created configs), with confirmation on `Restore All Backups` — plus synced Fastfetch Kinetic Studio v2 preset selector and Flatpak sandbox overrides.
 
 ---
 

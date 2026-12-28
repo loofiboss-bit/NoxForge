@@ -354,3 +354,5 @@ touched_files+=("${manifest_relative}")
 mv -fT -- "${payload}/${manifest_relative}" "${target}"
 committed=true
 printf 'Installed NoxForge portable components below %s. No KDE settings were changed.\n' "${data_home}"
+printf 'Tip: Add NoxForge portable CLI tools (noxforge-ctl, noxforge-doctor, noxforge-opacity) to your PATH:\n'
+printf '  export PATH="%s/noxforge/bin:%s"\n' "${data_home}" "\$PATH"

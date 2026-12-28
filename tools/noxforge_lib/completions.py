@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .ecosystem import SUPPORTED_ECOSYSTEM_APPS
+from .repair import SAFE_REPAIR_IDS
 
 
 def generate_completion(shell: str) -> str:
@@ -17,6 +18,7 @@ def generate_completion(shell: str) -> str:
     profiles_str = "graphite obsidian"
     wallpapers_str = "standard obsidian quiet ultrawide obsidian-ultrawide"
     eco_apps_str = " ".join(SUPPORTED_ECOSYSTEM_APPS.keys())
+    repair_ids_str = " ".join(SAFE_REPAIR_IDS)
 
     if shell == "bash":
         return f"""# bash completion for noxforge-ctl
@@ -70,7 +72,7 @@ _noxforge_ctl() {{
             COMPREPLY=($(compgen -W "--status --json" -- "$cur"))
             ;;
         repair)
-            COMPREPLY=($(compgen -W "--only gtk-import-order palette-sync ecosystem-drift flatpak-overrides decoration-fallback stale-svg-cache --dry-run --json" -- "$cur"))
+            COMPREPLY=($(compgen -W "--only {repair_ids_str} --list --rollback --dry-run --json" -- "$cur"))
             ;;
         icons)
             COMPREPLY=($(compgen -W "--status --sync-accent --verify --dry-run --json" -- "$cur"))
@@ -79,7 +81,7 @@ _noxforge_ctl() {{
             if [[ $cword -eq 2 ]]; then
                 COMPREPLY=($(compgen -W "status apply restore rollback" -- "$cur"))
             else
-                COMPREPLY=($(compgen -W "all $eco_apps --dry-run --json" -- "$cur"))
+                COMPREPLY=($(compgen -W "all $eco_apps --include-undetected --dry-run --json" -- "$cur"))
             fi
             ;;
         completion)
@@ -159,7 +161,7 @@ _noxforge_ctl() {{
                 _arguments '--status' '--json'
                 ;;
             repair)
-                _arguments '--only[repair ids]:ids:(gtk-import-order palette-sync decoration-fallback reduced-motion-sync union-style-sync ecosystem-drift)' '--dry-run' '--json'
+                _arguments '--only[repair ids]:ids:({repair_ids_str})' '--list' '--rollback' '--dry-run' '--json'
                 ;;
             icons)
                 _arguments '--status' '--sync-accent' '--verify' '--dry-run' '--json'
@@ -168,7 +170,7 @@ _noxforge_ctl() {{
                 if (( CURRENT == 3 )); then
                     _values 'subcommands' status apply restore rollback
                 else
-                    _arguments '--dry-run' '--json' '*:apps:(all {eco_apps_str})'
+                    _arguments '--include-undetected' '--dry-run' '--json' '*:apps:(all {eco_apps_str})'
                 fi
                 ;;
             completion)
@@ -198,10 +200,11 @@ _noxforge_ctl "$@"
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from kwin-csd" -l enable -l disable -l status -l profile -l dry-run -l json')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from decoration" -l mode -l border-size -l opacity -l shadow-strength -l forge-notch -l no-forge-notch -l accent-rail -l no-accent-rail -l profile -l dry-run -l json')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from applet" -l status -l json')
-        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from repair" -l only -l dry-run -l json')
+        lines.append(f'complete -c noxforge-ctl -n "__fish_seen_subcommand_from repair" -l only -a "{repair_ids_str}"')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from repair" -l list -l rollback -l dry-run -l json')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from icons" -l status -l sync-accent -l verify -l dry-run -l json')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from ecosystem" -a "status apply restore rollback"')
-        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from ecosystem" -a "all" -l dry-run -l json')
+        lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from ecosystem" -a "all" -l include-undetected -l dry-run -l json')
         for app in SUPPORTED_ECOSYSTEM_APPS.keys():
             lines.append(f'complete -c noxforge-ctl -n "__fish_seen_subcommand_from ecosystem" -a "{app}"')
         lines.append('complete -c noxforge-ctl -n "__fish_seen_subcommand_from completion" -a "bash zsh fish"')

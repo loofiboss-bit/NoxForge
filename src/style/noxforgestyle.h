@@ -49,6 +49,8 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    bool isHighContrastMode() const;
+    QColor resolvedBorder(bool obsidian, bool strong = false) const;
     void refreshConfigCache() const;
     bool isObsidianConfig() const;
     bool isObsidianMode(const QStyleOption *option = nullptr,
@@ -58,9 +60,10 @@ private:
                       bool target) const;
     qreal motionScale(const QWidget *widget = nullptr) const;
 
-    NoxForgeMotion m_motion;
+    mutable NoxForgeMotion m_motion;
     mutable QFileSystemWatcher m_configWatcher;
     mutable bool m_configDirty = true;
+    mutable QString m_cachedXdgConfigHome;
     mutable QString m_cachedConfigPath;
     mutable qint64 m_cachedConfigInode = 0;
     mutable qint64 m_cachedConfigMtimeSec = 0;

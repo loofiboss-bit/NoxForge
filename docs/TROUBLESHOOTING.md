@@ -17,8 +17,9 @@ requests privileges.
 ## Edition is mixed or incomplete
 
 Read Schema 15 `issues`, `remediations`, `edition.missingMandatory`, and each component's
-`effectivePath` and `shadowedPaths`. Text output uses the same findings. Preview safe,
-reversible fixes with `noxforge-ctl repair --dry-run` before applying with `noxforge-ctl repair`.
+`effectivePath` and `shadowedPaths`. Text output uses the same findings. Inspect available
+remediations with `noxforge-ctl repair --list`, preview changes with `noxforge-ctl repair --dry-run`,
+apply with `noxforge-ctl repair`, or undo config changes cleanly with `noxforge-ctl repair --rollback`.
 
 | Finding | Interpretation and next action |
 | --- | --- |
@@ -45,8 +46,9 @@ motion policies (`reducedMotion`), and experimental face authentication (`faceAu
 Doctor also reports selected palette variants through
 `paletteSynchronization`; a `palette-desynchronization` issue means detected
 NoxForge surfaces use mixed Graphite and Obsidian variants. You can quickly
-align your configuration using `noxforge-doctor --apply-sync graphite` or
-`noxforge-doctor --apply-sync obsidian`, or via `noxforge-ctl switch {graphite|obsidian}`.
+align your configuration (including GTK 3/4, Konsole, and active decoration mode) using
+`noxforge-doctor --apply-sync graphite` or `noxforge-doctor --apply-sync obsidian`, or via
+`noxforge-ctl sync --profile {graphite|obsidian}` / `noxforge-ctl switch {graphite|obsidian}`.
 The `ecosystem.flatpakThemesOverride` field reports whether Flatpak applications
 have read-only access to the theme data root. Native Qt and login assets are
 not portable requirements. An active

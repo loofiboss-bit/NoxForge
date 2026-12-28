@@ -23,7 +23,16 @@ class ProfileAccentTab(OperationTab):
         defer_refresh: bool = False,
     ) -> None:
         super().__init__(parent, operations)
-        self._svg_cache: dict[tuple[str, int, str, int | None], QtGui.QPixmap] = {}
+        self._svg_cache: dict[tuple[str, int, str, int | None, int], QtGui.QPixmap] = {}
+        self._wp_thumb_cache: dict[tuple[str, int, int, int], QtGui.QPixmap] = {}
+        self._deco_border_timer = QtCore.QTimer(self)
+        self._deco_border_timer.setSingleShot(True)
+        self._deco_border_timer.setInterval(350)
+        self._deco_border_timer.timeout.connect(self._commit_decoration_border)
+        self._sched_debounce_timer = QtCore.QTimer(self)
+        self._sched_debounce_timer.setSingleShot(True)
+        self._sched_debounce_timer.setInterval(400)
+        self._sched_debounce_timer.timeout.connect(self._commit_schedule_time_change)
         root_layout = QtWidgets.QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
@@ -44,6 +53,7 @@ class ProfileAccentTab(OperationTab):
         p_layout = QtWidgets.QVBoxLayout(profile_group)
 
         desc = QtWidgets.QLabel("Switch between standard Graphite gray surfaces and true pitch-black Obsidian OLED with one click:")
+        desc.setWordWrap(True)
         desc.setStyleSheet("color: #A6B4B9; margin-bottom: 8px;")
         p_layout.addWidget(desc)
 
@@ -78,6 +88,7 @@ class ProfileAccentTab(OperationTab):
         a_layout = QtWidgets.QVBoxLayout(accent_group)
 
         a_desc = QtWidgets.QLabel("Select signature accent color for controls, focus rings, GTK/Libadwaita, and notch indicators:")
+        a_desc.setWordWrap(True)
         a_desc.setStyleSheet("color: #A6B4B9; margin-bottom: 8px;")
         a_layout.addWidget(a_desc)
 
@@ -108,6 +119,24 @@ class ProfileAccentTab(OperationTab):
                 accent_grid.addWidget(btn, idx // 2, idx % 2)
 
         a_layout.addLayout(accent_grid)
+
+        # Quick Custom Hex Accent shortcut (synced with Accessibility tab WCAG analyzer)
+        custom_row = QtWidgets.QHBoxLayout()
+        custom_lbl = QtWidgets.QLabel("Custom Hex:")
+        custom_lbl.setStyleSheet("color: #A6B4B9;")
+        self.quick_custom_hex = QtWidgets.QLineEdit("#A3FF47")
+        self.quick_custom_hex.setPlaceholderText("#RRGGBB (WCAG AA >= 4.5:1)")
+        self.quick_custom_hex.setMaxLength(7)
+        self.quick_custom_hex.setFixedWidth(120)
+        self.quick_custom_hex.setAccessibleName("Quick Custom Accent Hex Input")
+        self.btn_quick_custom_apply = QtWidgets.QPushButton("Apply Hex")
+        self.btn_quick_custom_apply.setAccessibleName("Apply Quick Custom Accent")
+        self.btn_quick_custom_apply.clicked.connect(self.apply_quick_custom_accent)
+        custom_row.addWidget(custom_lbl)
+        custom_row.addWidget(self.quick_custom_hex)
+        custom_row.addWidget(self.btn_quick_custom_apply)
+        custom_row.addStretch()
+        a_layout.addLayout(custom_row)
 
         # Wallpaper Accent Extractor & Sync Row
         extract_row = QtWidgets.QHBoxLayout()
@@ -472,6 +501,10 @@ class ProfileAccentTab(OperationTab):
         self.night_time.setKeyboardTracking(False)
         self.night_time.timeChanged.connect(self.on_time_changed)
 
+        self.btn_apply_schedule = QtWidgets.QPushButton("Apply Times")
+        self.btn_apply_schedule.setAccessibleName("Apply Day Night Schedule Times")
+        self.btn_apply_schedule.clicked.connect(self._commit_schedule_time_change)
+
         self.timer_status_badge = QtWidgets.QLabel("○ TIMER INACTIVE")
         self.timer_status_badge.setAccessibleName("Systemd Timer Status")
 
@@ -479,6 +512,7 @@ class ProfileAccentTab(OperationTab):
         s_layout.addWidget(self.day_time)
         s_layout.addWidget(night_lbl)
         s_layout.addWidget(self.night_time)
+        s_layout.addWidget(self.btn_apply_schedule)
         s_layout.addWidget(self.timer_status_badge)
         s_layout.addStretch()
         layout.addWidget(sched_group)
@@ -528,12 +562,14 @@ class ProfileAccentTab(OperationTab):
 
         orig_rect = self.test_box.geometry()
         anim = QtCore.QSequentialAnimationGroup(self)
+        prev_rect = orig_rect
         for dx, dur in [(-8, 40), (8, 40), (-4, 40), (4, 40), (0, 60)]:
             step = QtCore.QPropertyAnimation(self.test_box, b"geometry")
             step.setDuration(dur)
-            step.setStartValue(self.test_box.geometry())
+            step.setStartValue(prev_rect)
             target_rect = QtCore.QRect(orig_rect.x() + dx, orig_rect.y(), orig_rect.width(), orig_rect.height())
             step.setEndValue(target_rect)
+            prev_rect = target_rect
             anim.addAnimation(step)
 
         def restore() -> None:
@@ -563,11 +599,15 @@ class ProfileAccentTab(OperationTab):
         accent_hex: str,
         sprite_frame: int | None = None,
     ) -> QtGui.QPixmap:
-        cache_key = (str(svg_path), size, accent_hex.upper(), sprite_frame)
+        dpr = max(1.0, float(self.devicePixelRatioF()))
+        dpr_bucket = int(round(dpr * 100))
+        phys_size = max(1, int(round(size * dpr)))
+        cache_key = (str(svg_path), size, accent_hex.upper(), sprite_frame, dpr_bucket)
         cached = self._svg_cache.get(cache_key)
         if cached is not None:
             return cached
-        pix = QtGui.QPixmap(size, size)
+        pix = QtGui.QPixmap(phys_size, phys_size)
+        pix.setDevicePixelRatio(dpr)
         pix.fill(QtCore.Qt.GlobalColor.transparent)
         if not svg_path.is_file():
             return pix
@@ -579,7 +619,7 @@ class ProfileAccentTab(OperationTab):
         if sprite_frame is not None:
             default_sz = renderer.defaultSize()
             frame_count = max(1, round(default_sz.height() / max(1, default_sz.width())))
-            sheet = QtGui.QPixmap(size, size * frame_count)
+            sheet = QtGui.QPixmap(phys_size, phys_size * frame_count)
             sheet.fill(QtCore.Qt.GlobalColor.transparent)
             painter = QtGui.QPainter(sheet)
             renderer.render(painter)
@@ -587,8 +627,10 @@ class ProfileAccentTab(OperationTab):
             if len(self._svg_cache) > 256:
                 self._svg_cache.clear()
             for idx in range(frame_count):
-                self._svg_cache[(str(svg_path), size, accent_hex.upper(), idx)] = sheet.copy(0, idx * size, size, size)
-            return self._svg_cache[(str(svg_path), size, accent_hex.upper(), sprite_frame % frame_count)]
+                frame_pix = sheet.copy(0, idx * phys_size, phys_size, phys_size)
+                frame_pix.setDevicePixelRatio(dpr)
+                self._svg_cache[(str(svg_path), size, accent_hex.upper(), idx, dpr_bucket)] = frame_pix
+            return self._svg_cache[(str(svg_path), size, accent_hex.upper(), sprite_frame % frame_count, dpr_bucket)]
         painter = QtGui.QPainter(pix)
         renderer.render(painter)
         painter.end()
@@ -836,14 +878,14 @@ class ProfileAccentTab(OperationTab):
             self.chk_kwin_csd.blockSignals(False)
 
         if hasattr(noxforge_ctl, "manage_decoration") and hasattr(self, "deco_status_lbl"):
-            deco_info = noxforge_ctl.manage_decoration("status", profile=profile)
+            deco_info = noxforge_ctl.manage_decoration("status")
             d_mode = str(deco_info.get("mode", "aurorae")).upper()
             kdec_avail = bool(deco_info.get("kdecoration3Available", False))
             self.deco_status_lbl.setText(
                 f"Decoration: ● {d_mode} ({'KDecoration3 plugin ready' if kdec_avail else 'Aurorae v2 portable mode'})"
             )
             self.deco_status_lbl.setStyleSheet(
-                f"color: {'#A3FF47' if d_mode == 'KDECORATION3' else '#22D3EE'}; font-weight: 600;"
+                f"color: {acc if d_mode == 'KDECORATION3' else '#22D3EE'}; font-weight: 600;"
             )
             self.btn_deco_kdec3.setEnabled(kdec_avail)
             self.btn_deco_kdec3.setToolTip(
@@ -926,8 +968,11 @@ class ProfileAccentTab(OperationTab):
         surf_hex = "#0A0F13" if is_obs else "#141E25"
         border_hex = "#2F414B"
         text_hex = "#E8F0F2"
-        acc = accent_hex or "#A3FF47"
+        pal = noxforge_core.resolve_accent_palette(accent_hex or "#A3FF47", is_obsidian=is_obs)
+        acc = pal["accent"]
+        surf_sel = pal["surfaceSelected"]
 
+        swatch_card_bg = "#0A0F13" if is_obs else "#1A2832"
         self.swatch_bg.setText(f"BG {bg_hex}")
         self.swatch_bg.setStyleSheet(f"background-color: {bg_hex}; color: #A6B4B9; border: 1px solid {border_hex}; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 2px 6px;")
 
@@ -935,21 +980,23 @@ class ProfileAccentTab(OperationTab):
         self.swatch_surf.setStyleSheet(f"background-color: {surf_hex}; color: #E8F0F2; border: 1px solid {border_hex}; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 2px 6px;")
 
         self.swatch_border.setText(f"BORDER {border_hex}")
-        self.swatch_border.setStyleSheet(f"background-color: #1A2832; color: #E8F0F2; border: 2px solid {border_hex}; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 2px 6px;")
+        self.swatch_border.setStyleSheet(f"background-color: {swatch_card_bg}; color: #E8F0F2; border: 2px solid {border_hex}; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 2px 6px;")
 
         self.swatch_text.setText(f"TEXT {text_hex}")
-        self.swatch_text.setStyleSheet(f"background-color: #1A2832; color: {text_hex}; border: 1px solid {border_hex}; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 2px 6px;")
+        self.swatch_text.setStyleSheet(f"background-color: {swatch_card_bg}; color: {text_hex}; border: 1px solid {border_hex}; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 2px 6px;")
 
         self.swatch_accent.setText(f"ACCENT {acc}")
-        self.swatch_accent.setStyleSheet(f"background-color: {acc}; color: #0D1419; border: 1px solid {acc}; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 2px 6px;")
+        self.swatch_accent.setStyleSheet(f"background-color: {acc}; color: {pal['accentInk']}; border: 1px solid {acc}; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 2px 6px;")
+        if hasattr(self, "quick_custom_hex") and not self.quick_custom_hex.hasFocus():
+            self.quick_custom_hex.setText(acc)
 
         try:
             cg, co = noxforge_ctl.validate_custom_accent_contrast(acc)
             ratio = co if is_obs else cg
             wcag_tier = "WCAG AAA" if ratio >= 7.0 else ("WCAG AA" if ratio >= 4.5 else "LOW")
             self.contrast_badge.setText(f"● {ratio:.2f}:1 ({wcag_tier})")
-            badge_color = "#A3FF47" if ratio >= 4.5 else "#FF5555"
-            bg_badge = "#192D1E" if ratio >= 4.5 else "#2D1919"
+            badge_color = acc if ratio >= 4.5 else "#FF5555"
+            bg_badge = surf_sel if ratio >= 4.5 else "#2D1919"
             self.contrast_badge.setStyleSheet(
                 f"background-color: {bg_badge}; border: 1px solid {badge_color}; border-radius: 4px; "
                 f"color: {badge_color}; font-size: 10px; font-weight: 800; padding: 2px 8px;"
@@ -992,13 +1039,29 @@ class ProfileAccentTab(OperationTab):
                     img_path = p
                     break
         if img_path.is_file():
-            pix = QtGui.QPixmap(str(img_path))
-            if not pix.isNull():
-                scaled = pix.scaled(
-                    self.wp_preview_lbl.size(),
-                    QtCore.Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                    QtCore.Qt.TransformationMode.SmoothTransformation,
-                )
+            dpr = max(1.0, float(self.devicePixelRatioF()))
+            target_w = max(1, int(round(self.wp_preview_lbl.width() * dpr)))
+            target_h = max(1, int(round(self.wp_preview_lbl.height() * dpr)))
+            cache_key = (str(img_path), target_w, target_h, int(round(dpr * 100)))
+            scaled = self._wp_thumb_cache.get(cache_key)
+            if scaled is None:
+                reader = QtGui.QImageReader(str(img_path))
+                orig_sz = reader.size()
+                if orig_sz.isValid() and orig_sz.width() > 0 and orig_sz.height() > 0:
+                    scaled_sz = orig_sz.scaled(target_w, target_h, QtCore.Qt.AspectRatioMode.KeepAspectRatioByExpanding)
+                    reader.setScaledSize(scaled_sz)
+                img = reader.read()
+                if not img.isNull():
+                    if img.width() > target_w or img.height() > target_h:
+                        cx = max(0, (img.width() - target_w) // 2)
+                        cy = max(0, (img.height() - target_h) // 2)
+                        img = img.copy(cx, cy, min(target_w, img.width()), min(target_h, img.height()))
+                    scaled = QtGui.QPixmap.fromImage(img)
+                    scaled.setDevicePixelRatio(dpr)
+                    if len(self._wp_thumb_cache) > 16:
+                        self._wp_thumb_cache.clear()
+                    self._wp_thumb_cache[cache_key] = scaled
+            if scaled is not None and not scaled.isNull():
                 self.wp_preview_lbl.setPixmap(scaled)
         else:
             self.wp_preview_lbl.setText(f"{wp_id}\n(Image preview)")
@@ -1065,6 +1128,20 @@ class ProfileAccentTab(OperationTab):
             lambda res: self.accent_applied(res, f"Accent color activated: {accent.upper()}"),
         )
 
+    def apply_quick_custom_accent(self) -> None:
+        hex_val = self.quick_custom_hex.text().strip().upper()
+        try:
+            noxforge_ctl.validate_custom_accent_contrast(hex_val)
+        except Exception as err:
+            self.statusChanged.emit(f"Invalid custom accent {hex_val}: {err}")
+            return
+        sync_wp = self.chk_sync_wallpaper.isChecked()
+        self.run_operation(
+            f"Applying custom accent {hex_val}…",
+            partial(noxforge_ctl.set_accent, "custom", custom_hex=hex_val, sync_wallpaper=sync_wp),
+            lambda res: self.accent_applied(res, f"Custom accent {hex_val} applied!"),
+        )
+
     def extract_accent_from_wallpaper_dialog(self) -> None:
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
             self,
@@ -1106,10 +1183,22 @@ class ProfileAccentTab(OperationTab):
         self.preset_combo.blockSignals(False)
 
     def save_named_preset(self) -> None:
+        import os
+
         name = self.preset_name_input.text().strip()
         if not name:
             self.statusChanged.emit("Enter a preset name before saving.")
             return
+        if noxforge_core.get_preset(name) is not None and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+            reply = QtWidgets.QMessageBox.question(
+                self,
+                "Overwrite Named Preset",
+                f"A preset named '{name}' already exists. Overwrite it with the current settings?",
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+                QtWidgets.QMessageBox.StandardButton.No,
+            )
+            if reply != QtWidgets.QMessageBox.StandardButton.Yes:
+                return
         def done(_res: dict[str, Any]) -> None:
             self.preset_name_input.clear()
             self.refresh_presets()
@@ -1141,9 +1230,14 @@ class ProfileAccentTab(OperationTab):
 
     def on_time_changed(self) -> None:
         if self.sched_check.isChecked():
+            self._sched_debounce_timer.start()
+
+    def _commit_schedule_time_change(self) -> None:
+        if self.sched_check.isChecked():
             self.toggle_schedule(True)
 
     def toggle_schedule(self, checked: bool) -> None:
+        self._sched_debounce_timer.stop()
         action = "enable" if checked else "disable"
         dt = self.day_time.time().toString("HH:mm")
         nt = self.night_time.time().toString("HH:mm")
@@ -1160,6 +1254,7 @@ class ProfileAccentTab(OperationTab):
         )
 
     def apply_decoration_mode(self, mode: str) -> None:
+        self._deco_border_timer.stop()
         border = str(self.deco_border_combo.currentData() or "tiny")
 
         def done(res: dict[str, Any]) -> None:
@@ -1176,6 +1271,9 @@ class ProfileAccentTab(OperationTab):
         )
 
     def apply_decoration_border(self) -> None:
+        self._deco_border_timer.start()
+
+    def _commit_decoration_border(self) -> None:
         border = str(self.deco_border_combo.currentData() or "tiny")
 
         def done(res: dict[str, Any]) -> None:

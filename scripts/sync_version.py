@@ -59,7 +59,8 @@ BASE_VERSION_FILES = {
     "media/manifest.json": ((r'(?m)^(\s*"release":\s*)".*?"(,?)$', r'\g<1>"{version}"\g<2>'),),
     "editors/vscode/package.json": ((r'(?m)^(\s*"version":\s*)".*?"(,?)$', r'\g<1>"{version}"\g<2>'),),
     "distribution/kde-store/description.md": (
-        (r"(?m)^NoxForge .*? is an original", "NoxForge {version} Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality is an original"),
+        (r"(?m)^# NoxForge .*? — Graphite & Obsidian for Plasma 6$", "# NoxForge {version} — Graphite & Obsidian for Plasma 6"),
+        (r"(?m)^NoxForge .*? is an original", "NoxForge {version} Visual Craft Polish, Dynamic 6-Accent Coherence & UX Refinements is an original"),
         (r"(?m)^Use the exact `noxforge-.*?-\*\.tar\.xz` files and verify them against the", "Use the exact `noxforge-{version}-*.tar.xz` files and verify them against the"),
         (r"(?m)^release `SHA256SUMS`: https://github\.com/loofiboss-bit/NoxForge/releases/tag/v.*?$", "release `SHA256SUMS`: https://github.com/loofiboss-bit/NoxForge/releases/tag/v{version}"),
     ),
@@ -123,7 +124,7 @@ def get_version_files(manifest: dict) -> dict[str, tuple]:
     )
     consumers[f"{active_root}/qualification.json"] = (
         (r'(?m)^(\s*"version":\s*)".*?"(,?)$', r'\g<1>"{version}"\g<2>'),
-        (r'(?m)^(\s*"package":\s*)"noxforge-.*?-1\.fc44\.x86_64\.rpm"(,?)$', r'\g<1>"noxforge-{rpm_version}-1.fc44.x86_64.rpm"\g<2>'),
+        (r'(?m)^(\s*"package":\s*)"noxforge-.*?-1\.(fc\d+)\.x86_64\.rpm"(,?)$', r'\g<1>"noxforge-{rpm_version}-1.\g<2>.x86_64.rpm"\g<3>'),
     )
     consumers[f"{active_root}/automated-gate.md"] = (
         (r'(?m)^Version:\s+.*$', "Version: {version}"),

@@ -15,7 +15,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-DEFAULT_VERSION = "22.0.0"
+DEFAULT_VERSION = "22.1.0"
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -185,8 +185,51 @@ def get_kde_config_dir() -> Path:
     return Path.home() / ".config"
 
 
-def run_cmd(cmd: list[str], check: bool = False) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(cmd, check=check, capture_output=True, text=True)
+def parse_reduced_motion_env(raw: str | None = None) -> bool:
+    """Canonical parser for NOXFORGE_REDUCED_MOTION across CLI, Doctor, and GUI."""
+    val = (os.environ.get("NOXFORGE_REDUCED_MOTION", "") if raw is None else raw).strip().lower()
+    return val in ("1", "true", "yes", "on")
+
+
+def run_cmd(
+    cmd: list[str],
+    check: bool = False,
+    timeout: float | None = 15.0,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, check=check, capture_output=True, text=True, timeout=timeout)
+
+
+def _write_kconfig_ini(file_name: str, group: str, key: str, value: str) -> None:
+    path = get_kde_config_dir() / file_name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    parser.optionxform = str  # type: ignore[assignment]
+    if path.is_file():
+        try:
+            parser.read(path, encoding="utf-8")
+        except Exception:
+            pass
+    if not parser.has_section(group):
+        parser.add_section(group)
+    parser.set(group, key, str(value))
+    with path.open("w", encoding="utf-8") as handle:
+        parser.write(handle, space_around_delimiters=False)
+
+
+def _delete_kconfig_ini(file_name: str, group: str, key: str) -> None:
+    path = get_kde_config_dir() / file_name
+    if not path.is_file():
+        return
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    parser.optionxform = str  # type: ignore[assignment]
+    try:
+        parser.read(path, encoding="utf-8")
+        if parser.has_section(group) and parser.has_option(group, key):
+            parser.remove_option(group, key)
+            with path.open("w", encoding="utf-8") as handle:
+                parser.write(handle, space_around_delimiters=False)
+    except Exception:
+        pass
 
 
 def read_kconfig(file_name: str, group: str, key: str, fallback: str = "") -> str:
@@ -198,11 +241,13 @@ def read_kconfig(file_name: str, group: str, key: str, fallback: str = "") -> st
                 capture_output=True,
                 text=True,
                 check=False,
+                timeout=10.0,
             )
-            val = res.stdout.strip()
-            if val:
-                return val
-        except Exception:
+            if res.returncode == 0:
+                val = res.stdout.strip()
+                if val:
+                    return val
+        except (subprocess.SubprocessError, OSError):
             pass
     path = get_kde_config_dir() / file_name
     if not path.is_file():
@@ -217,42 +262,33 @@ def read_kconfig(file_name: str, group: str, key: str, fallback: str = "") -> st
 
 
 def write_kconfig(file_name: str, group: str, key: str, value: str) -> None:
-    if shutil.which("kwriteconfig6"):
-        run_cmd(["kwriteconfig6", "--file", file_name, "--group", group, "--key", key, str(value)])
-        return
-    path = get_kde_config_dir() / file_name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    parser = configparser.ConfigParser(interpolation=None, strict=False)
-    parser.optionxform = str  # type: ignore[assignment]
-    if path.is_file():
+    writer = shutil.which("kwriteconfig6")
+    if writer:
         try:
-            parser.read(path, encoding="utf-8")
-        except Exception:
+            res = run_cmd(
+                [writer, "--file", file_name, "--group", group, "--key", key, str(value)],
+                timeout=10.0,
+            )
+            if res.returncode == 0:
+                return
+        except (subprocess.SubprocessError, OSError):
             pass
-    if not parser.has_section(group):
-        parser.add_section(group)
-    parser.set(group, key, str(value))
-    with path.open("w", encoding="utf-8") as handle:
-        parser.write(handle)
+    _write_kconfig_ini(file_name, group, key, value)
 
 
 def delete_kconfig(file_name: str, group: str, key: str) -> None:
-    if shutil.which("kwriteconfig6"):
-        run_cmd(["kwriteconfig6", "--file", file_name, "--group", group, "--key", key, "--delete", ""])
-        return
-    path = get_kde_config_dir() / file_name
-    if not path.is_file():
-        return
-    parser = configparser.ConfigParser(interpolation=None, strict=False)
-    parser.optionxform = str  # type: ignore[assignment]
-    try:
-        parser.read(path, encoding="utf-8")
-        if parser.has_section(group) and parser.has_option(group, key):
-            parser.remove_option(group, key)
-            with path.open("w", encoding="utf-8") as handle:
-                parser.write(handle)
-    except Exception:
-        pass
+    writer = shutil.which("kwriteconfig6")
+    if writer:
+        try:
+            res = run_cmd(
+                [writer, "--file", file_name, "--group", group, "--key", key, "--delete", ""],
+                timeout=10.0,
+            )
+            if res.returncode == 0:
+                return
+        except (subprocess.SubprocessError, OSError):
+            pass
+    _delete_kconfig_ini(file_name, group, key)
 
 
 def hex_to_rgb_tuple(hex_color: str) -> tuple[int, int, int]:

@@ -288,7 +288,7 @@ bool NoxForgeMotion::eventFilter(QObject *watched, QEvent *event)
 
     switch (event->type()) {
     case QEvent::Enter:
-        if (m_states.value(widget).hoverEffectsEnabled)
+        if (widget->isEnabled() && m_states.value(widget).hoverEffectsEnabled)
             setTarget(widget, Channel::Hover, true);
         break;
     case QEvent::HoverMove:

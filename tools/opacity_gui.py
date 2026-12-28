@@ -198,11 +198,22 @@ class PreviewCanvasWidget(QtWidgets.QWidget):
         self.simulate_blur = enabled
         self.update()
 
+    @staticmethod
+    def _read_scaled_wallpaper(path: Path) -> QtGui.QImage | None:
+        reader = QtGui.QImageReader(str(path))
+        reader.setAutoTransform(True)
+        size = reader.size()
+        if size.isValid() and (size.width() > 960 or size.height() > 540):
+            scaled_size = size.scaled(960, 540, QtCore.Qt.AspectRatioMode.KeepAspectRatio)
+            reader.setScaledSize(scaled_size)
+        img = reader.read()
+        return None if img.isNull() else img
+
     def _load_wallpaper(self) -> None:
         active = detect_active_plasma_wallpaper()
         if active and active.is_file():
-            img = QtGui.QImage(str(active))
-            if not img.isNull():
+            img = self._read_scaled_wallpaper(active)
+            if img is not None:
                 self.wallpaper_image = img
                 self._invalidate_cache()
                 return
@@ -217,8 +228,8 @@ class PreviewCanvasWidget(QtWidgets.QWidget):
         ]
         for c in candidates:
             if c.is_file():
-                img = QtGui.QImage(str(c))
-                if not img.isNull():
+                img = self._read_scaled_wallpaper(c)
+                if img is not None:
                     self.wallpaper_image = img
                     self._invalidate_cache()
                     return
@@ -388,9 +399,9 @@ class PreviewCanvasWidget(QtWidgets.QWidget):
             painter.fillRect(QtCore.QRect(win_x + 12, win_y + tb_h + 20, 2, 16), acc_col)
 
         # 3. Application Launcher Popup Dialog (Translucent Overlay)
-        popup_w = min(190, int(w * 0.52))
+        popup_x = 20
+        popup_w = min(184, max(124, int(w * 0.45)))
         popup_h = min(170, int(h * 0.40))
-        popup_x = 24
         popup_y = h - 56 - popup_h - 10
 
         if popup_y > 40:
@@ -427,10 +438,10 @@ class PreviewCanvasWidget(QtWidgets.QWidget):
                     painter.setPen(QtGui.QColor("#A6B4B9"))
                 painter.drawText(popup_x + 18, ey + 13, item)
 
-        # 4. Floating Tooltip
-        tip_x = w - 150
+        # 4. Floating Tooltip (kept clear of the launcher popup even at 360px minimum width)
+        tip_w = min(126, max(106, w - (popup_x + popup_w + 26)))
+        tip_x = max(popup_x + popup_w + 10, w - tip_w - 16)
         tip_y = h - 140
-        tip_w = 126
         tip_h = 32
         tip_col = QtGui.QColor(*overlay_rgb, int(self.tooltip_opacity * 255))
         tip_rect = QtCore.QRect(tip_x, tip_y, tip_w, tip_h)
@@ -440,7 +451,7 @@ class PreviewCanvasWidget(QtWidgets.QWidget):
         painter.setPen(QtGui.QColor("#E8F0F2"))
         font.setPointSize(9)
         painter.setFont(font)
-        painter.drawText(tip_x + 10, tip_y + 20, "NoxForge Precision")
+        painter.drawText(tip_rect.adjusted(8, 0, -6, 0), QtCore.Qt.AlignmentFlag.AlignVCenter, "NoxForge UI")
 
         # 5. Plasma Panel at Bottom
         panel_h = 44
@@ -516,25 +527,36 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         self._build_ui()
         self._load_current_status()
 
+    def _is_kdecoration3_active(self) -> bool:
+        try:
+            lib = noxforge_core.read_kconfig("kwinrc", "org.kde.kdecoration2", "library") or ""
+            return lib.strip() == "io.github.loofiboss.noxforge"
+        except Exception:
+            return False
+
     def refresh_theme(self, profile: str = "graphite", accent_hex: str = "#A3FF47") -> None:
         self.active_profile = profile.lower() if profile.lower() in ("graphite", "obsidian") else "graphite"
         pal = noxforge_core.resolve_accent_palette(accent_hex, is_obsidian=(self.active_profile == "obsidian"))
         self.active_accent_hex = pal["accent"]
-        qss = noxforge_core.build_qt_stylesheet(profile=self.active_profile, accent_hex=self.active_accent_hex)
-        self.setStyleSheet(qss)
         cw = self.centralWidget()
-        if cw:
-            cw.setStyleSheet(qss)
+        if cw is None or cw.window() is self:
+            qss = noxforge_core.build_qt_stylesheet(profile=self.active_profile, accent_hex=self.active_accent_hex)
+            self.setStyleSheet(qss)
         if hasattr(self, "title_lbl"):
             self.title_lbl.setStyleSheet(
                 f"font-size: 16px; font-weight: 800; color: {self.active_accent_hex}; letter-spacing: 1px;"
+            )
+        if hasattr(self, "kdec3_notice_lbl"):
+            bg = "#0A0E11" if self.active_profile == "obsidian" else "#141E25"
+            self.kdec3_notice_lbl.setStyleSheet(
+                f"background-color: {bg}; color: #A6B4B9; border: 1px solid #30424C; "
+                "border-radius: 4px; padding: 6px 8px; font-size: 11px;"
             )
         for v_lbl in self.slider_value_labels:
             v_lbl.setStyleSheet(f"font-weight: 700; color: {self.active_accent_hex};")
         if hasattr(self, "preview_canvas"):
             self.preview_canvas.accent_hex = self.active_accent_hex
-        self._highlight_active_preset()
-        self._sync_preview()
+        self._load_current_status()
 
     def _build_ui(self) -> None:
         central = QtWidgets.QWidget(self)
@@ -659,6 +681,19 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         self.slider_widget, self.val_widget = make_slider_row("Widgets & Popups:", 76, slider_layout)
         self.slider_tooltip, self.val_tooltip = make_slider_row("Tooltips:", 88, slider_layout)
 
+        # Notice when native C++ KDecoration3 is active (Aurorae sliders only target Aurorae v2)
+        self.kdec3_notice_lbl = QtWidgets.QLabel(
+            "Native KDecoration3 is active. Aurorae titlebar sliders below apply to Aurorae v2; "
+            "tune KDecoration3 titlebar opacity in Profile & Accent or via 'noxforge-ctl decoration --opacity'."
+        )
+        self.kdec3_notice_lbl.setWordWrap(True)
+        self.kdec3_notice_lbl.setStyleSheet(
+            "background-color: #141E25; color: #A6B4B9; border: 1px solid #30424C; "
+            "border-radius: 4px; padding: 6px 8px; font-size: 11px;"
+        )
+        self.kdec3_notice_lbl.setVisible(False)
+        slider_layout.addWidget(self.kdec3_notice_lbl)
+
         # Aurorae Window Decorations Checkbox & Sliders
         self.chk_aurorae = QtWidgets.QCheckBox("Enable Titlebar Transparency (Aurorae)")
         self.chk_aurorae.setChecked(False)
@@ -724,9 +759,14 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         footer_layout.setSpacing(6)
 
         action_layout = QtWidgets.QHBoxLayout()
-        self.btn_reset = QtWidgets.QPushButton("Reset Defaults")
-        self.btn_reset.setToolTip("Reset Defaults (Ctrl+R)")
+        action_layout.setSpacing(8)
+        self.btn_reset = QtWidgets.QPushButton("Reset Sliders")
+        self.btn_reset.setToolTip("Reset preview sliders to original defaults without writing to disk (Ctrl+R)")
         self.btn_reset.clicked.connect(self._on_reset_clicked)
+
+        self.btn_reset_apply = QtWidgets.QPushButton("Reset && Apply")
+        self.btn_reset_apply.setToolTip("Reset sliders to factory Original (94%) defaults and write immediately")
+        self.btn_reset_apply.clicked.connect(self._on_reset_and_apply_clicked)
 
         self.btn_apply = QtWidgets.QPushButton("Apply Transparency")
         self.btn_apply.setObjectName("applyButton")
@@ -734,13 +774,14 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         self.btn_apply.clicked.connect(self._on_apply_clicked)
 
         action_layout.addWidget(self.btn_reset)
+        action_layout.addWidget(self.btn_reset_apply)
         action_layout.addStretch()
         action_layout.addWidget(self.btn_apply)
         footer_layout.addLayout(action_layout)
 
-        # Status Message Label
+        # Status Message Label (fixed padding/height prevents layout jitter on updates)
         self.status_lbl = QtWidgets.QLabel("")
-        self.status_lbl.setStyleSheet("font-size: 12px; color: #22D3EE; min-height: 18px;")
+        self.status_lbl.setStyleSheet("font-size: 12px; color: #22D3EE; min-height: 22px; padding-top: 4px;")
         footer_layout.addWidget(self.status_lbl)
 
         left_panel_layout.addWidget(footer_widget)
@@ -763,7 +804,7 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         self.chk_simulate_blur.toggled.connect(self.preview_canvas.set_simulate_blur)
 
         self.btn_refresh_wallpaper = QtWidgets.QPushButton("Reload BG")
-        self.btn_refresh_wallpaper.setStyleSheet("font-size: 11px; padding: 3px 8px; background-color: #141E25;")
+        self.btn_refresh_wallpaper.setStyleSheet("font-size: 11px; padding: 3px 8px;")
         self.btn_refresh_wallpaper.setToolTip("Reload active desktop wallpaper image")
         self.btn_refresh_wallpaper.clicked.connect(self._on_reload_wallpaper)
 
@@ -796,32 +837,65 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
             sc.activated.connect(slot)
 
     def _load_current_status(self) -> None:
-        """Query installed themes and sync slider values."""
+        """Query installed themes and sync slider values for the active variant and Aurorae."""
+        target_variant = (
+            "obsidian"
+            if self.radio_obsidian.isChecked()
+            else "graphite"
+            if self.radio_graphite.isChecked()
+            else self.active_profile
+        )
         try:
             status = get_status()
             themes = status.get("themes", {})
-            for t_info in themes.values():
-                files = t_info.get("files", {})
-                if "panel" in files and files["panel"].get("opacity") is not None:
-                    op = files["panel"]["opacity"]
-                    self.slider_panel.setValue(int(round(op * 100)))
-                if "dialog" in files and files["dialog"].get("opacity") is not None:
-                    op = files["dialog"]["opacity"]
-                    self.slider_dialog.setValue(int(round(op * 100)))
-                if "widget" in files and files["widget"].get("opacity") is not None:
-                    op = files["widget"]["opacity"]
-                    self.slider_widget.setValue(int(round(op * 100)))
-                if "tooltip" in files and files["tooltip"].get("opacity") is not None:
-                    op = files["tooltip"]["opacity"]
-                    self.slider_tooltip.setValue(int(round(op * 100)))
-                break
+            t_info = themes.get(target_variant) or next(iter(themes.values()), None)
+            sliders = (
+                self.slider_panel,
+                self.slider_dialog,
+                self.slider_widget,
+                self.slider_tooltip,
+                self.slider_aurorae_act,
+                self.slider_aurorae_inact,
+            )
+            for s in sliders:
+                s.blockSignals(True)
+            try:
+                if t_info:
+                    files = t_info.get("files", {})
+                    for key, slider, lbl in (
+                        ("panel", self.slider_panel, self.val_panel),
+                        ("dialog", self.slider_dialog, self.val_dialog),
+                        ("widget", self.slider_widget, self.val_widget),
+                        ("tooltip", self.slider_tooltip, self.val_tooltip),
+                    ):
+                        if key in files and files[key].get("opacity") is not None:
+                            pct = int(round(files[key]["opacity"] * 100))
+                            slider.setValue(pct)
+                            lbl.setText(f"{pct}%")
+
+                aurorae = status.get("aurorae", {})
+                a_info = aurorae.get(target_variant) or next(iter(aurorae.values()), None)
+                if a_info:
+                    if a_info.get("active_opacity") is not None:
+                        pct = int(round(a_info["active_opacity"] * 100))
+                        self.slider_aurorae_act.setValue(pct)
+                        self.val_aurorae_act.setText(f"{pct}%")
+                    if a_info.get("inactive_opacity") is not None:
+                        pct = int(round(a_info["inactive_opacity"] * 100))
+                        self.slider_aurorae_inact.setValue(pct)
+                        self.val_aurorae_inact.setText(f"{pct}%")
+            finally:
+                for s in sliders:
+                    s.blockSignals(False)
         except Exception:
             pass
+        if hasattr(self, "kdec3_notice_lbl"):
+            self.kdec3_notice_lbl.setVisible(self._is_kdecoration3_active())
         self._highlight_active_preset()
         self._sync_preview()
 
     def _on_variant_changed(self) -> None:
-        self._sync_preview()
+        self._load_current_status()
 
     def _on_aurorae_toggled(self, checked: bool) -> None:
         self.aurorae_container.setEnabled(checked)
@@ -866,15 +940,28 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         self._highlight_active_preset(None)
         self._sync_preview()
 
+    def _match_current_preset(self) -> str | None:
+        p = self.slider_panel.value()
+        d = self.slider_dialog.value()
+        w = self.slider_widget.value()
+        t = self.slider_tooltip.value()
+        for key, vals in PRESETS.items():
+            if (
+                p == int(round(vals["panel"] * 100))
+                and d == int(round(vals["dialog"] * 100))
+                and w == int(round(vals["widget"] * 100))
+                and t == int(round(vals["tooltip"] * 100))
+            ):
+                return key
+        return None
+
     def _highlight_active_preset(self, active_key: str | None = None) -> None:
-        current_panel = self.slider_panel.value()
+        matched = active_key if active_key is not None else self._match_current_preset()
         pal = noxforge_core.resolve_accent_palette(self.active_accent_hex, is_obsidian=(self.active_profile == "obsidian"))
         acc = pal["accent"]
         surf_sel = pal["surfaceSelected"]
         for key, btn in self.preset_buttons.items():
-            preset_val = int(round(PRESETS[key]["panel"] * 100))
-            is_active = (active_key == key) or (active_key is None and current_panel == preset_val)
-            if is_active:
+            if matched == key:
                 btn.setStyleSheet(f"border: 1px solid {acc}; background-color: {surf_sel}; color: #FFFFFF;")
             else:
                 btn.setStyleSheet("")
@@ -933,7 +1020,12 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
 
     def _on_reset_clicked(self) -> None:
         self._on_preset_clicked("original")
-        self.status_lbl.setText("Reset sliders to original factory defaults.")
+        self.status_lbl.setText("Reset preview sliders to factory Original (94%) defaults. Click Apply to save.")
+        self.status_lbl.setStyleSheet("font-size: 12px; color: #22D3EE; min-height: 22px; padding-top: 4px;")
+
+    def _on_reset_and_apply_clicked(self) -> None:
+        self._on_preset_clicked("original")
+        self._on_apply_clicked()
 
     def _on_reload_wallpaper(self) -> None:
         self.preview_canvas._load_wallpaper()
@@ -1031,29 +1123,27 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
         count = len(modified)
         if is_dry_run:
             self.status_lbl.setText(f"[dry-run] Would update {count} file(s). No files written.")
-            self.status_lbl.setStyleSheet("font-size: 12px; color: #22D3EE; padding-top: 4px; font-weight: 600;")
+            self.status_lbl.setStyleSheet(
+                "font-size: 12px; color: #22D3EE; min-height: 22px; padding-top: 4px; font-weight: 600;"
+            )
         else:
             panel_val = self.slider_panel.value()
-            matched_preset = next(
-                (
-                    ("default" if key == "original" else key)
-                    for key, vals in PRESETS.items()
-                    if round(vals["panel"] * 100) == panel_val
-                ),
-                "custom",
-            )
+            matched_key = self._match_current_preset()
+            matched_preset = "custom" if matched_key is None else ("default" if matched_key == "original" else matched_key)
             try:
                 save_opacity_preferences(matched_preset, panel_val, dry_run=False)
             except Exception:
                 pass
             self.status_lbl.setText(f"Successfully applied {panel_val}% opacity to {count} file(s)!")
-            self.status_lbl.setStyleSheet("font-size: 12px; color: #A3FF47; padding-top: 4px; font-weight: 600;")
+            self.status_lbl.setStyleSheet(
+                f"font-size: 12px; color: {self.active_accent_hex}; min-height: 22px; padding-top: 4px; font-weight: 600;"
+            )
 
     def _on_apply_error(self, err_msg: str) -> None:
         self.btn_apply.setEnabled(True)
         self.btn_apply.setText("Apply Transparency")
         self.status_lbl.setText(f"Error: {err_msg}")
-        self.status_lbl.setStyleSheet("font-size: 12px; color: #FF6B7A; padding-top: 4px;")
+        self.status_lbl.setStyleSheet("font-size: 12px; color: #FF6B7A; min-height: 22px; padding-top: 4px;")
 
     def _open_kde_effects(self) -> None:
         import subprocess
@@ -1065,7 +1155,42 @@ class OpacityConfiguratorWindow(QtWidgets.QMainWindow):
             except OSError:
                 continue
         self.status_lbl.setText("Could not launch KDE Desktop Effects (systemsettings / kcmshell6 not found).")
-        self.status_lbl.setStyleSheet("font-size: 12px; color: #FBBF24; padding-top: 4px;")
+        self.status_lbl.setStyleSheet("font-size: 12px; color: #FBBF24; min-height: 22px; padding-top: 4px;")
+
+
+def _strip_opacity_cli_args(raw: list[str]) -> list[str]:
+    """Strip opacity-only CLI flags before delegating to control_center.main()."""
+    flags_with_value = {
+        "-t", "--theme",
+        "-p", "--preset",
+        "-l", "--level",
+        "-o", "--opacity",
+        "--theme-dir", "--aurorae-dir",
+    }
+    standalone_flags = {
+        "-g", "--gui",
+        "-s", "--status",
+        "-r", "--reset",
+        "--aurorae", "--no-aurorae",
+        "--include-root", "--no-reload",
+        "--dry-run", "--json",
+    }
+    forwarded: list[str] = []
+    i = 0
+    while i < len(raw):
+        arg = raw[i]
+        if arg in standalone_flags:
+            i += 1
+            continue
+        if arg in flags_with_value:
+            i += 2
+            continue
+        if any(arg.startswith(f"{flag}=") for flag in flags_with_value if flag.startswith("--")):
+            i += 1
+            continue
+        forwarded.append(arg)
+        i += 1
+    return forwarded
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1075,13 +1200,13 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         import control_center
     raw = list(argv) if argv is not None else sys.argv[1:]
-    forwarded = [arg for arg in raw if arg != "--gui"]
+    forwarded = _strip_opacity_cli_args(raw)
     return control_center.main(["--tab", "opacity", *forwarded])
 
 
-def launch_gui() -> int:
+def launch_gui(argv: list[str] | None = None) -> int:
     """Entry point to start the Qt 6 GUI application."""
-    return main()
+    return main(argv)
 
 
 if __name__ == "__main__":

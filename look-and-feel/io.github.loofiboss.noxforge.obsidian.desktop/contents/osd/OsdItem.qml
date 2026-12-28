@@ -13,13 +13,15 @@ RowLayout {
     MotionPolicy { id: motion }
 
     property string icon: ""
-    property int value: 0
-    property int maxValue: 100
+    property real value: 0
+    property real maxValue: 100
     property string label: ""
     property bool showingProgress: true
     property bool mute: false
     property bool reducedMotion: motion.reducedMotion
+    property color accentColor: tokens.accent
 
+    readonly property bool hasDetails: root.showingProgress || root.label.length > 0
     readonly property bool overdrive: maxValue > 0 && value > maxValue
     readonly property int displayPercent: maxValue > 0
         ? Math.max(0, Math.round((value / maxValue) * 100))
@@ -32,11 +34,13 @@ RowLayout {
         source: root.icon !== "" ? root.icon : "audio-volume-high"
         Layout.preferredWidth: Kirigami.Units.iconSizes.medium
         Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+        Layout.alignment: Qt.AlignVCenter | (root.hasDetails ? Qt.AlignLeft : Qt.AlignHCenter)
         Accessible.role: Accessible.Graphic
         Accessible.name: qsTr("OSD status icon")
     }
 
     ColumnLayout {
+        visible: root.hasDetails
         Layout.fillWidth: true
         spacing: tokens.compactSpacing
 
@@ -81,7 +85,7 @@ RowLayout {
                 height: Math.max(1, parent.height - parent.border.width * 2)
                 width: root.mute ? 0 : Math.round(Math.max(0, parent.width - parent.border.width * 2) * root.normalizedProgress)
                 radius: Math.max(1, parent.radius - parent.border.width)
-                color: root.overdrive ? tokens.neutral : tokens.accent
+                color: root.overdrive ? tokens.neutral : root.accentColor
                 Behavior on width {
                     enabled: !root.reducedMotion
                     NumberAnimation {

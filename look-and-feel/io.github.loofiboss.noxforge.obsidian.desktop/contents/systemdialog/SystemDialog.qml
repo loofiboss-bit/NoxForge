@@ -18,6 +18,19 @@ Rectangle {
 
     Tokens { id: tokens }
     MotionPolicy { id: motion }
+    LayoutMirroring.enabled: Qt.locale().textDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
+    readonly property bool _kdeDarkThemeActive: Kirigami.Theme.backgroundColor.a > 0
+        && (0.2126 * Kirigami.Theme.backgroundColor.r
+            + 0.7152 * Kirigami.Theme.backgroundColor.g
+            + 0.0722 * Kirigami.Theme.backgroundColor.b) < 0.15
+    readonly property color activeAccent: (_kdeDarkThemeActive
+        && Kirigami.Theme.focusColor.a > 0)
+        ? Kirigami.Theme.focusColor
+        : tokens.accent
+    readonly property color activeAccentPressed: _kdeDarkThemeActive
+        ? Qt.darker(activeAccent, 1.15)
+        : tokens.accentPressed
 
     property string title: qsTr("System Confirmation")
     property string subtitle: ""
@@ -40,7 +53,7 @@ Rectangle {
         anchors.leftMargin: tokens.standardSpacing
         width: 18
         height: 2
-        color: root.destructive ? tokens.negative : tokens.accent
+        color: root.destructive ? tokens.negative : root.activeAccent
     }
 
     ColumnLayout {
@@ -94,7 +107,7 @@ Rectangle {
                 implicitHeight: tokens.controlHeight
                 radius: tokens.compactRadius
                 color: rejectHover.containsMouse ? tokens.surfaceHover : tokens.surfaceRaised
-                border.color: rejectBtn.activeFocus ? tokens.accent : tokens.outlineMuted
+                border.color: rejectBtn.activeFocus ? root.activeAccent : tokens.outlineMuted
                 border.width: rejectBtn.activeFocus ? tokens.focusWidth : tokens.borderWidth
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
@@ -112,6 +125,7 @@ Rectangle {
                     id: rejectHover
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: root.rejected()
                 }
                 Keys.onReturnPressed: root.rejected()
@@ -125,9 +139,11 @@ Rectangle {
                 implicitHeight: tokens.controlHeight
                 radius: tokens.compactRadius
                 color: root.destructive
-                    ? (acceptHover.pressed ? tokens.surfaceSunken : tokens.negative)
-                    : (acceptHover.pressed || acceptHover.containsMouse ? tokens.accentPressed : tokens.accent)
-                border.color: acceptBtn.activeFocus ? tokens.textPrimary : (root.destructive ? tokens.negative : tokens.accent)
+                    ? (acceptHover.pressed
+                        ? tokens.surfaceSunken
+                        : (acceptHover.containsMouse ? Qt.lighter(tokens.negative, 1.12) : tokens.negative))
+                    : (acceptHover.pressed || acceptHover.containsMouse ? root.activeAccentPressed : root.activeAccent)
+                border.color: acceptBtn.activeFocus ? tokens.textPrimary : (root.destructive ? tokens.negative : root.activeAccent)
                 border.width: acceptBtn.activeFocus ? tokens.focusWidth : tokens.borderWidth
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
@@ -146,6 +162,7 @@ Rectangle {
                     id: acceptHover
                     anchors.fill: parent
                     hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: root.accepted()
                 }
                 Keys.onReturnPressed: root.accepted()

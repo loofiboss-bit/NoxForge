@@ -40,13 +40,13 @@ class NoxForgeV21ContractsTests(unittest.TestCase):
         self.assertIn("NOXFORGE_V21_PLAN.md", impl_plan)
 
         version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-        self.assertRegex(version, r"^(21\.0\.\d+|22\.0\.\d+)$")
+        self.assertRegex(version, r"^(21\.0\.\d+|22\.\d+\.\d+)$")
         self.assertEqual(noxforge_core.get_app_version(), version)
 
         manifest = json.loads((ROOT / "distribution/release-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["release"]["version"], version)
-        self.assertIn(manifest["release"]["activePlan"], ("docs/NOXFORGE_V21_PLAN.md", "docs/NOXFORGE_V22_PLAN.md"))
-        self.assertIn(manifest["evidence"]["activeRoot"], ("docs/evidence/v21", "docs/evidence/v22"))
+        self.assertIn(manifest["release"]["activePlan"], ("docs/NOXFORGE_V21_PLAN.md", "docs/NOXFORGE_V22_PLAN.md", "docs/NOXFORGE_V22_1_PLAN.md"))
+        self.assertIn(manifest["evidence"]["activeRoot"], ("docs/evidence/v21", "docs/evidence/v22", "docs/evidence/v22.1"))
         self.assertEqual(manifest["source"]["archiveRoot"], f"NoxForge-{version}")
         self.assertIn("docs/evidence/v21", manifest["source"]["include"])
 

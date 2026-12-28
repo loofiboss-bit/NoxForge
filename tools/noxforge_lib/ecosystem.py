@@ -486,20 +486,22 @@ def ecosystem_status() -> dict[str, Any]:
         installed = bool(app["check"]())
         app_state = state.get(app_id, {})
         files_meta = app_state.get("files", [])
-        has_backup = any(
+        has_original_backup = any(
             bool(
-                f.get("backup")
-                and (Path(f["backup"]).is_file() or Path(f["backup"]).is_symlink())
+                f.get("hadOriginal", False)
+                or (f.get("backup") and (Path(f["backup"]).is_file() or Path(f["backup"]).is_symlink()))
             )
             for f in files_meta
             if isinstance(f, dict)
-        ) or bool(app_id in state and installed)
+        )
+        has_backup = has_original_backup or bool(app_id in state and installed)
         result[app_id] = {
             "name": app["name"],
             "description": app["description"],
             "detected": detected,
             "installed": installed,
             "hasBackup": has_backup,
+            "hasOriginalBackup": has_original_backup,
             "syncedProfile": app_state.get("profile"),
             "syncedAccent": app_state.get("accent"),
         }
@@ -511,8 +513,10 @@ def ecosystem_apply(
     dry_run: bool = False,
     profile: str | None = None,
     accent_hex: str | None = None,
+    include_undetected: bool = False,
 ) -> dict[str, Any]:
-    if app_names and "all" not in app_names:
+    explicit_targets = bool(app_names and "all" not in app_names)
+    if explicit_targets and app_names:
         targets = app_names
     else:
         targets = [
@@ -561,6 +565,9 @@ def ecosystem_apply(
             errors[app_id] = f"Unknown ecosystem application: {app_id}"
             continue
         app = SUPPORTED_ECOSYSTEM_APPS[app_id]
+        if not explicit_targets and not include_undetected and not bool(app["detect"]()):
+            skipped.append(app_id)
+            continue
         src = find_asset(app["source_subpath"]) or (find_asset("fastfetch") if app_id == "fastfetch" else None)
         if not src or not src.exists():
             errors[app_id] = f"Source assets not found: {app['source_subpath']}"
@@ -608,7 +615,12 @@ def ecosystem_apply(
                     ff_preset = str(_load_preferences().get("fastfetchPreset") or "main")
                     if ff_preset not in FASTFETCH_PRESETS:
                         ff_preset = "main"
-                    manage_fastfetch(preset=ff_preset, state=state)
+                    manage_fastfetch(
+                        preset=ff_preset,
+                        profile=active_profile,
+                        accent_hex=active_accent,
+                        state=state,
+                    )
                     applied.append(app_id)
                     continue
                 elif app_id == "firefox":
@@ -831,6 +843,8 @@ def manage_fastfetch(
     action: str = "apply",
     dry_run: bool = False,
     *,
+    profile: str | None = None,
+    accent_hex: str | None = None,
     state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Configure or inspect Fastfetch Kinetic Studio v2 presets (main, cyber, minimal)."""
@@ -859,8 +873,9 @@ def manage_fastfetch(
         raise FileNotFoundError(f"Fastfetch preset asset not found: {cfg_name}")
 
     status = get_current_status()
-    active_profile = status.get("profile") if status.get("profile") in ("graphite", "obsidian") else "graphite"
-    active_accent = status.get("accentHex") or get_active_accent_hex()
+    raw_profile = (profile or status.get("profile") or "graphite").strip().lower()
+    active_profile = raw_profile if raw_profile in ("graphite", "obsidian") else "graphite"
+    active_accent = accent_hex or status.get("accentHex") or get_active_accent_hex()
 
     if not dry_run:
         ecosystem_state = load_ecosystem_state() if state is None else state

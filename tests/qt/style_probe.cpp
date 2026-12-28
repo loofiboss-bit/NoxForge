@@ -354,6 +354,7 @@ int main(int argc, char **argv)
 
     QStyleOption lineEditOpt;
     lineEditOpt.rect = QRect(0, 0, 100, 32);
+    lineEditOpt.state = QStyle::State_Enabled;
     lineEditOpt.palette = obsPal;
     const QImage lineEditImg = renderPrimitive(style, QStyle::PE_PanelLineEdit, lineEditOpt);
     if (!containsColor(lineEditImg, QColor(0, 0, 0))) return 49;
@@ -586,10 +587,114 @@ int main(int argc, char **argv)
             style->polish(hexPal);
             if (hexPal.color(QPalette::Accent).name().toLower() != QStringLiteral("#ff8fa3")) return 79;
         }
+
+        // V22.1: CE_ProgressBarLabel paints dark accentInk (#0D1419) over filled cyan region
+        {
+            QSettings settings(kdeglobals, QSettings::IniFormat);
+            settings.remove(QStringLiteral("General/AccentColor"));
+            settings.sync();
+
+            QStyleOptionProgressBar progOpt;
+            progOpt.rect = QRect(0, 0, 180, 24);
+            progOpt.state = QStyle::State_Enabled | QStyle::State_Horizontal;
+            progOpt.minimum = 0;
+            progOpt.maximum = 100;
+            progOpt.progress = 100;
+            progOpt.text = QStringLiteral("100%");
+            progOpt.textVisible = true;
+            progOpt.palette = style->standardPalette();
+            const QImage labelImg = renderControl(style, QStyle::CE_ProgressBarLabel, progOpt);
+            if (!containsColor(labelImg, QColor(QStringLiteral("#0D1419")))) return 80;
+        }
+
+        // V22.1: Checked PE_IndicatorRadioButton paints a solid filled center dot (not hollow ring)
+        {
+            QStyleOption radioOpt;
+            radioOpt.rect = QRect(0, 0, 24, 24);
+            radioOpt.state = QStyle::State_Enabled | QStyle::State_On;
+            radioOpt.palette = style->standardPalette();
+            const QImage radioImg = renderPrimitive(style, QStyle::PE_IndicatorRadioButton, radioOpt);
+            const QColor centerPx = radioImg.pixelColor(12, 12);
+            if (centerPx.alpha() < 200 || qAbs(centerPx.red() - 0xA3) > 12 || qAbs(centerPx.green() - 0xFF) > 12) {
+                return 81;
+            }
+        }
+
+        // V22.1: Obsidian DefaultButton focus outline paints visible high-contrast textPrimary (#E8F0F2)
+        {
+            qputenv("NOXFORGE_VARIANT", "obsidian");
+            QPalette obsFocusPal;
+            style->polish(obsFocusPal);
+            QStyleOptionButton primaryFocus;
+            primaryFocus.rect = QRect(0, 0, 140, 36);
+            primaryFocus.state = QStyle::State_Enabled | QStyle::State_HasFocus;
+            primaryFocus.features = QStyleOptionButton::DefaultButton;
+            primaryFocus.palette = obsFocusPal;
+            const QImage pfImg = renderPrimitive(style, QStyle::PE_PanelButtonCommand, primaryFocus);
+            qunsetenv("NOXFORGE_VARIANT");
+            if (!containsColor(pfImg, QColor(QStringLiteral("#E8F0F2")))) return 82;
+        }
+
+        // V22.1: Disabled PE_PanelLineEdit uses muted surface fill (#141E25) rather than enabled canvas (#0D1419)
+        {
+            QStyleOption disabledInput;
+            disabledInput.rect = QRect(0, 0, 120, 32);
+            disabledInput.state = QStyle::State_None;
+            disabledInput.palette = style->standardPalette();
+            const QImage disImg = renderPrimitive(style, QStyle::PE_PanelLineEdit, disabledInput);
+            if (disImg.pixelColor(60, 16) != QColor(QStringLiteral("#141E25"))) return 83;
+        }
+
+        // V22.1: Large-range CC_ScrollBar avoids signed 32-bit integer overflow in thumb sizing
+        {
+            QStyleOptionSlider hugeScroll;
+            hugeScroll.rect = QRect(0, 0, 240, scrollExtent);
+            hugeScroll.orientation = Qt::Horizontal;
+            hugeScroll.minimum = 0;
+            hugeScroll.maximum = 200000000;
+            hugeScroll.pageStep = 50000000;
+            hugeScroll.sliderPosition = 100000000;
+            hugeScroll.subControls = QStyle::SC_ScrollBarGroove | QStyle::SC_ScrollBarSlider;
+            const QRect hugeGroove = style->subControlRect(QStyle::CC_ScrollBar, &hugeScroll, QStyle::SC_ScrollBarGroove);
+            const QRect hugeThumb = style->subControlRect(QStyle::CC_ScrollBar, &hugeScroll, QStyle::SC_ScrollBarSlider);
+            if (hugeThumb.width() < 24 || !hugeGroove.contains(hugeThumb)) return 84;
+        }
+
+        // V22.1: Live AnimationDurationFactor reload updates runtime duration scale on existing style instance
+        {
+            QSettings settings(kdeglobals, QSettings::IniFormat);
+            settings.setValue(QStringLiteral("KDE/AnimationDurationFactor"), 0.0);
+            settings.sync();
+            if (style->styleHint(QStyle::SH_Widget_Animation_Duration) != 0) return 85;
+            settings.setValue(QStringLiteral("KDE/AnimationDurationFactor"), 1.0);
+            settings.sync();
+            if (style->styleHint(QStyle::SH_Widget_Animation_Duration) != 120) return 85;
+        }
+
+        // V22.1: HighContrast mode strengthens both regular (border -> edgeHighlight) and strong (borderStrong -> textSecondary) borders
+        {
+            QStyleOptionButton hcBtn;
+            hcBtn.rect = QRect(0, 0, 120, 36);
+            hcBtn.state = QStyle::State_Enabled;
+            hcBtn.palette = style->standardPalette();
+            QStyleOption hcCheck;
+            hcCheck.rect = QRect(0, 0, 24, 24);
+            hcCheck.state = QStyle::State_Enabled | QStyle::State_Off;
+            hcCheck.palette = style->standardPalette();
+            qunsetenv("NOXFORGE_HIGH_CONTRAST");
+            const QImage normalBtnImg = renderPrimitive(style, QStyle::PE_PanelButtonCommand, hcBtn);
+            const QImage normalCheckImg = renderPrimitive(style, QStyle::PE_IndicatorCheckBox, hcCheck, 2.0);
+            qputenv("NOXFORGE_HIGH_CONTRAST", "1");
+            const QImage hcBtnImg = renderPrimitive(style, QStyle::PE_PanelButtonCommand, hcBtn);
+            const QImage hcCheckImg = renderPrimitive(style, QStyle::PE_IndicatorCheckBox, hcCheck, 2.0);
+            qunsetenv("NOXFORGE_HIGH_CONTRAST");
+            if (normalBtnImg == hcBtnImg || !containsColor(hcBtnImg, QColor(QStringLiteral("#4B606A")))) return 86;
+            if (normalCheckImg == hcCheckImg || !containsColor(hcCheckImg, QColor(QStringLiteral("#A6B4B9")))) return 87;
+        }
     }
 
     QTextStream(stdout) << "QStyleFactory key: NoxForge\n"
                         << "Loaded style class: " << className << '\n'
-                        << "Geometry, hit testing, RTL, states, motion duration, indicators, busy, high-DPI, dual-palette Obsidian, 6-accent, and V21 full Qt6 control probes passed\n";
+                        << "Geometry, hit testing, RTL, states, motion duration, indicators, busy, high-DPI, dual-palette Obsidian, 6-accent, V21, and V22.1 Qt6 control probes passed\n";
     return 0;
 }

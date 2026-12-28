@@ -16,7 +16,13 @@ from .runtime import (
     noxforge_ctl,
     opacity_gui,
 )
-from .workers import CommandWorker, OperationRunner, OperationTab
+from .workers import (
+    CommandWorker,
+    OperationRunner,
+    OperationTab,
+    format_preset_import_summary,
+    set_scoped_controls_enabled,
+)
 
 __all__ = [
     "APP_VERSION",
@@ -30,8 +36,10 @@ __all__ = [
     "ROOT",
     "SCRIPT_DIR",
     "STYLE_SHEET",
+    "format_preset_import_summary",
     "get_app_version",
     "noxforge_core",
     "noxforge_ctl",
     "opacity_gui",
+    "set_scoped_controls_enabled",
 ]

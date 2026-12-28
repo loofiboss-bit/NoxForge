@@ -10,7 +10,7 @@
         "Id": "io.github.loofiboss.noxforge",
         "License": "MIT",
         "Name": "NoxForge",
-        "Version": "22.0.0"
+        "Version": "22.1.0"
     },
     "org.kde.kdecoration3": {
         "blur": false,

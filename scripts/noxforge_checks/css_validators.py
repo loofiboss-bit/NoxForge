@@ -62,8 +62,20 @@ def validate_gtk_css_contracts() -> None:
             raise ValidationError(f"{rel} missing required @define-color variables: {sorted(missing_vars)}")
         if "::selection" in text:
             raise ValidationError(f"{rel} contains invalid web-only ::selection pseudo-element (use selection)")
-        # Verify @import statements precede style rules if present.
+        if ":dir(rtl)" not in text:
+            raise ValidationError(f"{rel} is missing :dir(rtl) indicator rail rules")
         stripped = _strip_css_comments(text)
+        if path.parent.name == "gtk-4.0":
+            if "prefers-reduced-motion" not in stripped:
+                raise ValidationError(f"{rel} is missing GTK 4 @media (prefers-reduced-motion: reduce) guard")
+            non_define_lines = "\n".join(
+                ln for ln in stripped.splitlines() if not ln.strip().startswith("@define-color")
+            )
+            if re.search(r"#[0-9A-Fa-f]{6,8}\b", non_define_lines):
+                raise ValidationError(
+                    f"{rel} contains hard-coded hex color literal outside @define-color declarations"
+                )
+        # Verify @import statements precede style rules if present.
         seen_rule = False
         for line in stripped.splitlines():
             s = line.strip()
@@ -144,6 +156,8 @@ def validate_union_css_contracts() -> None:
             stripped = _strip_css_comments(text)
             if re.search(r"\btransition\s*:", stripped):
                 raise ValidationError(f"Unsupported Plasma 6.8.4 Union CSS property 'transition' in {rel}")
+            if re.search(r"\bbackground-image-mask-color\s*:", stripped):
+                raise ValidationError(f"Unsupported Plasma 6.8.4 Union CSS property 'background-image-mask-color' in {rel}")
             if re.search(r"\bborder-radius\s*:[^;]*%", stripped):
                 raise ValidationError(f"Unsupported percentage border-radius in Plasma 6.8.4 Union CSS ({rel}; use px)")
             for match in _IMPORT_RE.finditer(stripped):
@@ -201,6 +215,8 @@ def validate_union_css_contracts() -> None:
             stripped = _strip_css_comments(text)
             if re.search(r"\btransition\s*:", stripped):
                 raise ValidationError(f"Unsupported Plasma 6.8.4 Union CSS property 'transition' in {rel}")
+            if re.search(r"\bbackground-image-mask-color\s*:", stripped):
+                raise ValidationError(f"Unsupported Plasma 6.8.4 Union CSS property 'background-image-mask-color' in {rel}")
             if re.search(r"\bborder-radius\s*:[^;]*%", stripped):
                 raise ValidationError(f"Unsupported percentage border-radius in Plasma 6.8.4 Union CSS ({rel}; use px)")
             for match in _IMPORT_RE.finditer(stripped):
@@ -216,6 +232,17 @@ def validate_union_css_contracts() -> None:
         rtl_style = (rtl_dir / "contents/css/style.css").read_text(encoding="utf-8")
         if f'../../../{base_id}/contents/css/style.css' not in rtl_style:
             raise ValidationError(f"{rtl_id}/contents/css/style.css must import {base_id}")
+        rtl_overrides = _strip_css_comments((rtl_dir / "contents/css/overrides.css").read_text(encoding="utf-8"))
+        for msg_type in ("positive", "warning", "error"):
+            block_match = re.search(
+                rf'&\[type="{msg_type}"\]\s*\{{(.*?)\n    \}}',
+                rtl_overrides,
+                re.DOTALL,
+            )
+            if not block_match or '&[position="header"]' not in block_match.group(1) or '&[position="footer"]' not in block_match.group(1):
+                raise ValidationError(
+                    f"{rtl_id}/contents/css/overrides.css must preserve borderless header/footer inlinemessage for type={msg_type}"
+                )
 
 
 def validate_kf6svg_and_svgz_contracts() -> None:

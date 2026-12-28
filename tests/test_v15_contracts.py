@@ -129,8 +129,10 @@ class NoxForgeV15ContractsTests(unittest.TestCase):
             content = ls_path.read_text(encoding="utf-8")
             self.assertIn("errorShakeAnim", content, f"errorShakeAnim missing in {ls_path}")
             self.assertIn("shakeOffset", content, f"shakeOffset missing in {ls_path}")
-            self.assertIn("network-wireless", content, f"Wi-Fi status badge missing in {ls_path}")
-            self.assertIn("battery", content, f"Battery status badge missing in {ls_path}")
+            # V22.1: honest forgeStatusPill replaces static fake Wi-Fi/battery icons with real lock/auth + Caps Lock state
+            self.assertIn("forgeStatusPill", content, f"forgeStatusPill missing in {ls_path}")
+            self.assertIn("kineticPulseDot", content, f"kineticPulseDot missing in {ls_path}")
+            self.assertIn("CAPS LOCK", content, f"Caps Lock indicator missing in {ls_path}")
 
         sddm_main = ROOT / "sddm/NoxForge/Main.qml"
         sddm_obsidian = ROOT / "sddm/NoxForgeObsidian/Main.qml"
