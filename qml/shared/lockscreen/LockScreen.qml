@@ -17,6 +17,19 @@ Rectangle {
 
     Tokens { id: tokens }
     MotionPolicy { id: motion }
+    LayoutMirroring.enabled: Qt.locale().textDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
+    readonly property bool _kdeDarkThemeActive: Kirigami.Theme.backgroundColor.a > 0
+        && (0.2126 * Kirigami.Theme.backgroundColor.r
+            + 0.7152 * Kirigami.Theme.backgroundColor.g
+            + 0.0722 * Kirigami.Theme.backgroundColor.b) < 0.15
+    readonly property color activeAccent: (_kdeDarkThemeActive
+        && Kirigami.Theme.focusColor.a > 0)
+        ? Kirigami.Theme.focusColor
+        : tokens.accent
+    readonly property color activeAccentPressed: _kdeDarkThemeActive
+        ? Qt.darker(activeAccent, 1.15)
+        : tokens.accentPressed
 
     property bool viewVisible: false
     property string notification: ""
@@ -122,7 +135,7 @@ Rectangle {
         }
     }
 
-    // Top status pill (network, battery, pulse dot, caps lock)
+    // Top status pill (honest lock/auth status, kinetic pulse dot, caps lock)
     Rectangle {
         id: forgeStatusPill
         anchors.top: parent.top
@@ -147,7 +160,7 @@ Rectangle {
                 implicitWidth: 8
                 implicitHeight: 8
                 radius: 4
-                color: tokens.accent
+                color: root.statusDanger ? tokens.negative : root.activeAccent
 
                 SequentialAnimation on opacity {
                     running: root.viewVisible && !root.reducedMotion
@@ -157,18 +170,12 @@ Rectangle {
                 }
             }
 
-            Kirigami.Icon {
-                source: "network-wireless-100"
-                implicitWidth: 18
-                implicitHeight: 18
-                opacity: 0.9
-            }
-
-            Kirigami.Icon {
-                source: "battery-100"
-                implicitWidth: 18
-                implicitHeight: 18
-                opacity: 0.9
+            Text {
+                id: lockStateLabel
+                text: root.authenticating ? qsTr("Authenticating") : qsTr("Locked")
+                color: tokens.textSecondary
+                font.pixelSize: tokens.metadataSize
+                font.weight: Font.Medium
             }
 
             Rectangle {
@@ -273,7 +280,7 @@ Rectangle {
             color: passwordInput.activeFocus ? tokens.surface : tokens.surfaceRaised
             border.color: (root.statusDanger || root.edgeFlash)
                 ? tokens.negative
-                : (passwordInput.activeFocus ? tokens.accent : tokens.outlineMuted)
+                : (passwordInput.activeFocus ? root.activeAccent : tokens.outlineMuted)
             border.width: (passwordInput.activeFocus || root.statusDanger || root.edgeFlash) ? tokens.focusWidth : tokens.borderWidth
             transform: Translate { x: root.reducedMotion ? 0 : root.shakeOffset }
 
@@ -294,14 +301,17 @@ Rectangle {
                 }
             }
 
-            // Forge Notch Accent
+            // Forge Notch Accent cleanly inset inside the rounded border
             Rectangle {
                 visible: passwordInput.activeFocus
                 width: tokens.notch
                 height: tokens.notch
-                x: 0
-                y: 0
-                color: (root.statusDanger || root.edgeFlash) ? tokens.negative : tokens.accent
+                radius: 1
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.leftMargin: tokens.radius
+                anchors.topMargin: passwordBox.border.width
+                color: (root.statusDanger || root.edgeFlash) ? tokens.negative : root.activeAccent
             }
 
             RowLayout {
@@ -325,7 +335,7 @@ Rectangle {
                     placeholderText: qsTr("Password")
                     placeholderTextColor: tokens.textDisabled
                     color: tokens.textPrimary
-                    selectionColor: tokens.accentPressed
+                    selectionColor: root.activeAccentPressed
                     selectedTextColor: tokens.accentInk
                     font.pixelSize: 13
                     font.family: "Noto Sans, Inter, sans-serif"
@@ -336,7 +346,13 @@ Rectangle {
                     Accessible.description: qsTr("Enter password to unlock")
                     readonly property bool capsLockActive: capsLockState.locked
 
-                    onTextEdited: root.cancelFaceAuthentication()
+                    onTextEdited: {
+                        root.cancelFaceAuthentication()
+                        if (root.statusDanger) {
+                            root.statusDanger = false
+                            root.statusMessage = ""
+                        }
+                    }
                     Keys.onReturnPressed: root.submitPassword()
                     Keys.onEnterPressed: root.submitPassword()
                     Keys.onEscapePressed: {
@@ -357,7 +373,7 @@ Rectangle {
                     radius: tokens.compactRadius
                     activeFocusOnTab: true
                     color: lockRevealArea.containsMouse ? tokens.surfaceHover : "transparent"
-                    border.color: lockRevealBtn.activeFocus ? tokens.accent : "transparent"
+                    border.color: lockRevealBtn.activeFocus ? root.activeAccent : "transparent"
                     border.width: lockRevealBtn.activeFocus ? tokens.focusWidth : 0
                     Accessible.role: Accessible.Button
                     Accessible.name: passwordBox.revealPassword ? qsTr("Hide password") : qsTr("Show password")
@@ -376,7 +392,7 @@ Rectangle {
                         implicitWidth: 16
                         implicitHeight: 16
                         source: passwordBox.revealPassword ? "password-show-off" : "password-show-on"
-                        color: passwordBox.revealPassword ? tokens.accent : tokens.textSecondary
+                        color: passwordBox.revealPassword ? root.activeAccent : tokens.textSecondary
                     }
 
                     MouseArea {
@@ -400,9 +416,9 @@ Rectangle {
                     activeFocusOnTab: true
                     scale: submitArea.pressed ? 0.94 : (submitArea.containsMouse ? 1.06 : 1.0)
                     color: submitArea.containsMouse
-                        ? tokens.accentPressed
-                        : (passwordInput.text.length > 0 ? tokens.accent : tokens.surfaceOverlay)
-                    border.color: submitButton.activeFocus ? tokens.textPrimary : tokens.accent
+                        ? root.activeAccentPressed
+                        : (passwordInput.text.length > 0 ? root.activeAccent : tokens.surfaceOverlay)
+                    border.color: submitButton.activeFocus ? tokens.textPrimary : root.activeAccent
                     border.width: submitButton.activeFocus ? tokens.focusWidth : (passwordInput.text.length > 0 ? 1 : 0)
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTr("Unlock")
@@ -455,6 +471,7 @@ Rectangle {
 
         Connections {
             target: faceAuthenticationControl.loadedControl
+            ignoreUnknownSignals: true
             function onUsePasswordRequested() {
                 passwordInput.forceActiveFocus()
             }

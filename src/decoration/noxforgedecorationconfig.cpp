@@ -242,7 +242,10 @@ void DecorationConfig::reload()
     }
 
     bool nextObsidian = false;
-    bool nextReducedMotion = qEnvironmentVariableIntValue("NOXFORGE_REDUCED_MOTION") > 0;
+    const QString envMotion = qEnvironmentVariable("NOXFORGE_REDUCED_MOTION").trimmed().toLower();
+    bool nextReducedMotion = (envMotion == QLatin1String("1") || envMotion == QLatin1String("true")
+                              || envMotion == QLatin1String("yes") || envMotion == QLatin1String("on"));
+    qreal nextMotionScale = nextReducedMotion ? 0.0 : 1.0;
     QColor nextAccent;
 
     const bool themeExplicitObsidian = m_themeName.contains(QStringLiteral("obsidian"), Qt::CaseInsensitive);
@@ -268,8 +271,13 @@ void DecorationConfig::reload()
         if (!animFactorStr.isEmpty()) {
             bool ok = false;
             const double factor = animFactorStr.toDouble(&ok);
-            if (ok && factor <= 0.0) {
-                nextReducedMotion = true;
+            if (ok) {
+                if (factor <= 0.0) {
+                    nextReducedMotion = true;
+                    nextMotionScale = 0.0;
+                } else if (!nextReducedMotion) {
+                    nextMotionScale = std::clamp(factor, 0.0, 4.0);
+                }
             }
         }
 
@@ -294,6 +302,7 @@ void DecorationConfig::reload()
     const bool changed = (nextBorderMode != m_borderMode) || (nextOpacity != m_titlebarOpacity)
         || (nextNotch != m_forgeNotchEnabled) || (nextRail != m_accentRailEnabled)
         || (nextShadow != m_shadowStrength) || (nextReducedMotion != m_reducedMotion)
+        || !qFuzzyCompare(nextMotionScale + 1.0, m_motionScale + 1.0)
         || (nextObsidian != m_obsidian) || (nextAccent != m_accentColor);
 
     m_borderMode = nextBorderMode;
@@ -302,16 +311,10 @@ void DecorationConfig::reload()
     m_accentRailEnabled = nextRail;
     m_shadowStrength = nextShadow;
     m_reducedMotion = nextReducedMotion;
+    m_motionScale = nextMotionScale;
     m_obsidian = nextObsidian;
     m_accentColor = nextAccent;
 
-    if (changed) {
-        Q_EMIT configChanged();
-    }
-}
-
-DecorationResolvedColors DecorationConfig::resolveColors() const
-{
     const auto pal = NoxForgePalette::palette(m_obsidian);
     DecorationResolvedColors colors;
     colors.obsidian = m_obsidian;
@@ -327,7 +330,16 @@ DecorationResolvedColors DecorationConfig::resolveColors() const
     colors.buttonPressed = pal.surfaceSunken;
     colors.closeDanger = pal.negative;
     colors.shadowColor = m_obsidian ? QColor(0, 0, 0) : QColor(5, 7, 8);
-    return colors;
+    m_cachedColors = colors;
+
+    if (changed) {
+        Q_EMIT configChanged();
+    }
+}
+
+DecorationResolvedColors DecorationConfig::resolveColors() const
+{
+    return m_cachedColors;
 }
 
 DecorationMetrics DecorationConfig::computeMetrics(qreal fontHeight,

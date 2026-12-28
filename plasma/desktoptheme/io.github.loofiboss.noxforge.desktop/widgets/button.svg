@@ -62,15 +62,15 @@
   <rect id="hover-hint-bottom-inset" x="100" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="hover-hint-left-inset" x="106" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="hover-hint-stretch-borders" x="112" y="32" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="focus-topleft"><path d="M132 0H134V6H128V4Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-top"><rect x="134" y="0" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-topright"><path d="M146 0A6 6 0 0 1 152 6H146Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-left"><rect x="128" y="6" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="128" y="7" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="focus-center"><rect x="134" y="6" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-right"><rect x="146" y="6" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-bottomleft"><path d="M128 18H134V24A6 6 0 0 1 128 18Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-bottom"><rect x="134" y="18" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-bottomright"><path d="M146 18H152A6 6 0 0 1 146 24Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="focus-topleft"><path d="M132 0H134V6H128V4Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-top"><rect x="134" y="0" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-topright"><path d="M146 0A6 6 0 0 1 152 6H146Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-left"><rect x="128" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="128" y="7" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="focus-center"><rect x="134" y="6" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-right"><rect x="146" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-bottomleft"><path d="M128 18H134V24A6 6 0 0 1 128 18Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-bottom"><rect x="134" y="18" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-bottomright"><path d="M146 18H152A6 6 0 0 1 146 24Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="focus-hint-top-margin" x="128" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="focus-hint-right-margin" x="134" y="32" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="focus-hint-bottom-margin" x="140" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>
@@ -116,15 +116,15 @@
   <rect id="toolbutton-hover-hint-bottom-inset" x="292" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="toolbutton-hover-hint-left-inset" x="298" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="toolbutton-hover-hint-stretch-borders" x="304" y="32" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="toolbutton-focus-topleft"><path d="M324 0H326V6H320V4Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="toolbutton-focus-top"><rect x="326" y="0" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="toolbutton-focus-topright"><path d="M338 0A6 6 0 0 1 344 6H338Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="toolbutton-focus-left"><rect x="320" y="6" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="320" y="7" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="toolbutton-focus-center"><rect x="326" y="6" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="toolbutton-focus-right"><rect x="338" y="6" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="toolbutton-focus-bottomleft"><path d="M320 18H326V24A6 6 0 0 1 320 18Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="toolbutton-focus-bottom"><rect x="326" y="18" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="toolbutton-focus-bottomright"><path d="M338 18H344A6 6 0 0 1 338 24Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="toolbutton-focus-topleft"><path d="M324 0H326V6H320V4Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="toolbutton-focus-top"><rect x="326" y="0" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="toolbutton-focus-topright"><path d="M338 0A6 6 0 0 1 344 6H338Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="toolbutton-focus-left"><rect x="320" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="320" y="7" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="toolbutton-focus-center"><rect x="326" y="6" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="toolbutton-focus-right"><rect x="338" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="toolbutton-focus-bottomleft"><path d="M320 18H326V24A6 6 0 0 1 320 18Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="toolbutton-focus-bottom"><rect x="326" y="18" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="toolbutton-focus-bottomright"><path d="M338 18H344A6 6 0 0 1 338 24Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="toolbutton-focus-hint-top-margin" x="320" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="toolbutton-focus-hint-right-margin" x="326" y="32" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="toolbutton-focus-hint-bottom-margin" x="332" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>

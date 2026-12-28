@@ -412,7 +412,7 @@ def reduced_motion_diagnostics(roots: list[Path], root: Path = Path("/")) -> dic
             break
 
     effective = "standard"
-    if env_override in ("1", "true", "True", "on"):
+    if (env_override or "").strip().lower() in ("1", "true", "yes", "on"):
         effective = "reduced"
     elif animation_factor is not None and animation_factor <= 0.0:
         effective = "reduced"
@@ -795,6 +795,7 @@ def gtk_import_integrity_diagnostics(root: Path = Path("/")) -> dict[str, Any]:
     )
     checked = 0
     broken: list[str] = []
+    misordered: list[str] = []
     for rel in ("gtk-3.0/gtk.css", "gtk-4.0/gtk.css"):
         css = config_base / rel
         if not css.is_file():
@@ -808,11 +809,39 @@ def gtk_import_integrity_diagnostics(root: Path = Path("/")) -> dict[str, Any]:
             target = Path(match.group(1))
             if not target.is_file():
                 broken.append(f"{rel} -> {target}")
-    status = "broken" if broken else ("ok" if checked > 0 else "not-configured")
+        # Validate CSS rule order: @charset must be first; @import must precede style rules & @define-color.
+        stripped_text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+        seen_non_charset = False
+        seen_rule = False
+        for raw_line in stripped_text.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            low = line.lower()
+            if low.startswith("@charset"):
+                if seen_non_charset:
+                    misordered.append(f"{rel}: @charset must appear first")
+                seen_non_charset = True
+            elif low.startswith("@import"):
+                seen_non_charset = True
+                if seen_rule:
+                    misordered.append(f"{rel}: @import appears after non-import rules")
+            else:
+                seen_non_charset = True
+                seen_rule = True
+    if broken:
+        status = "broken"
+    elif misordered:
+        status = "misordered"
+    elif checked > 0:
+        status = "ok"
+    else:
+        status = "not-configured"
     return {
         "status": status,
         "checked": checked,
         "brokenImports": broken,
+        "misorderedImports": misordered,
     }
 
 

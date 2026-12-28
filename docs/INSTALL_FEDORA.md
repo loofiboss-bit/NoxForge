@@ -1,6 +1,6 @@
 # Install NoxForge on Fedora KDE
 
-NoxForge 22.0.0 is a scriptlet-free Fedora 44 and Fedora 45 package for the complete-system
+NoxForge 22.1.0 is a scriptlet-free Fedora 44 and Fedora 45 package for the complete-system
 journey. It provides the native C++20 KDecoration3 window decoration plugin (with Aurorae v2
 portable fallback), the event-driven native Qt 6 style (`QFileSystemWatcher`, 6 WCAG-AA accents,
 custom `QPalette::Accent`), full 16-module + RTL Plasma 6.8.4 Union CSS styles, an opt-in pure Qt 6
@@ -55,8 +55,8 @@ To get the clean, modern look featured in the showcase:
 ## Build from the distributed source archive
 
 ```bash
-tar -xJf noxforge-22.0.0-source.tar.xz
-cd NoxForge-22.0.0
+tar -xJf noxforge-22.1.0-source.tar.xz
+cd NoxForge-22.1.0
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNOXFORGE_BUILD_KDECORATION=ON
 cmake --build build
 DESTDIR="$PWD/stage" cmake --install build

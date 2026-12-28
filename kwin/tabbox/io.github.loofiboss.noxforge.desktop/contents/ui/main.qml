@@ -52,14 +52,25 @@ KWin.TabBoxSwitcher {
         }
 
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Left || event.key === Qt.Key_Up) {
+            if (event.key === Qt.Key_Left) {
+                if (switcher.isRtl && switcher.horizontalMode) {
+                    switcher.selectNext()
+                } else {
+                    switcher.selectPrevious()
+                }
+                event.accepted = true
+            } else if (event.key === Qt.Key_Right) {
+                if (switcher.isRtl && switcher.horizontalMode) {
+                    switcher.selectPrevious()
+                } else {
+                    switcher.selectNext()
+                }
+                event.accepted = true
+            } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
                 switcher.selectPrevious()
                 event.accepted = true
-            } else if (event.key === Qt.Key_Right || event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
+            } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
                 switcher.selectNext()
-                event.accepted = true
-            } else if (event.key === Qt.Key_Backtab) {
-                switcher.selectPrevious()
                 event.accepted = true
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
                 switcher.activateCurrent()

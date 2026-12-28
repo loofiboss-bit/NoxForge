@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: MIT
- * @noxforge-version: 22.0.0
+ * @noxforge-version: 22.1.0
  * RTL mirror overrides for NoxForge Graphite KDE Plasma 6.8.4 Union Style.
  */
 
@@ -44,19 +44,43 @@ inlinemessage {
     border-left: 1px solid var(--highlight-color);
     border-right: var(--forge-notch-size) solid var(--highlight-color);
 
+    &[position="header"],
+    &[position="footer"] {
+        border-left: none;
+        border-right: none;
+    }
+
     &[type="positive"] {
         border-left: 1px solid var(--positive-text);
         border-right: var(--forge-notch-size) solid var(--positive-text);
+
+        &[position="header"],
+        &[position="footer"] {
+            border-left: none;
+            border-right: none;
+        }
     }
 
     &[type="warning"] {
         border-left: 1px solid var(--neutral-text);
         border-right: var(--forge-notch-size) solid var(--neutral-text);
+
+        &[position="header"],
+        &[position="footer"] {
+            border-left: none;
+            border-right: none;
+        }
     }
 
     &[type="error"] {
         border-left: 1px solid var(--negative-text);
         border-right: var(--forge-notch-size) solid var(--negative-text);
+
+        &[position="header"],
+        &[position="footer"] {
+            border-left: none;
+            border-right: none;
+        }
     }
 }
 

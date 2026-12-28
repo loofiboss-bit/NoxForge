@@ -133,4 +133,42 @@ while IFS= read -r installed_path || [[ -n "${installed_path}" ]]; do
     rm -f -- "${target}"
 done < "${manifest}"
 
+# Safely prune empty NoxForge-owned leaf directories without touching shared system roots.
+owned_system_roots=(
+    "/usr/lib/qt6/qml/io/github/loofiboss/noxforge/applet"
+    "/usr/lib64/qt6/qml/io/github/loofiboss/noxforge/applet"
+    "/usr/share/noxforge"
+    "/usr/share/themes/NoxForge"
+    "/usr/share/themes/NoxForgeObsidian"
+    "/usr/share/union/styles/noxforge"
+    "/usr/share/union/styles/noxforge-rtl"
+    "/usr/share/union/styles/noxforge-obsidian"
+    "/usr/share/union/styles/noxforge-obsidian-rtl"
+    "/usr/share/plasma/desktoptheme/io.github.loofiboss.noxforge.desktop"
+    "/usr/share/plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop"
+    "/usr/share/plasma/plasmoids/io.github.loofiboss.noxforge.applet"
+    "/usr/share/aurorae/themes/io.github.loofiboss.noxforge.desktop"
+    "/usr/share/aurorae/themes/io.github.loofiboss.noxforge.obsidian.desktop"
+    "/usr/share/icons/NoxForge"
+    "/usr/share/icons/NoxForge-Cursors"
+    "/usr/share/sounds/NoxForge"
+    "/usr/share/plasma/look-and-feel/io.github.loofiboss.noxforge.desktop"
+    "/usr/share/plasma/look-and-feel/io.github.loofiboss.noxforge.obsidian.desktop"
+    "/usr/share/kwin/tabbox/io.github.loofiboss.noxforge.desktop"
+    "/usr/share/kwin/tabbox/io.github.loofiboss.noxforge.obsidian.desktop"
+    "/usr/share/wallpapers/NoxForge"
+    "/usr/share/wallpapers/NoxForge-Quiet"
+    "/usr/share/wallpapers/NoxForge-Ultrawide"
+    "/usr/share/wallpapers/NoxForge-Obsidian"
+    "/usr/share/wallpapers/NoxForge-Obsidian-Ultrawide"
+    "/usr/share/sddm/themes/NoxForge"
+    "/usr/share/sddm/themes/NoxForgeObsidian"
+)
+for owned_dir in "${owned_system_roots[@]}"; do
+    dir_path="${system_root}${owned_dir}"
+    if [[ -d "${dir_path}" && ! -L "${dir_path}" ]]; then
+        find -P "${dir_path}" -depth -type d -exec rmdir --ignore-fail-on-non-empty -- {} + 2>/dev/null || true
+    fi
+done
+
 printf 'Removed only files from the NoxForge CMake install manifest. Settings were not changed.\n'

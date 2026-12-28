@@ -31,13 +31,14 @@ The doctor never applies a theme by default, writes KDE or login-manager configu
 asks for privileges, or claims unavailable physical evidence. System-service
 queries time out and degrade to `unknown` instead of blocking the report.
 
-## Schema 15 diagnostics (v22.0.0)
+## Schema 15 diagnostics (v22.0.0 – v22.1.0)
 
 Schema 15 extends Schema 14 while keeping `noxforge-doctor` strictly read-only by default:
 - `kdecoration3Status`: Discovers `org.kde.kdecoration3/io.github.loofiboss.noxforge.so` across plugin paths (including shadowed copy detection), inspects active `[org.kde.kdecoration2]` bindings, reports `aurorae-fallback` cleanly on Portable installs, and flags `missing-plugin` if `library=io.github.loofiboss.noxforge` is configured without the plugin.
 - `unionStyleCoverage`: Audits all 16 Plasma 6.8.4 Union CSS modules, 3 vector SVG masks (`checkmark.svg`, `indeterminate.svg`, `radio.svg`), and both RTL variants (`noxforge-rtl`, `noxforge-obsidian-rtl`).
 - `plasmoidStatus`: Audits the opt-in `io.github.loofiboss.noxforge.applet` package for metadata coherence, zero symlinks, zero `plasma5support` imports, and Qt 6 QML backend plugin presence.
-- `remediations`: Emits structured `{id, severity, title, safeAutoFix, command}` records consumable by `noxforge-ctl repair [--dry-run]` and Control Center v7's 1-click Safe Repair workflow.
+- `gtkImportIntegrity`: Verifies every `@import url("file://...")` target exists **and** appears before any CSS style rules (after optional leading `@charset`), reporting `status: "misordered"` with `misorderedImports` when user CSS rules precede the NoxForge `@import`.
+- `remediations`: Emits structured `{id, severity, title, safeAutoFix, command}` records consumable by `noxforge-ctl repair [--list|--dry-run|--rollback]` and Control Center v7's 1-click Safe Repair workflow.
 
 ## Schema 14 diagnostics (v21.0.0)
 
@@ -86,9 +87,11 @@ The `--remediation-plan` option emits non-destructive shell guidance and preserv
 the report's status-derived exit code; it never claims that a suggested action
 was executed.
 
-The `--apply-sync [graphite|obsidian]` option non-destructively aligns the
-active desktop configuration (color scheme, Plasma style, window decorations,
-lock screen, and wallpaper) to the designated palette.
+The `--apply-sync [graphite|obsidian]` option delegates to the unified
+`noxforge-ctl sync` (`sync_desktop()`) pipeline to align color scheme, Plasma
+style, window decorations (preserving native KDecoration3 vs Aurorae v2),
+TabBox, splash screen, wallpaper, GTK 3/4 (`@charset`-safe), Konsole, and
+tracked ecosystem apps to the designated palette.
 
 `paletteSynchronization.status` is `synchronized`, `desynchronized`, or
 `not-active`. Its `targets` object reports detected variants for active color

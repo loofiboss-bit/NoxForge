@@ -20,11 +20,23 @@ PlasmoidItem {
     readonly property color surfaceOverlayColor: root.isObsidian ? tokens.obsidianSurfaceOverlay : tokens.surfaceOverlay
     readonly property color surfaceRaisedColor: root.isObsidian ? tokens.obsidianSurfaceRaised : tokens.surfaceRaised
     readonly property color surfaceHoverColor: root.isObsidian ? tokens.obsidianSurfaceHover : tokens.surfaceHover
-    readonly property color surfaceSelectedColor: root.isObsidian ? tokens.obsidianSurfaceSelected : tokens.surfaceSelected
-    readonly property color accentInkColor: root.isObsidian ? tokens.obsidianAccentInk : tokens.accentInk
     readonly property color activeAccent: backend.activeAccentHex.length === 7
         ? backend.activeAccentHex
         : tokens.accent
+    readonly property color surfaceSelectedColor: {
+        const entry = tokens.accents[backend.activeAccentKey]
+        if (entry) {
+            const sel = root.isObsidian ? entry.surfaceSelectedObsidian : entry.surfaceSelected
+            if (sel) {
+                return sel
+            }
+        }
+        return Qt.tint(
+            root.surfaceRaisedColor,
+            Qt.rgba(root.activeAccent.r, root.activeAccent.g, root.activeAccent.b, 0.22)
+        )
+    }
+    readonly property color accentInkColor: root.isObsidian ? tokens.obsidianAccentInk : tokens.accentInk
     readonly property var accentKeys: ["lime", "cyan", "violet", "amber", "crimson", "ice"]
     readonly property var opacityPresets: [
         { key: "solid", label: qsTr("Solid"), hint: qsTr("98% panel") },
@@ -79,8 +91,10 @@ PlasmoidItem {
         property bool showIndicator: false
         property color indicatorColor: root.activeAccent
         property bool accentBorderWhenSelected: true
+        property int minimumWidth: 0
         signal triggered()
 
+        implicitWidth: Math.max(pill.minimumWidth, Math.ceil(pillRow.implicitWidth) + (pill.compact ? 14 : 22))
         implicitHeight: pill.subtitle.length > 0 ? 44 : (pill.compact ? 30 : tokens.controlHeight)
         hoverEnabled: true
         activeFocusOnTab: pill.enabled
@@ -122,6 +136,7 @@ PlasmoidItem {
             }
 
             RowLayout {
+                id: pillRow
                 anchors.fill: parent
                 anchors.leftMargin: pill.compact ? 6 : 10
                 anchors.rightMargin: pill.compact ? 6 : 10
@@ -328,7 +343,7 @@ PlasmoidItem {
                         label: qsTr("Control Center")
                         compact: true
                         accentBorderWhenSelected: false
-                        implicitWidth: 112
+                        minimumWidth: 112
                         Accessible.name: qsTr("Open NoxForge Control Center")
                         tipText: qsTr("Open full NoxForge Control Center")
                         onTriggered: backend.openControlCenter()
@@ -656,7 +671,7 @@ PlasmoidItem {
                             label: qsTr("Apply")
                             compact: true
                             accentBorderWhenSelected: false
-                            implicitWidth: 72
+                            minimumWidth: 72
                             enabled: !backend.busy && presetBox.currentText.length > 0
                             Accessible.name: qsTr("Apply selected preset")
                             onTriggered: backend.applyNamedPreset(presetBox.currentText)
@@ -768,7 +783,7 @@ PlasmoidItem {
                         label: qsTr("Check")
                         compact: true
                         accentBorderWhenSelected: false
-                        implicitWidth: 64
+                        minimumWidth: 64
                         enabled: !backend.busy
                         Accessible.name: qsTr("Refresh NoxForge Doctor status")
                         tipText: qsTr("Run NoxForge Doctor health check")
@@ -780,7 +795,7 @@ PlasmoidItem {
                         compact: true
                         selected: true
                         visible: backend.doctorIssueCount > 0
-                        implicitWidth: 68
+                        minimumWidth: 68
                         enabled: !backend.busy
                         Accessible.name: qsTr("Run safe NoxForge repair")
                         tipText: qsTr("Run 1-click safe reversible repairs")

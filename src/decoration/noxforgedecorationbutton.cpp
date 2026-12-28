@@ -47,15 +47,17 @@ void DecorationButton::updateHoverAnimation(bool hovered)
 {
     const auto *nfDeco = qobject_cast<Decoration *>(decoration());
     const bool reduced = nfDeco && nfDeco->config() && nfDeco->config()->reducedMotion();
-    const qreal target = hovered ? 1.0 : 0.0;
-    if (reduced) {
+    const qreal scale = (nfDeco && nfDeco->config()) ? nfDeco->config()->motionScale() : 1.0;
+    const qreal target = (hovered && isEnabled()) ? 1.0 : 0.0;
+    if (reduced || scale <= 0.0) {
         m_hoverAnim.stop();
         m_hoverProgress = target;
         update();
         return;
     }
     m_hoverAnim.stop();
-    const int remainingMs = std::max(1, static_cast<int>(std::lround(120.0 * std::abs(target - m_hoverProgress))));
+    const qreal baseMs = 120.0 * scale;
+    const int remainingMs = std::max(1, static_cast<int>(std::lround(baseMs * std::abs(target - m_hoverProgress))));
     m_hoverAnim.setDuration(remainingMs);
     m_hoverAnim.setStartValue(m_hoverProgress);
     m_hoverAnim.setEndValue(target);
@@ -87,20 +89,22 @@ void DecorationButton::paint(QPainter *painter, const QRectF &repaintArea)
         painter->restore();
         return;
     }
-    if (isPressed()) {
-        QColor bg = isClose ? colors.closeDanger : colors.buttonPressed;
-        if (isClose) {
-            bg.setAlphaF(0.28);
+    if (isEnabled()) {
+        if (isPressed()) {
+            QColor bg = isClose ? colors.closeDanger : colors.buttonPressed;
+            if (isClose) {
+                bg.setAlphaF(0.28);
+            }
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(bg);
+            painter->drawRoundedRect(r, 4.0, 4.0);
+        } else if (m_hoverProgress > 0.01) {
+            QColor bg = isClose ? colors.closeDanger : colors.buttonHover;
+            bg.setAlphaF((isClose ? 0.20 : 0.85) * m_hoverProgress);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(bg);
+            painter->drawRoundedRect(r, 4.0, 4.0);
         }
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(bg);
-        painter->drawRoundedRect(r, 4.0, 4.0);
-    } else if (m_hoverProgress > 0.01) {
-        QColor bg = isClose ? colors.closeDanger : colors.buttonHover;
-        bg.setAlphaF((isClose ? 0.20 : 0.85) * m_hoverProgress);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(bg);
-        painter->drawRoundedRect(r, 4.0, 4.0);
     }
 
     QColor glyphColor = active ? colors.textActive : colors.textInactive;
@@ -200,7 +204,22 @@ void DecorationButton::paintGlyph(QPainter *painter, const QRectF &bounds, const
         break;
     }
 
-    case KDecoration3::DecorationButtonType::ContextHelp:
+    case KDecoration3::DecorationButtonType::ContextHelp: {
+        QPainterPath qmark;
+        qmark.moveTo(c.x() - half * 0.58, c.y() - half * 0.42);
+        qmark.cubicTo(c.x() - half * 0.58, c.y() - half * 1.12,
+                      c.x() + half * 0.65, c.y() - half * 1.12,
+                      c.x() + half * 0.62, c.y() - half * 0.35);
+        qmark.cubicTo(c.x() + half * 0.58, c.y() + half * 0.05,
+                      c.x(), c.y() + half * 0.08,
+                      c.x(), c.y() + half * 0.35);
+        painter->drawPath(qmark);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(strokeColor);
+        painter->drawEllipse(QPointF(c.x(), c.y() + half * 0.85), 1.0, 1.0);
+        break;
+    }
+
     case KDecoration3::DecorationButtonType::ExcludeFromCapture:
     default:
         painter->drawEllipse(c, half * 0.75, half * 0.75);

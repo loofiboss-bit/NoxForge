@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 4,
+  "releaseState": "release-candidate",
+  "releaseReady": false,
+  "candidate": {
+    "version": "22.1.0",
+    "sourceRef": "feat/v22.1-craft-stability-ux",
+    "sourceCommit": null,
+    "baselineCommit": "0575a9306cce6646d858666b88bcde7e5c9bb517",
+    "worktreeDirty": true,
+    "package": "noxforge-22.1.0-1.fc45.x86_64.rpm",
+    "artifacts": [],
+    "runtimeSourceHashes": "runtime-source-hashes.json",
+    "baseCommit": "0575a9306cce6646d858666b88bcde7e5c9bb517"
+  },
+  "automatedCases": [
+    {
+      "id": "python",
+      "status": "passed",
+      "passed": 294,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "evidence": "scripts/release-check.py"
+    },
+    {
+      "id": "fedora-ctest",
+      "status": "passed",
+      "passed": 91,
+      "runtime": "Fedora 45, Qt 6.12, Plasma/KWin 6.8, KDecoration3 6.8 (-Wall -Wextra zero warnings)",
+      "evidence": "scripts/release-check.py"
+    },
+    {
+      "id": "asan-ubsan",
+      "status": "passed",
+      "passed": 7,
+      "evidence": "scripts/check_v6_phase3_sanitizers.py"
+    },
+    {
+      "id": "rpm-package-validation",
+      "status": "passed",
+      "builtPackage": "noxforge-22.1.0-1.fc45.x86_64.rpm",
+      "evidence": "scripts/release-check.py (rpmbuild -bb -bs + rpmlint + RPM file-list contract)"
+    },
+    {
+      "id": "final-release-gate",
+      "status": "passed",
+      "evidence": "QT_QPA_PLATFORM=offscreen python3 scripts/release-check.py --baseline-source /tmp/noxforge-v22.0.0-baseline",
+      "scope": "Full uninterrupted local 22.1.0 candidate gate against the verified v22.0.0 baseline."
+    },
+    {
+      "id": "source-archive-reproducibility",
+      "status": "passed",
+      "evidence": "scripts/release-check.py"
+    },
+    {
+      "id": "store-portable-packages",
+      "status": "passed",
+      "evidence": "scripts/validate_store_packages.py, scripts/check_store_kpackages.py, tests/test_portable_lifecycle.py, and scripts/check_v10_migration.py (v22.0.0 -> v22.1.0)"
+    },
+    {
+      "id": "qml-and-dry-run-boundary",
+      "status": "passed",
+      "evidence": "qmllint (19 QML surfaces) plus install.sh, uninstall.sh, install-system.sh, and uninstall-system.sh dry-runs"
+    }
+  ],
+  "liveCases": [
+    {
+      "id": "physical-login-pam",
+      "status": "pending",
+      "reason": "No physical login/PAM session was performed for the 22.1.0 candidate."
+    },
+    {
+      "id": "physical-input-cursor",
+      "status": "pending",
+      "reason": "No physical input or cursor session was performed for the 22.1.0 candidate."
+    },
+    {
+      "id": "physical-audio-power",
+      "status": "pending",
+      "reason": "No physical audio or power-session check was performed for the 22.1.0 candidate."
+    },
+    {
+      "id": "physical-mixed-displays",
+      "status": "pending",
+      "reason": "No physical mixed-display check was performed for the 22.1.0 candidate."
+    },
+    {
+      "id": "rpm-container-transactions",
+      "status": "pending",
+      "reason": "Isolated Fedora container RPM upgrade/rollback transaction check has not yet been run for 22.1.0."
+    },
+    {
+      "id": "arch-pacman-lifecycle",
+      "status": "pending",
+      "reason": "Arch container/host makepkg and pacman -U/-Qkk/-R lifecycle has not yet been run for 22.1.0."
+    },
+    {
+      "id": "live-scale-rtl-motion",
+      "status": "pending",
+      "reason": "Live Wayland session verification of 22.1.0 dynamic 6-accent propagation, KDecoration3 narrow-width clamping, Control Center v7 UX, and motion matrix remains pending."
+    },
+    {
+      "id": "loofifaceid-biometric-auth",
+      "status": "pending",
+      "reason": "Face authentication is experimental opt-in; physical camera authentication not qualified in offscreen test."
+    }
+  ],
+  "evidencePolicy": {
+    "offscreenIsLiveEvidence": false,
+    "generatedIsLiveEvidence": false,
+    "historicalEvidenceImmutable": true,
+    "unavailableCasesRemainPending": true
+  },
+  "releaseBlockers": [],
+  "review": {
+    "status": "v22.1-automated-release-gate-qualified",
+    "delivered": [
+      "Qt 6 C++ style hardening: two-pass clipped CE_ProgressBarLabel contrast, solid PE_IndicatorRadioButton dot, visible Obsidian DefaultButton focus outline, elided CE_MenuItem labels, qint64 CC_ScrollBar thumb math, live AnimationDurationFactor reload, disabled-widget Enter guard, and Qt 6 HighContrast border strengthening",
+      "KDecoration3 & AppletBackend hardening: narrow-window button clamping/clipping, RTL caption elision, motionScale hover scaling, ContextHelp glyph, disabled button hover suppression, debounced watcher + 0-byte JSON guard, non-blocking timeout cleanup, and #RRGGBB accent routing",
+      "Dynamic 6-accent coherence across Plasma DesktopTheme SVGs (ColorScheme-Highlight), Panel-Plasmoid (surfaceSelected), TabBox, OSD (real/fractional values), honest LockScreen forgeStatusPill (no static fake Wi-Fi/battery icons) + RTL, Logout/SystemDialog, SDDM ColumnLayout/session/showClock fixes, Union CSS, and token-driven GTK 3/4 CSS (RTL + prefers-reduced-motion)",
+      "Tools stability & UX: read-only Control Center refresh_state, preserved custom Aurorae opacity on accent sync, end-to-end 'system' accent preservation, @charset-safe GTK sync, detected-only ecosystem apply all (--include-undetected opt-in), repair --list/--rollback, extended status, unified doctor --apply-sync, scoped non-blocking Control Center progress/Cancel, and Opacity GUI KDecoration3 notice + 4-channel preset matching",
+      "Portable lifecycle polish (install PATH tip + safe empty owned-dir pruning), -Wall -Wextra zero-warning C++ build, expanded C++/Qt6 probes, closed LockScreen/Aurorae/GTK/Union validators, and tests/test_v22_1_contracts.py"
+    ]
+  },
+  "publicationAuthorized": false,
+  "physicalQualificationComplete": false,
+  "qualificationLimitations": [
+    "Physical login/PAM, input/cursor, audio/power, and mixed-display checks remain pending.",
+    "Live Wayland session verification for 22.1.0 remains pending.",
+    "Isolated Fedora container RPM transaction and Arch pacman lifecycle checks for 22.1.0 remain pending.",
+    "Biometric face authentication remains pending."
+  ]
+}

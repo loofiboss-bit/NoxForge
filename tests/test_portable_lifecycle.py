@@ -191,3 +191,30 @@ class PortableLifecycleTests(unittest.TestCase):
         self.run_script("install", success=False)
         self.assertTrue((self.root / "fault-seen").exists())
         self.assertEqual(self.snapshot(), before)
+
+    def test_install_prints_path_tip_and_uninstall_prunes_empty_owned_dirs(self) -> None:
+        install_res = self.run_script("install")
+        self.assertIn("noxforge/bin:$PATH", install_res.stdout)
+        self.assertTrue((self.data / "noxforge/bin").is_dir())
+        self.assertTrue((self.data / "themes/NoxForge").is_dir())
+        self.assertTrue((self.data / "plasma/desktoptheme" / THEME).is_dir())
+
+        # Keep a non-NoxForge sibling inside shared XDG roots to ensure shared parents stay intact.
+        sibling = self.data / "themes/OtherTheme/index.theme"
+        self.write(sibling, "Other theme\n")
+        sentinel = self.data / "icons/NoxForge/32x32/apps/user-custom.txt"
+        self.write(sentinel, "User file\n")
+
+        self.run_script("uninstall")
+
+        # Empty NoxForge-owned subtrees are pruned cleanly:
+        self.assertFalse((self.data / "noxforge").exists())
+        self.assertFalse((self.data / "themes/NoxForge").exists())
+        self.assertFalse((self.data / "plasma/desktoptheme" / THEME).exists())
+        self.assertFalse((self.data / "wallpapers/NoxForge").exists())
+        # Non-empty owned subtree (with user file) and shared XDG roots remain untouched:
+        self.assertTrue(sentinel.is_file())
+        self.assertTrue(sibling.is_file())
+        self.assertTrue((self.data / "themes").is_dir())
+        self.assertTrue((self.data / "icons").is_dir())
+        self.assertTrue((self.data / "plasma/desktoptheme").is_dir())

@@ -1,4 +1,4 @@
-%global upstream_version 22.0.0
+%global upstream_version 22.1.0
 %global use_source_date_epoch_as_buildtime 1
 %global _buildhost fedora
 %undefine _unique_build_ids
@@ -6,7 +6,7 @@
 %global debug_package %{nil}
 
 Name:           noxforge
-Version:        22.0.0
+Version:        22.1.0
 Release:        1%{?dist}
 Summary:        Native KDE Plasma 6.8 theme suite, KDecoration3 engine, and Qt 6 style
 
@@ -121,6 +121,14 @@ display managers.
 %{_datadir}/sddm/themes/NoxForgeObsidian/
 
 %changelog
+* Mon Dec 28 2026 NoxForge Contributors <noxforge@users.noreply.github.com> - 22.1.0-1
+- Release v22.1.0 Visual Craft Polish, Dynamic 6-Accent Coherence, Stability & UX Refinements
+- Harden libnoxforge6.so (two-pass clipped CE_ProgressBarLabel contrast, solid PE_IndicatorRadioButton dot, Obsidian DefaultButton focus ring, elided CE_MenuItem labels, qint64 CC_ScrollBar thumb math, live AnimationDurationFactor reload, disabled-widget Enter guard, and Qt 6 HighContrast border strengthening)
+- Harden KDecoration3 plugin (narrow-window button clamping/clipping, RTL caption elision, motionScale hover scaling, disabled button hover suppression, ContextHelp glyph, cached resolveColors) and AppletBackend (debounced watcher + 0-byte JSON guard, non-blocking timeout cleanup, custom hex accent routing)
+- Propagate live 6-accent coherence across Plasma DesktopTheme SVGs (ColorScheme-Highlight), Panel-Plasmoid, TabBox, OSD, LockScreen (honest status pill without fake icons + RTL), Logout/SystemDialog, SDDM, Plasma 6.8.4 Union CSS, and token-driven GTK 3/4 CSS (RTL + prefers-reduced-motion)
+- Polish Control Center v7 and Opacity GUI (non-blocking scoped controls with statusbar progress/Cancel, Tab 1 Custom Hex input, debounced KWin/schedule controls, destructive confirmations, Ecosystem detected-only default + Restore Backup vs Remove Theme distinction, KDecoration3 active notice, 4-channel preset matching)
+- Add noxforge-ctl repair --list/--rollback, ecosystem apply --include-undetected, extended status, unified noxforge-doctor --apply-sync, @charset-safe GTK sync, preserved Aurorae opacity across accent switches, safe portable empty-dir pruning, -Wall -Wextra zero-warning C++ build, and expanded QA probes
+
 * Sun Dec 13 2026 NoxForge Contributors <noxforge@users.noreply.github.com> - 22.0.0-1
 - Release v22.0.0 Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality
 - Add native C++20 KDecoration3 window decoration plugin (org.kde.kdecoration3/io.github.loofiboss.noxforge.so) with live noxforgerc/kdeglobals reactivity and automatic Aurorae v2 rewrite for Portable/Store editions

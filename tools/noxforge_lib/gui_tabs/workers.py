@@ -2,9 +2,47 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any, Callable
 
 from PySide6 import QtCore, QtWidgets
+
+
+def set_scoped_controls_enabled(root: QtWidgets.QWidget | None, enabled: bool, keep_enabled: set[Any]) -> None:
+    """Toggle mutating child controls without blocking tabs, scrolling, filters, or report copy."""
+    if root is None:
+        return
+    for widget_cls in (QtWidgets.QPushButton, QtWidgets.QCheckBox, QtWidgets.QComboBox, QtWidgets.QTimeEdit):
+        for ctrl in root.findChildren(widget_cls):
+            if ctrl in keep_enabled:
+                continue
+            if enabled:
+                prev = ctrl.property("_nf_prev_enabled")
+                if prev is not None:
+                    ctrl.setEnabled(bool(prev))
+                    ctrl.setProperty("_nf_prev_enabled", None)
+            else:
+                if ctrl.property("_nf_prev_enabled") is None:
+                    ctrl.setProperty("_nf_prev_enabled", ctrl.isEnabled())
+                ctrl.setEnabled(False)
+
+
+def format_preset_import_summary(path: str) -> str:
+    """Build a concise human-readable preview of a preset JSON file before import confirmation."""
+    try:
+        preview = json.loads(Path(path).read_text(encoding="utf-8"))
+        if isinstance(preview, dict):
+            return (
+                f"File: {Path(path).name}\n"
+                f"Profile: {preview.get('profile', 'graphite')}\n"
+                f"Accent: {preview.get('accent', 'lime')} ({preview.get('accentHex', '')})\n"
+                f"Wallpaper: {preview.get('wallpaperVariant', 'standard')}\n"
+                f"Reduced Motion: {'Yes' if preview.get('reducedMotion') else 'No'}"
+            )
+    except Exception:
+        pass
+    return path
 
 
 class CommandWorker(QtCore.QThread):
@@ -15,6 +53,7 @@ class CommandWorker(QtCore.QThread):
         self.action = action
         self.result: Any = None
         self.error: str | None = None
+        self.cancelled = False
 
     def run(self) -> None:
         try:
@@ -47,12 +86,23 @@ class OperationRunner(QtCore.QObject):
         self.worker.start()
         return True
 
+    def cancel(self) -> bool:
+        """Mark the active operation as cancelled so UI callbacks are suppressed when it finishes."""
+        if self.worker is None:
+            return False
+        self.worker.cancelled = True
+        self.worker.requestInterruption()
+        self.busyChanged.emit("Cancelling operation…")
+        return True
+
     @QtCore.Slot()
     def _finish(self) -> None:
         worker = self.worker
         assert worker is not None
         try:
-            if worker.error is None:
+            if worker.cancelled:
+                self._on_error("Operation cancelled.")
+            elif worker.error is None:
                 try:
                     self._on_done(worker.result)
                 except Exception as err:

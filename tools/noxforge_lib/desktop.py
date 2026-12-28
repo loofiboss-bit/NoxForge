@@ -273,9 +273,60 @@ def sync_aurorae_accent(
                     base_deco.write_text(fresh_base, encoding="utf-8")
             if not base_deco.is_file() and user_deco.is_file():
                 shutil.copy2(user_deco, base_deco)
+            # Preserve any user-customized active/inactive titlebar opacity applied via noxforge-opacity
+            # so accent switches never silently wipe custom Aurorae transparency.
+            custom_active_op: float | None = None
+            custom_inactive_op: float | None = None
+            receipt_path = user_dir / ".noxforge-customization.json"
+            if receipt_path.is_file():
+                try:
+                    receipt_data = json.loads(receipt_path.read_text(encoding="utf-8"))
+                    rec = receipt_data.get("recipe", {})
+                    if isinstance(rec, dict):
+                        if isinstance(rec.get("aurorae_active"), (int, float)):
+                            custom_active_op = float(rec["aurorae_active"])
+                        if isinstance(rec.get("aurorae_inactive"), (int, float)):
+                            custom_inactive_op = float(rec["aurorae_inactive"])
+                except (OSError, ValueError, TypeError):
+                    pass
+            if custom_active_op is None and user_deco.is_file():
+                existing_svg = user_deco.read_text(encoding="utf-8", errors="ignore")
+                m_act = re.search(r'id="decoration-top"[^>]*?fill-opacity="([0-9.]+)"', existing_svg)
+                m_inact = re.search(r'id="decoration-inactive-top"[^>]*?fill-opacity="([0-9.]+)"', existing_svg)
+                if m_act:
+                    try:
+                        custom_active_op = float(m_act.group(1))
+                    except ValueError:
+                        pass
+                if m_inact:
+                    try:
+                        custom_inactive_op = float(m_inact.group(1))
+                    except ValueError:
+                        pass
+
             src_svg = base_deco if base_deco.is_file() else user_deco
             if src_svg.is_file():
                 text = src_svg.read_text(encoding="utf-8")
+                if custom_active_op is not None or custom_inactive_op is not None:
+                    act_val = f"{custom_active_op:.2f}" if custom_active_op is not None else None
+                    inact_val = f"{custom_inactive_op:.2f}" if custom_inactive_op is not None else None
+
+                    def _preserve_opacity(match: re.Match[str]) -> str:
+                        tag = match.group(0)
+                        is_inact = 'id="decoration-inactive-' in tag
+                        op_str = inact_val if is_inact else act_val
+                        if not op_str:
+                            return tag
+                        if 'fill-opacity="' in tag:
+                            return re.sub(r'fill-opacity="[0-9.]+"', f'fill-opacity="{op_str}"', tag)
+                        return tag
+
+                    text = re.sub(
+                        r'<g\s+id="decoration-(?:inactive-)?(?:top|topleft|topright|center|left|right|bottom|bottomleft|bottomright)"[^>]*>.*?</g>',
+                        _preserve_opacity,
+                        text,
+                        flags=re.DOTALL,
+                    )
                 recolored = text.replace("#A3FF47", target_accent).replace("#a3ff47", target_accent.lower())
                 user_deco.write_text(recolored, encoding="utf-8")
                 # Keep decoration.svgz in sync because KWin/Aurorae prefers .svgz over .svg
@@ -335,26 +386,34 @@ def sync_gtk_config(
     for gtk_dir in ("gtk-3.0", "gtk-4.0"):
         css_file = config_dir / gtk_dir / "gtk.css"
         existing = css_file.read_text(encoding="utf-8") if css_file.is_file() else ""
-        lines = [
-            line
-            for line in existing.splitlines()
-            if not line.startswith("/* NoxForge Dynamic Accent")
-            and not line.startswith("/* END NoxForge Dynamic Accent")
-            and "@define-color accent_" not in line
-            and "@define-color theme_selected_bg_color" not in line
-            and "@define-color theme_selected_fg_color" not in line
-            and "@define-color theme_view_active" not in line
-            and "@define-color success_color" not in line
-            and "@define-color success_bg_color" not in line
-            and "@define-color success_fg_color" not in line
-            and not re.match(r"^@import\b.*noxforge", line.strip(), re.IGNORECASE)
-        ]
+        charset_lines: list[str] = []
+        lines: list[str] = []
+        for line in existing.splitlines():
+            stripped = line.strip()
+            if re.match(r"^@charset\b", stripped, re.IGNORECASE):
+                if not charset_lines:
+                    charset_lines.append(stripped)
+                continue
+            if (
+                line.startswith("/* NoxForge Dynamic Accent")
+                or line.startswith("/* END NoxForge Dynamic Accent")
+                or "@define-color accent_" in line
+                or "@define-color theme_selected_bg_color" in line
+                or "@define-color theme_selected_fg_color" in line
+                or "@define-color theme_view_active" in line
+                or "@define-color success_color" in line
+                or "@define-color success_bg_color" in line
+                or "@define-color success_fg_color" in line
+                or re.match(r"^@import\b.*noxforge", stripped, re.IGNORECASE)
+            ):
+                continue
+            lines.append(line)
 
         base_css_path = find_gtk_theme_css(gtk_theme, gtk_dir)
         import_block: list[str] = []
         color_block: list[str] = []
         if base_css_path or effective_hex:
-            # CSS specification requires @import statements to precede all non-charset rules.
+            # CSS specification requires @charset first, then @import before any style rules.
             if base_css_path:
                 import_block.append("/* NoxForge Dynamic Accent & Libadwaita Chain */")
                 import_block.append(f'@import url("file://{base_css_path.as_posix()}");')
@@ -380,6 +439,8 @@ def sync_gtk_config(
 
         cleaned = "\n".join(lines).strip()
         sections: list[str] = []
+        if charset_lines:
+            sections.append("\n".join(charset_lines))
         if import_block:
             if not cleaned and color_block:
                 sections.append("\n".join(import_block + color_block))
@@ -440,7 +501,9 @@ def switch_profile(profile: str, dry_run: bool = False, no_reload: bool = False)
     tabbox_layout = theme_id
     gtk_theme = "NoxForgeObsidian" if is_obsidian else "NoxForge"
     konsole_profile = sync_konsole_profile(target, dry_run=dry_run)
-    gtk_synced = sync_gtk_config(profile=target, accent_hex=None, dry_run=dry_run)
+    _accent_rgb_cur = read_kconfig("kdeglobals", "General", "AccentColor", "").strip()
+    _gtk_accent_cur = get_active_accent_hex() if _accent_rgb_cur else ""
+    gtk_synced = sync_gtk_config(profile=target, accent_hex=_gtk_accent_cur, dry_run=dry_run)
 
     cur_deco_lib = read_kconfig("kwinrc", "org.kde.kdecoration2", "library").strip()
     using_kdec3 = cur_deco_lib == "io.github.loofiboss.noxforge"
@@ -528,7 +591,9 @@ def sync_desktop(profile: str | None = None, dry_run: bool = False, no_reload: b
     tabbox_layout = theme_id
     gtk_theme = "NoxForgeObsidian" if is_obsidian else "NoxForge"
     konsole_profile = sync_konsole_profile(target, dry_run=dry_run)
-    gtk_synced = sync_gtk_config(profile=target, accent_hex=None, dry_run=dry_run)
+    _accent_rgb_cur = read_kconfig("kdeglobals", "General", "AccentColor", "").strip()
+    _gtk_accent_cur = get_active_accent_hex() if _accent_rgb_cur else ""
+    gtk_synced = sync_gtk_config(profile=target, accent_hex=_gtk_accent_cur, dry_run=dry_run)
 
     prefs = _load_preferences()
     widget_style = "Union" if bool(prefs.get("unionFullMode", False)) else "NoxForge"
@@ -823,7 +888,7 @@ def get_current_status() -> dict[str, Any]:
                 accent_hex = hex_code
                 break
     elif not accent_rgb:
-        accent_name = "default"
+        accent_name = "system"
 
     return {
         "version": VERSION,
@@ -1159,10 +1224,21 @@ def manage_schedule(
         if has_timer:
             try:
                 txt = timer_path.read_text(encoding="utf-8")
-                times = [line.split()[-1] for line in txt.splitlines() if line.startswith("OnCalendar=")]
+                time_re_check = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+                times: list[str] = []
+                for raw_line in txt.splitlines():
+                    stripped = raw_line.strip()
+                    if not stripped.startswith("OnCalendar="):
+                        continue
+                    rhs = stripped.split("=", 1)[1].strip()
+                    if not rhs:
+                        continue
+                    candidate = rhs.split()[-1][:5]
+                    if time_re_check.match(candidate):
+                        times.append(candidate)
                 if len(times) >= 2:
-                    parsed_day = times[0][:5]
-                    parsed_night = times[1][:5]
+                    parsed_day = times[0]
+                    parsed_night = times[1]
                     sched_desc = f"{parsed_day} (Graphite) / {parsed_night} (Obsidian)"
                 else:
                     sched_desc = "configured"
@@ -1171,12 +1247,14 @@ def manage_schedule(
         if service_path.is_file():
             try:
                 svc_txt = service_path.read_text(encoding="utf-8")
-                m_dp = re.search(r'--day-preset\s+(?:"([^"]+)"|\'([^\']+)\'|(\S+))', svc_txt)
-                m_np = re.search(r'--night-preset\s+(?:"([^"]+)"|\'([^\']+)\'|(\S+))', svc_txt)
+                def _unescape_systemd_arg(raw_val: str) -> str:
+                    return raw_val.replace("%%", "%").replace('\\"', '"').replace("\\\\", "\\")
+                m_dp = re.search(r'--day-preset\s+(?:"((?:[^"\\]|\\.)*)"|\'([^\']+)\'|(\S+))', svc_txt)
+                m_np = re.search(r'--night-preset\s+(?:"((?:[^"\\]|\\.)*)"|\'([^\']+)\'|(\S+))', svc_txt)
                 if m_dp:
-                    parsed_day_preset = next(g for g in m_dp.groups() if g is not None)
+                    parsed_day_preset = _unescape_systemd_arg(next(g for g in m_dp.groups() if g is not None))
                 if m_np:
-                    parsed_night_preset = next(g for g in m_np.groups() if g is not None)
+                    parsed_night_preset = _unescape_systemd_arg(next(g for g in m_np.groups() if g is not None))
             except Exception:
                 pass
         if has_timer and shutil.which("systemctl"):
@@ -1239,6 +1317,12 @@ def manage_schedule(
         time_re = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
         if not time_re.match(day_time) or not time_re.match(night_time):
             raise ValueError(f"Invalid time format (expected HH:MM): day={day_time!r}, night={night_time!r}")
+        if day_preset is None or night_preset is None:
+            existing_sched = manage_schedule("status", day_time=day_time, night_time=night_time)
+            if day_preset is None:
+                day_preset = existing_sched.get("dayPreset")
+            if night_preset is None:
+                night_preset = existing_sched.get("nightPreset")
         if not dry_run:
             systemd_user.mkdir(parents=True, exist_ok=True)
             ctl_candidates = [
@@ -1251,10 +1335,10 @@ def manage_schedule(
             ctl_bin = next((p.resolve() for p in ctl_candidates if p.is_file()), Path("/usr/bin/noxforge-ctl"))
             extra_flags = ""
             if day_preset:
-                safe_dp = day_preset.replace("\\", "\\\\").replace('"', '\\"')
+                safe_dp = day_preset.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
                 extra_flags += f' --day-preset "{safe_dp}"'
             if night_preset:
-                safe_np = night_preset.replace("\\", "\\\\").replace('"', '\\"')
+                safe_np = night_preset.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
                 extra_flags += f' --night-preset "{safe_np}"'
             service_content = f"""[Unit]
 Description=NoxForge Day/Night Profile Switcher
@@ -1299,12 +1383,11 @@ def manage_motion(action: str = "status", dry_run: bool = False) -> dict[str, An
     act = action.strip().lower()
     if act == "status":
         factor_raw = read_kconfig("kdeglobals", "KDE", "AnimationDurationFactor", "").strip()
-        env_override = os.environ.get("NOXFORGE_REDUCED_MOTION", "").strip()
         try:
             factor_val = float(factor_raw) if factor_raw else 1.0
         except ValueError:
             factor_val = 1.0
-        is_reduced = factor_val == 0.0 or env_override in ("1", "true", "yes")
+        is_reduced = factor_val <= 0.0 or noxforge_core.parse_reduced_motion_env()
         return {
             "status": "ok",
             "mode": "reduced" if is_reduced else "standard",
@@ -1435,7 +1518,13 @@ def manage_presets(
         wp = manage_wallpaper("status")
         union_st = manage_union("status")
         profile = status.get("profile") if status.get("profile") in ("graphite", "obsidian") else "graphite"
-        accent_val = status.get("accent") if status.get("accent") in ACCENT_COLORS else status.get("accentHex", ACCENT_COLORS["lime"])
+        raw_acc = str(status.get("accent") or "").strip().lower()
+        if raw_acc in ("system", "default"):
+            accent_val = "system"
+        elif raw_acc in ACCENT_COLORS:
+            accent_val = raw_acc
+        else:
+            accent_val = status.get("accentHex", ACCENT_COLORS["lime"])
         prefs_data = _load_preferences()
         payload: dict[str, Any] = {
             "profile": profile,
@@ -1556,13 +1645,13 @@ def import_preset(file_path: str, dry_run: bool = False) -> dict[str, Any]:
     accent_hex = str(data.get("accentHex") or ACCENT_COLORS["lime"]).strip()
     accent_key = str(data.get("accent") or "lime").strip().lower()
     if accent_key in ACCENT_COLORS:
-        set_accent(accent_key, dry_run=dry_run)
-    elif accent_key == "system":
-        set_accent("system", dry_run=dry_run)
+        set_accent(accent_key, dry_run=dry_run, no_reload=True)
+    elif accent_key in ("system", "default"):
+        set_accent("system", dry_run=dry_run, no_reload=True)
     else:
-        set_accent("custom", custom_hex=accent_hex, dry_run=dry_run)
+        set_accent("custom", custom_hex=accent_hex, dry_run=dry_run, no_reload=True)
 
-    switch_profile(profile, dry_run=dry_run)
+    switch_profile(profile, dry_run=dry_run, no_reload=True)
 
     reduced = bool(data.get("reducedMotion", False))
     manage_motion("reduced" if reduced else "standard", dry_run=dry_run)
@@ -1582,8 +1671,10 @@ def import_preset(file_path: str, dry_run: bool = False) -> dict[str, Any]:
                 day_time=str(sched.get("dayTime", "07:00")),
                 night_time=str(sched.get("nightTime", "20:00")),
             )
-        else:
+        elif sched.get("disableExisting"):
             manage_schedule("disable")
+
+    reload_running_apps(profile=profile, dry_run=dry_run, no_reload=False)
 
     return {
         "status": "imported" if not dry_run else "dry-run",
@@ -1768,7 +1859,7 @@ def manage_decoration(
         raise ValueError(f"Decoration shadow strength must be between 0 and 100, got {shadow_strength}")
 
     has_tuning = any(v is not None for v in (border_size, opacity, forge_notch, accent_rail, shadow_strength))
-    if mode == "status" and not has_tuning and profile is None:
+    if mode == "status" and not has_tuning:
         return {
             "status": "ok",
             "mode": active_mode,

@@ -1,6 +1,6 @@
 # NoxForge 22.0.0 — Graphite & Obsidian for Plasma 6
 
-NoxForge 22.0.0 Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality is an original MIT-licensed Linux
+NoxForge 22.1.0 Native Plasma 6.8 / Qt 6.12 Craft & Zero-Hotfix Quality is an original MIT-licensed Linux
 visual system with Graphite (`#0D1419`) and True Obsidian OLED (`#000000`) surfaces, 6 WCAG-AA verified accents
 (Electric Lime, Forge Cyan, Cyber Violet, Molten Amber, Forge Crimson, Titanium Ice), and the signature Forge Notch. It
 extends KDE Plasma 6.8 with Duotone Surface system iconography (430 scalable + 896 optical icons across 16–64px while
@@ -16,8 +16,8 @@ The **Files** tab contains both the Graphite and Obsidian Global Themes. Each co
 
 Installation never applies the theme, changes panels or wallpaper, or switches the display manager. Plasma Login Manager integration remains standard wallpaper integration, with NoxForge Quiet recommended. SDDM is an optional compatibility component of the system edition.
 
-Use the exact `noxforge-22.0.0-*.tar.xz` files and verify them against the
-release `SHA256SUMS`: https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.0.0
+Use the exact `noxforge-22.1.0-*.tar.xz` files and verify them against the
+release `SHA256SUMS`: https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.1.0
 
 Fedora 44 and Fedora 45 pass all offscreen and sanitizer tests in the release gate. Physical
 login/PAM, audio, pointer/input, mixed physical displays, and the full live hardware

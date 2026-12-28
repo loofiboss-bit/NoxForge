@@ -40,19 +40,37 @@ Rectangle {
         faceAuthenticationControl.item.sessionIndex = root.sessionIndex
     }
 
+    readonly property bool hasSddm: typeof sddm !== "undefined" && sddm !== null
+    readonly property bool showClockEnabled: (typeof config === "undefined" || !config || (config.showClock !== "false" && config.showClock !== false))
+    readonly property string activeSessionName: {
+        if (typeof sessionModel !== "undefined" && sessionModel && root.sessionIndex >= 0) {
+            if (typeof sessionModel.index === "function" && typeof sessionModel.data === "function") {
+                const idx = sessionModel.index(root.sessionIndex, 0)
+                const named = sessionModel.data(idx, Qt.DisplayRole)
+                if (named !== undefined && named !== null && String(named).trim().length > 0) {
+                    return String(named).trim()
+                }
+            }
+        }
+        return qsTr("Session %1").arg(root.sessionIndex + 1)
+    }
+
     function clearFaceAuthenticationSelection() {
-        if (!faceAuthenticationControl.item) {
+        if (!faceAuthenticationControl.item || !root.hasSddm) {
             return
         }
-        sddm.suppressFaceAuthenticationActivity()
-        if (sddm.faceAuthenticationActive) {
+        if (typeof sddm.suppressFaceAuthenticationActivity === "function") {
+            sddm.suppressFaceAuthenticationActivity()
+        }
+        if (sddm.faceAuthenticationActive && typeof sddm.cancelFaceAuthentication === "function") {
             sddm.cancelFaceAuthentication()
         }
         faceAuthenticationControl.item.selectedUser = ""
     }
 
     function cancelFaceAuthentication() {
-        if (faceAuthenticationControl.item && sddm.faceAuthenticationActive) {
+        if (faceAuthenticationControl.item && root.hasSddm && sddm.faceAuthenticationActive
+                && typeof sddm.cancelFaceAuthentication === "function") {
             sddm.cancelFaceAuthentication()
         }
     }
@@ -100,7 +118,7 @@ Rectangle {
         readonly property bool sddmReduced: (typeof config !== "undefined" && config && (config.reducedMotion === "true" || config.reducedMotion === true))
         readonly property real durationScale: (sddmReduced || Platform.Units.shortDuration <= 0 || Platform.Units.longDuration <= 0)
             ? 0
-            : Platform.Units.shortDuration / 100.0
+            : Platform.Units.shortDuration / 150.0
         readonly property bool reducedMotion: durationScale <= 0
         function duration(baseDuration) {
             return reducedMotion ? 0 : Math.max(1, Math.round(baseDuration * durationScale))
@@ -122,7 +140,9 @@ Rectangle {
         statusMessage = qsTr("Authenticating…")
         statusDanger = false
         authenticating = true
-        sddm.login(usernameField.editor.text.trim(), passwordField.editor.text, sessionIndex)
+        if (root.hasSddm && typeof sddm.login === "function") {
+            sddm.login(usernameField.editor.text.trim(), passwordField.editor.text, sessionIndex)
+        }
     }
 
     function focusFirstAction() {
@@ -139,7 +159,7 @@ Rectangle {
         signal clicked()
         activeFocusOnTab: interactive
         implicitHeight: tokens.largeControlHeight
-        implicitWidth: 112
+        implicitWidth: Math.max(112, Math.ceil(buttonLabelText.implicitWidth) + tokens.standardSpacing * 3)
         radius: tokens.radius
         color: busy
             ? tokens.surfaceRaised
@@ -156,6 +176,7 @@ Rectangle {
         Accessible.description: danger ? qsTr("System power action") : ""
 
         Text {
+            id: buttonLabelText
             objectName: "buttonLabel"
             anchors.centerIn: parent
             width: parent.width - tokens.standardSpacing * 2
@@ -185,7 +206,14 @@ Rectangle {
                 Accessible.ignored: true
             }
         }
-        MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; enabled: button.interactive; onClicked: button.clicked() }
+        MouseArea {
+            id: mouse
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: button.interactive
+            cursorShape: button.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: button.clicked()
+        }
         Shortcut { sequence: "Return"; enabled: button.activeFocus && button.interactive; onActivated: button.clicked() }
         Shortcut { sequence: "Enter"; enabled: button.activeFocus && button.interactive; onActivated: button.clicked() }
         Shortcut { sequence: "Space"; enabled: button.activeFocus && button.interactive; onActivated: button.clicked() }
@@ -295,15 +323,16 @@ Rectangle {
         fillMode: Image.PreserveAspectFit
     }
 
-    Column {
+    ColumnLayout {
+        visible: root.showClockEnabled
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: Platform.Units.gridUnit * 2.5
         spacing: tokens.compactSpacing
-        Text { id: clockText; anchors.right: parent.right; text: Qt.formatTime(root.currentDateTime, "HH:mm"); color: tokens.textPrimary; font.pixelSize: tokens.displayClockSize; font.weight: Font.Light }
-        Text { id: dateText; anchors.right: parent.right; text: Qt.formatDate(root.currentDateTime, "dddd d MMMM yyyy"); color: tokens.textSecondary; font.pixelSize: tokens.metadataSize }
+        Text { id: clockText; Layout.alignment: Qt.AlignRight; text: Qt.formatTime(root.currentDateTime, "HH:mm"); color: tokens.textPrimary; font.pixelSize: tokens.displayClockSize; font.weight: Font.Light }
+        Text { id: dateText; Layout.alignment: Qt.AlignRight; text: Qt.formatDate(root.currentDateTime, "dddd d MMMM yyyy"); color: tokens.textSecondary; font.pixelSize: tokens.metadataSize }
         Timer {
-            interval: 1000; running: true; repeat: true; triggeredOnStart: true
+            interval: 1000; running: root.showClockEnabled; repeat: true; triggeredOnStart: true
             onTriggered: if (!root.freezeClock) root.currentDateTime = new Date()
         }
     }
@@ -358,6 +387,10 @@ Rectangle {
                 editor.KeyNavigation.tab: passwordField.editor
                 editor.KeyNavigation.backtab: powerOffButton
                 editor.onTextChanged: {
+                    if (root.statusDanger) {
+                        root.statusDanger = false
+                        root.statusMessage = ""
+                    }
                     root.clearFaceAuthenticationSelection()
                     faceUserSync.restart()
                 }
@@ -377,6 +410,10 @@ Rectangle {
                 editor.KeyNavigation.backtab: usernameField.editor
                 editor.onAccepted: root.requestLogin()
                 editor.onTextChanged: {
+                    if (root.statusDanger && editor.text.length > 0) {
+                        root.statusDanger = false
+                        root.statusMessage = ""
+                    }
                     if (editor.text.length > 0) {
                         root.cancelFaceAuthentication()
                     }
@@ -388,7 +425,7 @@ Rectangle {
                 property var loadedControl: item
                 Layout.fillWidth: true
                 Layout.preferredHeight: loadedControl ? loadedControl.height : 0
-                active: typeof sddm.registerFaceAuthenticationUi === "function"
+                active: root.hasSddm && typeof sddm.registerFaceAuthenticationUi === "function"
                 source: active ? "qrc:/theme/FaceAuthenticationControl.qml" : ""
                 onLoaded: root.syncFaceAuthenticationSelection()
             }
@@ -402,7 +439,7 @@ Rectangle {
 
             ForgeButton {
                 id: sessionButton
-                label: qsTr("Choose session") + " · " + (root.sessionIndex + 1)
+                label: qsTr("Session") + " · " + root.activeSessionName
                 Layout.fillWidth: true
                 KeyNavigation.tab: root.sessionMenuOpen && sessionChoices.count > 0
                     ? sessionChoices.itemAt(0)
@@ -525,13 +562,14 @@ Rectangle {
         anchors.bottom: parent.bottom
         anchors.margins: Platform.Units.gridUnit * 2.5
         spacing: tokens.compactSpacing
-        ForgeButton { id: sleepButton; label: qsTr("Sleep"); interactive: sddm.canSuspend; KeyNavigation.tab: rebootButton; KeyNavigation.backtab: keyboardButton.visible ? keyboardButton : loginButton; onClicked: sddm.suspend() }
-        ForgeButton { id: rebootButton; label: qsTr("Restart"); danger: true; interactive: sddm.canReboot; KeyNavigation.tab: powerOffButton; KeyNavigation.backtab: sleepButton; onClicked: sddm.reboot() }
-        ForgeButton { id: powerOffButton; label: qsTr("Shut down"); danger: true; interactive: sddm.canPowerOff; KeyNavigation.tab: usernameField.editor; KeyNavigation.backtab: rebootButton; onClicked: sddm.powerOff() }
+        ForgeButton { id: sleepButton; label: qsTr("Sleep"); interactive: root.hasSddm && Boolean(sddm.canSuspend); KeyNavigation.tab: rebootButton; KeyNavigation.backtab: keyboardButton.visible ? keyboardButton : loginButton; onClicked: if (root.hasSddm) sddm.suspend() }
+        ForgeButton { id: rebootButton; label: qsTr("Restart"); danger: true; interactive: root.hasSddm && Boolean(sddm.canReboot); KeyNavigation.tab: powerOffButton; KeyNavigation.backtab: sleepButton; onClicked: if (root.hasSddm) sddm.reboot() }
+        ForgeButton { id: powerOffButton; label: qsTr("Shut down"); danger: true; interactive: root.hasSddm && Boolean(sddm.canPowerOff); KeyNavigation.tab: usernameField.editor; KeyNavigation.backtab: rebootButton; onClicked: if (root.hasSddm) sddm.powerOff() }
     }
 
     Connections {
-        target: sddm
+        target: root.hasSddm ? sddm : null
+        ignoreUnknownSignals: true
         function onLoginFailed() { root.authenticating = false; root.statusMessage = qsTr("Login failed"); root.statusDanger = true; passwordField.editor.text = ""; passwordField.editor.forceActiveFocus() }
         function onLoginSucceeded() { root.authenticating = false; root.statusMessage = qsTr("Session ready"); root.statusDanger = false }
     }

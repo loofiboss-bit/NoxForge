@@ -1310,51 +1310,74 @@ def remediation_plan(report: dict[str, Any]) -> str:
 
 
 def apply_sync(target: str) -> None:
-    """Non-destructively align active desktop configuration to graphite or obsidian."""
+    """Non-destructively align active desktop configuration to graphite or obsidian via the unified sync pipeline."""
     is_obsidian = target == "obsidian"
-    color_scheme = "NoxForgeObsidian" if is_obsidian else "NoxForgeDark"
-    theme_id = THEME_OBSIDIAN_ID if is_obsidian else THEME_ID
-    aurorae = f"__aurorae__svg__{theme_id}"
-    tabbox = theme_id
-
-    writer = shutil.which("kwriteconfig6")
     config_root = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-
     kwinrc_file = config_root / "kwinrc"
     cur_lib = ""
     if kwinrc_file.is_file():
         kp = configparser.ConfigParser(interpolation=None, strict=False)
-        kp.optionxform = str
+        kp.optionxform = str  # type: ignore[assignment]
         try:
             kp.read(kwinrc_file, encoding="utf-8")
             cur_lib = kp.get("org.kde.kdecoration2", "library", fallback="").strip()
         except (configparser.Error, OSError):
             pass
+    was_kdec3 = cur_lib == "io.github.loofiboss.noxforge"
 
-    use_kdec3 = cur_lib == "io.github.loofiboss.noxforge"
+    try:
+        import noxforge_core
+        from noxforge_lib.desktop import sync_desktop
+
+        sync_desktop(profile=target, dry_run=False, no_reload=False)
+        # Preserve explicit KDecoration3 configuration even in isolated roots where plugin .so is not installed.
+        if was_kdec3:
+            noxforge_core.write_kconfig("kwinrc", "org.kde.kdecoration2", "library", "io.github.loofiboss.noxforge")
+            noxforge_core.write_kconfig(
+                "kwinrc",
+                "org.kde.kdecoration2",
+                "theme",
+                "NoxForgeObsidian" if is_obsidian else "NoxForge",
+            )
+            noxforge_core.write_kconfig("noxforgerc", "Decoration", "Variant", target)
+        return
+    except Exception:
+        pass
+
+    color_scheme = "NoxForgeObsidian" if is_obsidian else "NoxForgeDark"
+    theme_id = THEME_OBSIDIAN_ID if is_obsidian else THEME_ID
+    aurorae = f"__aurorae__svg__{theme_id}"
+    tabbox = theme_id
     settings = [
         ("kdeglobals", "General", "ColorScheme", color_scheme),
         ("kdeglobals", "KDE", "unionStyle", "noxforge-obsidian" if is_obsidian else "noxforge"),
         ("plasmarc", "Theme", "name", theme_id),
-        ("kwinrc", "org.kde.kdecoration2", "library", "io.github.loofiboss.noxforge" if use_kdec3 else "org.kde.kwin.aurorae"),
-        ("kwinrc", "org.kde.kdecoration2", "theme", ("NoxForgeObsidian" if is_obsidian else "NoxForge") if use_kdec3 else aurorae),
+        ("kwinrc", "org.kde.kdecoration2", "library", "io.github.loofiboss.noxforge" if was_kdec3 else "org.kde.kwin.aurorae"),
+        ("kwinrc", "org.kde.kdecoration2", "theme", ("NoxForgeObsidian" if is_obsidian else "NoxForge") if was_kdec3 else aurorae),
         ("kwinrc", "TabBox", "LayoutName", tabbox),
         ("ksplashrc", "KSplash", "Theme", theme_id),
     ]
-    if use_kdec3:
+    if was_kdec3:
         settings.append(("noxforgerc", "Decoration", "Variant", target))
 
+    writer = shutil.which("kwriteconfig6")
     for filename, section, key, val in settings:
+        wrote = False
         if writer:
             try:
-                subprocess.run([writer, "--file", filename, "--group", section, "--key", key, val], check=False)
-            except OSError:
-                pass
-        else:
+                res = subprocess.run(
+                    [writer, "--file", filename, "--group", section, "--key", key, val],
+                    check=False,
+                    timeout=10,
+                )
+                wrote = res.returncode == 0
+            except (OSError, subprocess.TimeoutExpired):
+                wrote = False
+        if not wrote:
             target_file = config_root / filename
             target_file.parent.mkdir(parents=True, exist_ok=True)
             parser = configparser.ConfigParser(interpolation=None, strict=False)
-            parser.optionxform = str
+            parser.optionxform = str  # type: ignore[assignment]
             if target_file.is_file():
                 try:
                     parser.read(target_file, encoding="utf-8")
@@ -1364,7 +1387,7 @@ def apply_sync(target: str) -> None:
                 parser.add_section(section)
             parser.set(section, key, val)
             with target_file.open("w", encoding="utf-8") as handle:
-                parser.write(handle)
+                parser.write(handle, space_around_delimiters=False)
 
     qdbus = shutil.which("qdbus-qt6") or shutil.which("qdbus6") or shutil.which("qdbus")
     if qdbus:

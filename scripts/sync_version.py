@@ -123,7 +123,7 @@ def get_version_files(manifest: dict) -> dict[str, tuple]:
     )
     consumers[f"{active_root}/qualification.json"] = (
         (r'(?m)^(\s*"version":\s*)".*?"(,?)$', r'\g<1>"{version}"\g<2>'),
-        (r'(?m)^(\s*"package":\s*)"noxforge-.*?-1\.fc44\.x86_64\.rpm"(,?)$', r'\g<1>"noxforge-{rpm_version}-1.fc44.x86_64.rpm"\g<2>'),
+        (r'(?m)^(\s*"package":\s*)"noxforge-.*?-1\.(fc\d+)\.x86_64\.rpm"(,?)$', r'\g<1>"noxforge-{rpm_version}-1.\g<2>.x86_64.rpm"\g<3>'),
     )
     consumers[f"{active_root}/automated-gate.md"] = (
         (r'(?m)^Version:\s+.*$', "Version: {version}"),

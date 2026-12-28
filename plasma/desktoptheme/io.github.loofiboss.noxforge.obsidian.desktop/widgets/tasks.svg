@@ -62,15 +62,15 @@
   <rect id="hover-hint-bottom-inset" x="100" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="hover-hint-left-inset" x="106" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="hover-hint-stretch-borders" x="112" y="32" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="focus-topleft"><path d="M132 0H134V6H128V4Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-top"><rect x="134" y="0" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-topright"><path d="M146 0A6 6 0 0 1 152 6H146Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-left"><rect x="128" y="6" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="128" y="7" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="focus-center"><rect x="134" y="6" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-right"><rect x="146" y="6" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-bottomleft"><path d="M128 18H134V24A6 6 0 0 1 128 18Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-bottom"><rect x="134" y="18" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="focus-bottomright"><path d="M146 18H152A6 6 0 0 1 146 24Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="focus-topleft"><path d="M132 0H134V6H128V4Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-top"><rect x="134" y="0" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-topright"><path d="M146 0A6 6 0 0 1 152 6H146Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-left"><rect x="128" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="128" y="7" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="focus-center"><rect x="134" y="6" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-right"><rect x="146" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-bottomleft"><path d="M128 18H134V24A6 6 0 0 1 128 18Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-bottom"><rect x="134" y="18" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="focus-bottomright"><path d="M146 18H152A6 6 0 0 1 146 24Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="focus-hint-top-margin" x="128" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="focus-hint-right-margin" x="134" y="32" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="focus-hint-bottom-margin" x="140" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>
@@ -116,15 +116,15 @@
   <rect id="minimized-hint-bottom-inset" x="292" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="minimized-hint-left-inset" x="298" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="minimized-hint-stretch-borders" x="304" y="32" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="progress-topleft"><path d="M324 0H326V6H320V4Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="progress-top"><rect x="326" y="0" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="progress-topright"><path d="M338 0A6 6 0 0 1 344 6H338Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="progress-left"><rect x="320" y="6" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="320" y="7" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="progress-center"><rect x="326" y="6" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="progress-right"><rect x="338" y="6" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="progress-bottomleft"><path d="M320 18H326V24A6 6 0 0 1 320 18Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="progress-bottom"><rect x="326" y="18" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="progress-bottomright"><path d="M338 18H344A6 6 0 0 1 338 24Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="progress-topleft"><path d="M324 0H326V6H320V4Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="progress-top"><rect x="326" y="0" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="progress-topright"><path d="M338 0A6 6 0 0 1 344 6H338Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="progress-left"><rect x="320" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="320" y="7" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="progress-center"><rect x="326" y="6" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="progress-right"><rect x="338" y="6" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="progress-bottomleft"><path d="M320 18H326V24A6 6 0 0 1 320 18Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="progress-bottom"><rect x="326" y="18" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="progress-bottomright"><path d="M338 18H344A6 6 0 0 1 338 24Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="progress-hint-top-margin" x="320" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="progress-hint-right-margin" x="326" y="32" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="progress-hint-bottom-margin" x="332" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>
@@ -170,15 +170,15 @@
   <rect id="north-hover-hint-bottom-inset" x="484" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="north-hover-hint-left-inset" x="490" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="north-hover-hint-stretch-borders" x="496" y="32" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="north-focus-topleft"><path d="M4 64H6V70H0V68Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-focus-top"><rect x="6" y="64" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-focus-topright"><path d="M18 64A6 6 0 0 1 24 70H18Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-focus-left"><rect x="0" y="70" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-focus-center"><rect x="6" y="70" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-focus-right"><rect x="18" y="70" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-focus-bottomleft"><path d="M0 82H6V88A6 6 0 0 1 0 82Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-focus-bottom"><rect x="6" y="82" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="7" y="85" width="10" height="3" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="north-focus-bottomright"><path d="M18 82H24A6 6 0 0 1 18 88Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="north-focus-topleft"><path d="M4 64H6V70H0V68Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-focus-top"><rect x="6" y="64" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-focus-topright"><path d="M18 64A6 6 0 0 1 24 70H18Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-focus-left"><rect x="0" y="70" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-focus-center"><rect x="6" y="70" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-focus-right"><rect x="18" y="70" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-focus-bottomleft"><path d="M0 82H6V88A6 6 0 0 1 0 82Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-focus-bottom"><rect x="6" y="82" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="7" y="85" width="10" height="3" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="north-focus-bottomright"><path d="M18 82H24A6 6 0 0 1 18 88Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="north-focus-hint-top-margin" x="0" y="96" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="north-focus-hint-right-margin" x="6" y="96" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="north-focus-hint-bottom-margin" x="12" y="96" width="1" height="4" fill="#000" fill-opacity="0"/>
@@ -224,15 +224,15 @@
   <rect id="north-minimized-hint-bottom-inset" x="164" y="96" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="north-minimized-hint-left-inset" x="170" y="96" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="north-minimized-hint-stretch-borders" x="176" y="96" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="north-progress-topleft"><path d="M196 64H198V70H192V68Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-progress-top"><rect x="198" y="64" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-progress-topright"><path d="M210 64A6 6 0 0 1 216 70H210Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-progress-left"><rect x="192" y="70" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-progress-center"><rect x="198" y="70" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-progress-right"><rect x="210" y="70" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-progress-bottomleft"><path d="M192 82H198V88A6 6 0 0 1 192 82Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="north-progress-bottom"><rect x="198" y="82" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="199" y="85" width="10" height="3" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="north-progress-bottomright"><path d="M210 82H216A6 6 0 0 1 210 88Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="north-progress-topleft"><path d="M196 64H198V70H192V68Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-progress-top"><rect x="198" y="64" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-progress-topright"><path d="M210 64A6 6 0 0 1 216 70H210Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-progress-left"><rect x="192" y="70" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-progress-center"><rect x="198" y="70" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-progress-right"><rect x="210" y="70" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-progress-bottomleft"><path d="M192 82H198V88A6 6 0 0 1 192 82Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="north-progress-bottom"><rect x="198" y="82" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="199" y="85" width="10" height="3" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="north-progress-bottomright"><path d="M210 82H216A6 6 0 0 1 210 88Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="north-progress-hint-top-margin" x="192" y="96" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="north-progress-hint-right-margin" x="198" y="96" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="north-progress-hint-bottom-margin" x="204" y="96" width="1" height="4" fill="#000" fill-opacity="0"/>
@@ -278,15 +278,15 @@
   <rect id="south-hover-hint-bottom-inset" x="356" y="96" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="south-hover-hint-left-inset" x="362" y="96" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="south-hover-hint-stretch-borders" x="368" y="96" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="south-focus-topleft"><path d="M388 64H390V70H384V68Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-focus-top"><rect x="390" y="64" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="391" y="64" width="10" height="3" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="south-focus-topright"><path d="M402 64A6 6 0 0 1 408 70H402Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-focus-left"><rect x="384" y="70" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-focus-center"><rect x="390" y="70" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-focus-right"><rect x="402" y="70" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-focus-bottomleft"><path d="M384 82H390V88A6 6 0 0 1 384 82Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-focus-bottom"><rect x="390" y="82" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-focus-bottomright"><path d="M402 82H408A6 6 0 0 1 402 88Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="south-focus-topleft"><path d="M388 64H390V70H384V68Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-focus-top"><rect x="390" y="64" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="391" y="64" width="10" height="3" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="south-focus-topright"><path d="M402 64A6 6 0 0 1 408 70H402Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-focus-left"><rect x="384" y="70" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-focus-center"><rect x="390" y="70" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-focus-right"><rect x="402" y="70" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-focus-bottomleft"><path d="M384 82H390V88A6 6 0 0 1 384 82Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-focus-bottom"><rect x="390" y="82" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-focus-bottomright"><path d="M402 82H408A6 6 0 0 1 402 88Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="south-focus-hint-top-margin" x="384" y="96" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="south-focus-hint-right-margin" x="390" y="96" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="south-focus-hint-bottom-margin" x="396" y="96" width="1" height="4" fill="#000" fill-opacity="0"/>
@@ -332,15 +332,15 @@
   <rect id="south-minimized-hint-bottom-inset" x="36" y="160" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="south-minimized-hint-left-inset" x="42" y="160" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="south-minimized-hint-stretch-borders" x="48" y="160" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="south-progress-topleft"><path d="M68 128H70V134H64V132Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-progress-top"><rect x="70" y="128" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="71" y="128" width="10" height="3" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="south-progress-topright"><path d="M82 128A6 6 0 0 1 88 134H82Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-progress-left"><rect x="64" y="134" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-progress-center"><rect x="70" y="134" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-progress-right"><rect x="82" y="134" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-progress-bottomleft"><path d="M64 146H70V152A6 6 0 0 1 64 146Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-progress-bottom"><rect x="70" y="146" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="south-progress-bottomright"><path d="M82 146H88A6 6 0 0 1 82 152Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="south-progress-topleft"><path d="M68 128H70V134H64V132Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-progress-top"><rect x="70" y="128" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="71" y="128" width="10" height="3" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="south-progress-topright"><path d="M82 128A6 6 0 0 1 88 134H82Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-progress-left"><rect x="64" y="134" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-progress-center"><rect x="70" y="134" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-progress-right"><rect x="82" y="134" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-progress-bottomleft"><path d="M64 146H70V152A6 6 0 0 1 64 146Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-progress-bottom"><rect x="70" y="146" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="south-progress-bottomright"><path d="M82 146H88A6 6 0 0 1 82 152Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="south-progress-hint-top-margin" x="64" y="160" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="south-progress-hint-right-margin" x="70" y="160" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="south-progress-hint-bottom-margin" x="76" y="160" width="1" height="4" fill="#000" fill-opacity="0"/>
@@ -386,15 +386,15 @@
   <rect id="east-hover-hint-bottom-inset" x="228" y="160" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="east-hover-hint-left-inset" x="234" y="160" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="east-hover-hint-stretch-borders" x="240" y="160" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="east-focus-topleft"><path d="M260 128H262V134H256V132Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-focus-top"><rect x="262" y="128" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-focus-topright"><path d="M274 128A6 6 0 0 1 280 134H274Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-focus-left"><rect x="256" y="134" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="256" y="135" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="east-focus-center"><rect x="262" y="134" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-focus-right"><rect x="274" y="134" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-focus-bottomleft"><path d="M256 146H262V152A6 6 0 0 1 256 146Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-focus-bottom"><rect x="262" y="146" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-focus-bottomright"><path d="M274 146H280A6 6 0 0 1 274 152Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="east-focus-topleft"><path d="M260 128H262V134H256V132Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-focus-top"><rect x="262" y="128" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-focus-topright"><path d="M274 128A6 6 0 0 1 280 134H274Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-focus-left"><rect x="256" y="134" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="256" y="135" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="east-focus-center"><rect x="262" y="134" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-focus-right"><rect x="274" y="134" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-focus-bottomleft"><path d="M256 146H262V152A6 6 0 0 1 256 146Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-focus-bottom"><rect x="262" y="146" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-focus-bottomright"><path d="M274 146H280A6 6 0 0 1 274 152Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="east-focus-hint-top-margin" x="256" y="160" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="east-focus-hint-right-margin" x="262" y="160" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="east-focus-hint-bottom-margin" x="268" y="160" width="1" height="4" fill="#000" fill-opacity="0"/>
@@ -440,15 +440,15 @@
   <rect id="east-minimized-hint-bottom-inset" x="420" y="160" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="east-minimized-hint-left-inset" x="426" y="160" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="east-minimized-hint-stretch-borders" x="432" y="160" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="east-progress-topleft"><path d="M452 128H454V134H448V132Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-progress-top"><rect x="454" y="128" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-progress-topright"><path d="M466 128A6 6 0 0 1 472 134H466Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-progress-left"><rect x="448" y="134" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="448" y="135" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="east-progress-center"><rect x="454" y="134" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-progress-right"><rect x="466" y="134" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-progress-bottomleft"><path d="M448 146H454V152A6 6 0 0 1 448 146Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-progress-bottom"><rect x="454" y="146" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="east-progress-bottomright"><path d="M466 146H472A6 6 0 0 1 466 152Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="east-progress-topleft"><path d="M452 128H454V134H448V132Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-progress-top"><rect x="454" y="128" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-progress-topright"><path d="M466 128A6 6 0 0 1 472 134H466Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-progress-left"><rect x="448" y="134" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="448" y="135" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="east-progress-center"><rect x="454" y="134" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-progress-right"><rect x="466" y="134" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-progress-bottomleft"><path d="M448 146H454V152A6 6 0 0 1 448 146Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-progress-bottom"><rect x="454" y="146" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="east-progress-bottomright"><path d="M466 146H472A6 6 0 0 1 466 152Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="east-progress-hint-top-margin" x="448" y="160" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="east-progress-hint-right-margin" x="454" y="160" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="east-progress-hint-bottom-margin" x="460" y="160" width="1" height="4" fill="#000" fill-opacity="0"/>
@@ -494,15 +494,15 @@
   <rect id="west-hover-hint-bottom-inset" x="100" y="224" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="west-hover-hint-left-inset" x="106" y="224" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="west-hover-hint-stretch-borders" x="112" y="224" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="west-focus-topleft"><path d="M132 192H134V198H128V196Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-focus-top"><rect x="134" y="192" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-focus-topright"><path d="M146 192A6 6 0 0 1 152 198H146Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-focus-left"><rect x="128" y="198" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-focus-center"><rect x="134" y="198" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-focus-right"><rect x="146" y="198" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="149" y="199" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="west-focus-bottomleft"><path d="M128 210H134V216A6 6 0 0 1 128 210Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-focus-bottom"><rect x="134" y="210" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-focus-bottomright"><path d="M146 210H152A6 6 0 0 1 146 216Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="west-focus-topleft"><path d="M132 192H134V198H128V196Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-focus-top"><rect x="134" y="192" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-focus-topright"><path d="M146 192A6 6 0 0 1 152 198H146Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-focus-left"><rect x="128" y="198" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-focus-center"><rect x="134" y="198" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-focus-right"><rect x="146" y="198" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="149" y="199" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="west-focus-bottomleft"><path d="M128 210H134V216A6 6 0 0 1 128 210Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-focus-bottom"><rect x="134" y="210" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-focus-bottomright"><path d="M146 210H152A6 6 0 0 1 146 216Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="west-focus-hint-top-margin" x="128" y="224" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="west-focus-hint-right-margin" x="134" y="224" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="west-focus-hint-bottom-margin" x="140" y="224" width="1" height="4" fill="#000" fill-opacity="0"/>
@@ -548,15 +548,15 @@
   <rect id="west-minimized-hint-bottom-inset" x="292" y="224" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="west-minimized-hint-left-inset" x="298" y="224" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="west-minimized-hint-stretch-borders" x="304" y="224" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="west-progress-topleft"><path d="M324 192H326V198H320V196Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-progress-top"><rect x="326" y="192" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-progress-topright"><path d="M338 192A6 6 0 0 1 344 198H338Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-progress-left"><rect x="320" y="198" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-progress-center"><rect x="326" y="198" width="12" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-progress-right"><rect x="338" y="198" width="6" height="12" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/><rect x="341" y="199" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
-  <g id="west-progress-bottomleft"><path d="M320 210H326V216A6 6 0 0 1 320 210Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-progress-bottom"><rect x="326" y="210" width="12" height="6" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
-  <g id="west-progress-bottomright"><path d="M338 210H344A6 6 0 0 1 338 216Z" class="NoxForge-Selected" fill="currentColor" fill-opacity="1"/></g>
+  <g id="west-progress-topleft"><path d="M324 192H326V198H320V196Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-progress-top"><rect x="326" y="192" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-progress-topright"><path d="M338 192A6 6 0 0 1 344 198H338Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-progress-left"><rect x="320" y="198" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-progress-center"><rect x="326" y="198" width="12" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-progress-right"><rect x="338" y="198" width="6" height="12" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/><rect x="341" y="199" width="3" height="10" class="ColorScheme-Highlight" fill="currentColor"/></g>
+  <g id="west-progress-bottomleft"><path d="M320 210H326V216A6 6 0 0 1 320 210Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-progress-bottom"><rect x="326" y="210" width="12" height="6" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="west-progress-bottomright"><path d="M338 210H344A6 6 0 0 1 338 216Z" class="ColorScheme-Highlight" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="west-progress-hint-top-margin" x="320" y="224" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="west-progress-hint-right-margin" x="326" y="224" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="west-progress-hint-bottom-margin" x="332" y="224" width="1" height="4" fill="#000" fill-opacity="0"/>

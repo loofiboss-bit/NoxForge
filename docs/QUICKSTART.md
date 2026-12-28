@@ -1,6 +1,6 @@
 # Quick start and rollback
 
-NoxForge 22.0.0 targets Fedora 44/45 KDE and Arch Plasma/KWin 6.8+ with Qt 6.11/6.12 on
+NoxForge 22.1.0 targets Fedora 44/45 KDE and Arch Plasma/KWin 6.8+ with Qt 6.11/6.12 on
 Wayland. Graphite and Obsidian variants cover the Plasma Style, Global Theme (incl. OSD & SystemDialog),
 Lock Screen, native C++20 KDecoration3 window decoration plugin (with Aurorae v2 portable fallback),
 KWin switcher, Duotone Surface system icons (430 scalable + 896 optical preserving upstream app icons),
@@ -57,7 +57,7 @@ Download the portable archive and `SHA256SUMS` from the
 [22.0.0 release](https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.0.0).
 
 ```bash
-tar -xJf noxforge-22.0.0-portable.tar.xz
+tar -xJf noxforge-22.1.0-portable.tar.xz
 cd noxforge
 ./scripts/install.sh --user --dry-run
 ./scripts/install.sh --user

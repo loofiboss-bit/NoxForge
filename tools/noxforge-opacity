@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-VERSION = "22.0.0"
+VERSION = "22.1.0"
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
 _ROOT = _SCRIPT_DIR.parent
@@ -534,6 +534,20 @@ def apply_opacity(
                 if count > 0:
                     if not dry_run:
                         dst_dec.write_text(new_content, encoding="utf-8", newline="\n")
+                        # Keep .decoration.base.svg opacity synchronized so future accent recoloring
+                        # in noxforge-ctl preserves the user's chosen titlebar opacity.
+                        base_dec = target_dir / ".decoration.base.svg"
+                        if base_dec.is_file():
+                            try:
+                                base_updated, base_cnt = replace_aurorae_opacity(
+                                    base_dec.read_text(encoding="utf-8"),
+                                    recipe.aurorae_active,
+                                    recipe.aurorae_inactive,
+                                )
+                                if base_cnt > 0:
+                                    base_dec.write_text(base_updated, encoding="utf-8", newline="\n")
+                            except OSError:
+                                pass
                         # Keep decoration.svgz synchronized because KWin/Aurorae prefers .svgz over .svg
                         try:
                             import gzip
@@ -597,12 +611,12 @@ def clear_cache_and_reload(dry_run: bool = False) -> list[str]:
             pass
 
     # If current theme is a NoxForge theme and plasma-apply-desktoptheme is available,
-    # temporarily switch to default theme before clearing cache so open kcache files are safely released
+    # temporarily switch to default theme before clearing cache so open kcache files are safely released.
     switched_for_reload = False
     if plasma_apply_bin and current_theme in (GRAPHITE_THEME_ID, OBSIDIAN_THEME_ID) and not dry_run:
         try:
-            subprocess.run([plasma_apply_bin, "default"], capture_output=True, timeout=3)
-            switched_for_reload = True
+            res_def = subprocess.run([plasma_apply_bin, "default"], capture_output=True, timeout=8)
+            switched_for_reload = res_def.returncode == 0
         except (subprocess.SubprocessError, OSError):
             pass
 
@@ -628,13 +642,33 @@ def clear_cache_and_reload(dry_run: bool = False) -> list[str]:
                     except OSError:
                         pass
 
-    # Switch back to the NoxForge theme to re-render fresh SVGs cleanly
+    # Switch back to the NoxForge theme reliably so Plasma is never stranded on Breeze "default".
     if switched_for_reload and plasma_apply_bin and not dry_run:
-        try:
-            subprocess.run([plasma_apply_bin, current_theme], capture_output=True, timeout=3)
+        restored_ok = False
+        for _attempt in range(2):
+            try:
+                res_back = subprocess.run([plasma_apply_bin, current_theme], capture_output=True, timeout=10)
+                if res_back.returncode == 0:
+                    restored_ok = True
+                    break
+            except (subprocess.SubprocessError, OSError):
+                pass
+        if restored_ok:
             actions.append(f"Refreshed Plasma theme: {current_theme}")
-        except (subprocess.SubprocessError, OSError):
-            pass
+        else:
+            # Guarantee plasmarc never stays pinned to "default" even if plasma-apply-desktoptheme stalled.
+            kwrite_bin = shutil.which("kwriteconfig6")
+            if kwrite_bin:
+                try:
+                    subprocess.run(
+                        [kwrite_bin, "--file", "plasmarc", "--group", "Theme", "--key", "name", current_theme],
+                        capture_output=True,
+                        timeout=5,
+                        check=False,
+                    )
+                except (subprocess.SubprocessError, OSError):
+                    pass
+            actions.append(f"Restored Plasma theme config fallback: {current_theme}")
 
     # Notify KWin via qdbus if available (safe decoration refresh)
     qdbus_bin = shutil.which("qdbus-qt6") or shutil.which("qdbus")
@@ -935,9 +969,12 @@ def main(argv: list[str] | None = None) -> int:
                 if spec and spec.loader:
                     gui_mod = importlib.util.module_from_spec(spec)
                     spec.loader.exec_module(gui_mod)
-                    return gui_mod.launch_gui()
-        except Exception:
+                    return gui_mod.launch_gui([])
+        except ImportError:
             pass
+        except Exception as err:
+            print(f"[NoxForge Opacity] GUI launch failed: {err}", file=sys.stderr)
+            return 1
 
         # Second attempt: Fallback to kdialog / zenity dialog
         recipe, gui_aurorae = run_gui_dialog()

@@ -51,6 +51,17 @@ Item {
 
     Tokens { id: tokens }
     MotionPolicy { id: motion }
+    readonly property bool _kdeDarkThemeActive: Kirigami.Theme.backgroundColor.a > 0
+        && (0.2126 * Kirigami.Theme.backgroundColor.r
+            + 0.7152 * Kirigami.Theme.backgroundColor.g
+            + 0.0722 * Kirigami.Theme.backgroundColor.b) < 0.15
+    readonly property color activeAccent: (_kdeDarkThemeActive
+        && Kirigami.Theme.focusColor.a > 0)
+        ? Kirigami.Theme.focusColor
+        : tokens.accent
+    readonly property color activeSurfaceSelected: _kdeDarkThemeActive
+        ? Qt.tint(tokens.surfaceRaised, Qt.rgba(activeAccent.r, activeAccent.g, activeAccent.b, 0.22))
+        : tokens.surfaceSelected
 
     function focusFirstAction() {
         windowList.forceActiveFocus()
@@ -115,7 +126,7 @@ Item {
         height: root.cardHeight
         y: (parent.height - height) / 2
             + ((root.reducedMotion || !root.compositionMode) ? 0 : tokens.standardSpacing * (1 - root.entryProgress))
-        opacity: root.entryProgress
+        opacity: root.compositionMode ? root.entryProgress : 1.0
         color: root.compositionMode ? tokens.surfaceOverlay : "transparent"
         border.color: tokens.edgeHighlight
         border.width: root.compositionMode ? tokens.borderWidth : 0
@@ -172,8 +183,8 @@ Item {
                     root.currentIndex = currentIndex
                 }
             }
-            Keys.onReturnPressed: if (currentIndex >= 0 && model) model.activate(currentIndex)
-            Keys.onSpacePressed: if (currentIndex >= 0 && model) model.activate(currentIndex)
+            Keys.onReturnPressed: root.activateCurrent()
+            Keys.onSpacePressed: root.activateCurrent()
             Keys.onLeftPressed: root.isRtl && root.horizontalMode ? root.selectNext() : root.selectPrevious()
             Keys.onRightPressed: root.isRtl && root.horizontalMode ? root.selectPrevious() : root.selectNext()
             Keys.onUpPressed: root.selectPrevious()
@@ -204,7 +215,7 @@ Item {
                 objectName: "selectionHighlight"
                 z: 2
                 color: "transparent"
-                border.color: tokens.accent
+                border.color: root.activeAccent
                 border.width: tokens.focusWidth
                 radius: tokens.radius
             }
@@ -225,10 +236,10 @@ Item {
                     ? root.horizontalCardHeight
                     : Math.max(Kirigami.Units.gridUnit * 3.5, delegateContent.implicitHeight + tokens.standardSpacing * 2)
                 color: isCurrent
-                    ? tokens.surfaceSelected
+                    ? root.activeSurfaceSelected
                     : (hoverHandler.hovered ? tokens.surfaceHover : tokens.surfaceRaised)
                 border.color: isCurrent
-                    ? tokens.accent
+                    ? root.activeAccent
                     : (hoverHandler.hovered ? tokens.edgeHighlight : tokens.outlineMuted)
                 border.width: tokens.borderWidth
                 radius: tokens.radius
@@ -263,7 +274,7 @@ Item {
                         ? (root.horizontalMode ? tokens.activeMarkerWidth : parent.height - tokens.standardSpacing * 2)
                         : (root.horizontalMode ? tokens.activeMarkerWidth : parent.height / 3)
                     radius: tokens.activeMarkerWidth / 2
-                    color: tokens.accent
+                    color: root.activeAccent
                     opacity: windowDelegate.index === windowList.currentIndex ? 1 : 0
                     Behavior on opacity {
                         enabled: !root.reducedMotion
@@ -331,16 +342,20 @@ Item {
                             font.weight: windowDelegate.index === windowList.currentIndex
                                 ? tokens.headingWeight
                                 : tokens.bodyWeight
-                            horizontalAlignment: root.horizontalMode ? Text.AlignHCenter : Text.AlignLeft
+                            horizontalAlignment: root.horizontalMode
+                                ? Text.AlignHCenter
+                                : (root.isRtl ? Text.AlignRight : Text.AlignLeft)
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
                         Text {
                             text: qsTr("Minimized")
                             visible: windowDelegate.minimized
-                            color: tokens.textDisabled
+                            color: tokens.textSecondary
                             font.pixelSize: tokens.microLabelSize
-                            horizontalAlignment: root.horizontalMode ? Text.AlignHCenter : Text.AlignLeft
+                            horizontalAlignment: root.horizontalMode
+                                ? Text.AlignHCenter
+                                : (root.isRtl ? Text.AlignRight : Text.AlignLeft)
                             Layout.fillWidth: true
                         }
                     }

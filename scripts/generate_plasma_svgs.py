@@ -274,7 +274,7 @@ def semantic_symbols(names: list[str]) -> str:
         x = (index % 12) * 32
         y = (index // 12) * 32
         css_class = (
-            "NoxForge-Progress"
+            "ColorScheme-Highlight"
             if "busy" in name
             else "ColorScheme-Highlight"
             if any(word in name for word in ("active", "hover", "pressed", "event"))

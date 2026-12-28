@@ -36,10 +36,12 @@ from noxforge_lib.gui_tabs import (  # noqa: E402,F401
     OperationRunner,
     OperationTab,
     ProfileAccentTab,
+    format_preset_import_summary,
     get_app_version,
     noxforge_core,
     noxforge_ctl,
     opacity_gui,
+    set_scoped_controls_enabled,
 )
 
 
@@ -162,7 +164,21 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
         init_acc = status.get("accentHex", "#A3FF47")
         self.refresh_theme(init_prof, init_acc)
 
-        # Status Bar
+        # Status Bar with non-blocking progress indicator & Cancel button
+        self.progress_bar = QtWidgets.QProgressBar(self)
+        self.progress_bar.setRange(0, 0)
+        self.progress_bar.setFixedWidth(120)
+        self.progress_bar.setFixedHeight(14)
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setVisible(False)
+        self.btn_cancel_op = QtWidgets.QPushButton("Cancel", self)
+        self.btn_cancel_op.setAccessibleName("Cancel Active Operation")
+        self.btn_cancel_op.setFixedHeight(22)
+        self.btn_cancel_op.setStyleSheet("padding: 1px 8px; font-size: 11px;")
+        self.btn_cancel_op.setVisible(False)
+        self.btn_cancel_op.clicked.connect(self.operations.cancel)
+        self.statusBar().addPermanentWidget(self.progress_bar)
+        self.statusBar().addPermanentWidget(self.btn_cancel_op)
         self.statusBar().showMessage(f"NoxForge Control Center v{APP_VERSION} ready.")
         self.tabs.currentChanged.connect(self.load_initial_health_report)
         self.load_initial_health_report()
@@ -171,9 +187,25 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
         if self.tabs.currentWidget() is self.tab_health and not self.tab_health.doctor_requested:
             self.tab_health.run_doctor()
 
+    def _set_mutation_controls_enabled(self, enabled: bool) -> None:
+        keep_enabled = {
+            self.btn_cancel_op,
+            self.tab_health.btn_copy_report,
+            self.tab_eco.search_input,
+            getattr(self.tab_eco, "chk_detected_only", None),
+            self.tab_profile.level_slider,
+            self.tab_profile.anim_toggle,
+            self.opacity_window.chk_simulate_blur,
+        }
+        set_scoped_controls_enabled(self.centralWidget(), enabled, keep_enabled)
+
     @QtCore.Slot(str)
     def update_operation_status(self, message: str) -> None:
-        self.centralWidget().setEnabled(not message)
+        busy = bool(message)
+        self._set_mutation_controls_enabled(not busy)
+        self.progress_bar.setVisible(busy)
+        self.btn_cancel_op.setVisible(busy)
+        self.btn_cancel_op.setEnabled(busy and message != "Cancelling operation…")
         if message:
             self.statusBar().showMessage(message)
         elif self.close_pending:
@@ -208,6 +240,10 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
 
         if hasattr(self.opacity_window, "refresh_theme"):
             self.opacity_window.refresh_theme(self.active_profile, self.active_accent_hex)
+        if hasattr(self.tab_health, "refresh_theme"):
+            self.tab_health.refresh_theme(self.active_profile, self.active_accent_hex)
+        if hasattr(self.tab_eco, "refresh_theme"):
+            self.tab_eco.refresh_theme(self.active_profile, self.active_accent_hex)
         self.tab_profile.refresh_state()
         self.tab_profile._studio_accent_hex = self.active_accent_hex
         self.tab_profile.update_kinetic_studio()
@@ -246,22 +282,32 @@ class ControlCenterWindow(QtWidgets.QMainWindow):
 
     def import_preset_dialog(self) -> None:
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self,
-            "Import NoxForge Preset",
-            str(Path.home()),
-            "JSON Files (*.json)",
+            self, "Import NoxForge Preset", str(Path.home()), "JSON Files (*.json)"
         )
-        if path:
-            def done(res: dict[str, Any]) -> None:
-                self.refresh_theme(res.get("profile", "graphite"), res.get("accentHex", "#A3FF47"))
-                self.show_status(f"Imported NoxForge preset from {path}")
-
-            self.operations.run(
-                "Importing preset…",
-                partial(noxforge_ctl.import_preset, path),
-                done,
-                lambda err: self._show_warning("Import Preset Failed", f"Error importing preset: {err}"),
+        if not path:
+            return
+        if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+            summary = format_preset_import_summary(path)
+            reply = QtWidgets.QMessageBox.question(
+                self,
+                "Confirm Preset Import",
+                f"Apply the following NoxForge preset settings?\n\n{summary}",
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+                QtWidgets.QMessageBox.StandardButton.No,
             )
+            if reply != QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+
+        def done(res: dict[str, Any]) -> None:
+            self.refresh_theme(res.get("profile", "graphite"), res.get("accentHex", "#A3FF47"))
+            self.show_status(f"Imported NoxForge preset from {path}")
+
+        self.operations.run(
+            "Importing preset…",
+            partial(noxforge_ctl.import_preset, path),
+            done,
+            lambda err: self._show_warning("Import Preset Failed", f"Error importing preset: {err}"),
+        )
 
     def show_status(self, msg: str) -> None:
         self.statusBar().showMessage(msg, 5000)

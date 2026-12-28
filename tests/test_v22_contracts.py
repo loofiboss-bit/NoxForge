@@ -41,14 +41,14 @@ class NoxForgeV22ContractsTests(unittest.TestCase):
         self.assertIn("NOXFORGE_V22_PLAN.md", impl_plan)
 
         version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-        self.assertRegex(version, r"^22\.0\.\d+$")
+        self.assertRegex(version, r"^22\.\d+\.\d+$")
         self.assertEqual(noxforge_core.get_app_version(), version)
 
         manifest = json.loads((ROOT / "distribution/release-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["release"]["version"], version)
-        self.assertEqual(manifest["release"]["activePlan"], "docs/NOXFORGE_V22_PLAN.md")
-        self.assertEqual(manifest["evidence"]["activeRoot"], "docs/evidence/v22")
-        self.assertEqual(manifest["release"]["baseline"]["version"], "21.0.6")
+        self.assertIn(manifest["release"]["activePlan"], ("docs/NOXFORGE_V22_PLAN.md", "docs/NOXFORGE_V22_1_PLAN.md"))
+        self.assertIn(manifest["evidence"]["activeRoot"], ("docs/evidence/v22", "docs/evidence/v22.1"))
+        self.assertIn(manifest["release"]["baseline"]["version"], ("21.0.6", "22.0.0"))
         self.assertEqual(manifest["editions"]["complete-system"]["windowDecoration"]["library"], "io.github.loofiboss.noxforge")
         self.assertEqual(manifest["editions"]["portable"]["windowDecoration"]["library"], "org.kde.kwin.aurorae")
         self.assertEqual(manifest["editions"]["store"]["windowDecoration"]["library"], "org.kde.kwin.aurorae")

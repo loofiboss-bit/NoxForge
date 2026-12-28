@@ -70,6 +70,7 @@ public:
     bool accentRailEnabled() const { return m_accentRailEnabled; }
     int shadowStrength() const { return m_shadowStrength; }
     bool reducedMotion() const { return m_reducedMotion; }
+    qreal motionScale() const { return m_motionScale; }
     bool isObsidian() const { return m_obsidian; }
     QColor accentColor() const { return m_accentColor; }
 
@@ -110,8 +111,10 @@ private:
     bool m_accentRailEnabled = false;
     int m_shadowStrength = 70;
     bool m_reducedMotion = false;
+    qreal m_motionScale = 1.0;
     bool m_obsidian = false;
     QColor m_accentColor;
+    DecorationResolvedColors m_cachedColors;
 };
 
 } // namespace NoxForge

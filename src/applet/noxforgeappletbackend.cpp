@@ -153,17 +153,20 @@ AppletBackend::AppletBackend(const QString &configDirOverride,
     m_timeoutTimer.setSingleShot(true);
     connect(&m_timeoutTimer, &QTimer::timeout, this, &AppletBackend::handleProcessTimeout);
 
-    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString &) {
+    m_reloadDebounceTimer.setSingleShot(true);
+    m_reloadDebounceTimer.setInterval(40);
+    connect(&m_reloadDebounceTimer, &QTimer::timeout, this, [this]() {
         if (hasWatchedFilesChanged()) {
             reloadState();
         }
         ensureWatchedPaths();
     });
+
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString &) {
+        m_reloadDebounceTimer.start();
+    });
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString &) {
-        if (hasWatchedFilesChanged()) {
-            reloadState();
-        }
-        ensureWatchedPaths();
+        m_reloadDebounceTimer.start();
     });
 
     hasWatchedFilesChanged();
@@ -317,19 +320,30 @@ void AppletBackend::reloadState()
 
     QString nextOpacity = QStringLiteral("default");
     QStringList nextPresets;
-    QFile prefsFile(cfg + QStringLiteral("/noxforge/preferences.json"));
+    const QString prefsPath = cfg + QStringLiteral("/noxforge/preferences.json");
+    QFile prefsFile(prefsPath);
     if (prefsFile.open(QIODevice::ReadOnly)) {
-        QJsonParseError parseErr;
-        const QJsonDocument doc = QJsonDocument::fromJson(prefsFile.readAll(), &parseErr);
-        if (parseErr.error == QJsonParseError::NoError && doc.isObject()) {
-            const QJsonObject obj = doc.object();
-            const QString op = obj.value(QStringLiteral("opacityPreset")).toString().trimmed().toLower();
-            if (!op.isEmpty()) {
-                nextOpacity = (op == QStringLiteral("original")) ? QStringLiteral("default") : op;
+        const QByteArray rawPrefs = prefsFile.readAll();
+        if (rawPrefs.trimmed().isEmpty()) {
+            // Preserve previous state during non-atomic truncate-then-write windows.
+            nextOpacity = m_opacityPreset;
+            nextPresets = m_presetNames;
+        } else {
+            QJsonParseError parseErr;
+            const QJsonDocument doc = QJsonDocument::fromJson(rawPrefs, &parseErr);
+            if (parseErr.error == QJsonParseError::NoError && doc.isObject()) {
+                const QJsonObject obj = doc.object();
+                const QString op = obj.value(QStringLiteral("opacityPreset")).toString().trimmed().toLower();
+                if (!op.isEmpty()) {
+                    nextOpacity = (op == QStringLiteral("original")) ? QStringLiteral("default") : op;
+                }
+                const QJsonObject presetsObj = obj.value(QStringLiteral("presets")).toObject();
+                nextPresets = presetsObj.keys();
+                nextPresets.sort();
+            } else {
+                nextOpacity = m_opacityPreset;
+                nextPresets = m_presetNames;
             }
-            const QJsonObject presetsObj = obj.value(QStringLiteral("presets")).toObject();
-            nextPresets = presetsObj.keys();
-            nextPresets.sort();
         }
     }
 
@@ -485,6 +499,8 @@ bool AppletBackend::runAction(const QString &action, const QStringList &args)
         const bool launched = exists && QProcess::startDetached(m_ctlExecutable, {QStringLiteral("gui")});
         if (!launched) {
             setLastError(QStringLiteral("Failed to launch NoxForge Control Center"));
+        } else {
+            setLastError(QString());
         }
         return launched;
     }
@@ -535,7 +551,7 @@ bool AppletBackend::runAction(const QString &action, const QStringList &args)
     }
 
     proc->start(program, fullArgs);
-    return true;
+    return !m_actionSettled || m_lastError.isEmpty();
 }
 
 void AppletBackend::handleProcessFinished(int exitCode, QProcess::ExitStatus exitStatus)
@@ -610,13 +626,17 @@ void AppletBackend::handleProcessTimeout()
         return;
     }
     const QString act = m_currentAction;
-    if (m_process) {
-        m_process->disconnect(this);
-        if (m_process->state() != QProcess::NotRunning) {
-            m_process->kill();
-        }
-        m_process->deleteLater();
+    if (QProcess *proc = m_process) {
         m_process = nullptr;
+        proc->disconnect(this);
+        if (proc->state() == QProcess::NotRunning) {
+            proc->deleteLater();
+        } else {
+            // Defer deletion until the killed child is reaped so ~QProcess never blocks Plasma Shell.
+            connect(proc, &QProcess::finished, proc, &QObject::deleteLater);
+            QTimer::singleShot(2000, proc, &QObject::deleteLater);
+            proc->kill();
+        }
     }
     settleAction(act, false, QStringLiteral("Operation timed out: ") + act);
 }
@@ -628,7 +648,11 @@ bool AppletBackend::switchProfile(const QString &profile)
 
 bool AppletBackend::setAccent(const QString &accentKey)
 {
-    return runAction(QStringLiteral("accent"), {accentKey});
+    const QString trimmed = accentKey.trimmed();
+    if (trimmed.startsWith(QLatin1Char('#'))) {
+        return runAction(QStringLiteral("accent"), {QStringLiteral("custom"), trimmed});
+    }
+    return runAction(QStringLiteral("accent"), {trimmed});
 }
 
 bool AppletBackend::setOpacityPreset(const QString &preset)

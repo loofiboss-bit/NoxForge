@@ -31,6 +31,63 @@ SAFE_REPAIR_IDS = (
     "stale-svg-cache",
 )
 
+REPAIR_DESCRIPTIONS: dict[str, str] = {
+    "gtk-import-order": "Repair broken or misordered user GTK 3/4 @import directives (preserves @charset)",
+    "palette-sync": "Align mixed Graphite and Obsidian active desktop configuration",
+    "ecosystem-drift": "Re-deploy tracked Ecosystem v4 app configs that drifted from active profile/accent",
+    "flatpak-overrides": "Restore read-only Flatpak GTK/icon/cursor theme access overrides",
+    "decoration-fallback": "Switch window decoration engine safely to Aurorae v2 when KDecoration3 is missing",
+    "stale-svg-cache": "Purge stale Plasma SVG/icon caches and notify running session",
+}
+
+REPAIR_BACKUP_TARGETS = (
+    "kdeglobals",
+    "kwinrc",
+    "plasmarc",
+    "noxforgerc",
+    "gtk-3.0/gtk.css",
+    "gtk-4.0/gtk.css",
+)
+
+
+def list_repairs() -> list[dict[str, str]]:
+    """Return canonical list of supported safe repair IDs and descriptions."""
+    return [{"id": rid, "description": REPAIR_DESCRIPTIONS[rid]} for rid in SAFE_REPAIR_IDS]
+
+
+def rollback_repairs(*, dry_run: bool = False) -> dict[str, Any]:
+    """Restore user KDE/GTK config files from .noxforge.bak backups created by run_repairs()."""
+    cfg_dir = get_kde_config_dir()
+    restored: list[str] = []
+    missing: list[str] = []
+    for rel in REPAIR_BACKUP_TARGETS:
+        target = cfg_dir / rel
+        bak_file = Path(str(target) + ".noxforge.bak")
+        if bak_file.is_file() or bak_file.is_symlink():
+            if not dry_run:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if bak_file.is_symlink():
+                    link_dst = os.readlink(bak_file)
+                    if target.is_file() or target.is_symlink():
+                        target.unlink()
+                    os.symlink(link_dst, target)
+                    bak_file.unlink()
+                else:
+                    shutil.copy2(bak_file, target)
+                    bak_file.unlink()
+            restored.append(str(target))
+        else:
+            missing.append(rel)
+    if restored and not dry_run:
+        reload_running_apps(dry_run=False)
+    status = "dry-run" if dry_run else ("rolled-back" if restored else "nothing-to-rollback")
+    return {
+        "status": status,
+        "dryRun": dry_run,
+        "restored": restored,
+        "withoutBackup": missing,
+    }
+
 
 def _find_doctor_binary() -> Path | None:
     root = Path(__file__).resolve().parents[2]
@@ -129,7 +186,7 @@ def run_repairs(
         for rel in rel_paths:
             target = cfg_dir / rel
             bak_file = Path(str(target) + ".noxforge.bak")
-            if target.is_file() and not bak_file.is_file():
+            if target.is_file() and not bak_file.exists() and not bak_file.is_symlink():
                 shutil.copy2(target, bak_file)
 
     for item in planned:
@@ -150,7 +207,14 @@ def run_repairs(
                 applied.append({"id": rid, "status": "repaired", "profile": sync_res.get("profile", active_profile)})
 
             elif rid == "ecosystem-drift":
-                drifted = report.get("ecosystemState", {}).get("configDrift", [])
+                eco_state = report.get("ecosystemState", {})
+                drifted = (
+                    eco_state.get("configDrift")
+                    or eco_state.get("driftedApps")
+                    or []
+                    if isinstance(eco_state, dict)
+                    else []
+                )
                 apps = list(
                     dict.fromkeys(
                         str(entry["app"]) if isinstance(entry, dict) and entry.get("app") else str(entry)
@@ -177,14 +241,26 @@ def run_repairs(
 
             elif rid == "stale-svg-cache":
                 rel_res = reload_running_apps(profile=active_profile, accent_hex=active_accent, dry_run=False)
-                applied.append({"id": rid, "status": "repaired", "reloaded": rel_res.get("reloaded", [])})
+                if rel_res.get("status") == "skipped":
+                    skipped.append({"id": rid, "reason": rel_res.get("reason", "live reload skipped")})
+                else:
+                    applied.append({"id": rid, "status": "repaired", "reloaded": rel_res.get("reloaded", [])})
 
             else:
                 skipped.append({"id": rid, "reason": "unsupported repair id"})
         except Exception as err:
             failed.append({"id": rid, "status": "failed", "error": str(err)})
 
-    final_status = "dry-run" if dry_run else ("partial" if (failed and applied) else ("failed" if failed else "repaired"))
+    if dry_run:
+        final_status = "dry-run"
+    elif failed and applied:
+        final_status = "partial"
+    elif failed:
+        final_status = "failed"
+    elif not applied and skipped:
+        final_status = "skipped"
+    else:
+        final_status = "repaired"
     return {
         "status": final_status,
         "dryRun": dry_run,

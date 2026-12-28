@@ -17,6 +17,17 @@ Item {
 
     Tokens { id: tokens }
     MotionPolicy { id: motion }
+    readonly property bool _kdeDarkThemeActive: Kirigami.Theme.backgroundColor.a > 0
+        && (0.2126 * Kirigami.Theme.backgroundColor.r
+            + 0.7152 * Kirigami.Theme.backgroundColor.g
+            + 0.0722 * Kirigami.Theme.backgroundColor.b) < 0.15
+    readonly property color activeAccent: (_kdeDarkThemeActive
+        && Kirigami.Theme.focusColor.a > 0)
+        ? Kirigami.Theme.focusColor
+        : tokens.accent
+    readonly property color activeSurfaceSelected: _kdeDarkThemeActive
+        ? Qt.tint(tokens.surfaceRaised, Qt.rgba(activeAccent.r, activeAccent.g, activeAccent.b, 0.22))
+        : tokens.surfaceSelected
 
     signal logoutRequested()
     signal haltRequested()
@@ -42,12 +53,12 @@ Item {
         implicitHeight: tokens.largeControlHeight
         radius: tokens.radius
         color: activeFocus
-            ? tokens.surfaceSelected
+            ? root.activeSurfaceSelected
             : pointer.containsMouse
             ? tokens.surfaceHover
             : tokens.surfaceRaised
         border.color: activeFocus
-            ? tokens.accent
+            ? root.activeAccent
             : pointer.containsMouse
             ? tokens.edgeHighlight
             : tokens.outlineMuted
@@ -79,7 +90,7 @@ Item {
             Rectangle {
                 Layout.preferredWidth: tokens.activeMarkerWidth
                 Layout.preferredHeight: Kirigami.Units.gridUnit
-                color: button.danger ? tokens.negative : tokens.accent
+                color: button.danger ? tokens.negative : root.activeAccent
                 opacity: button.activeFocus || pointer.containsMouse ? 1 : 0
                 Behavior on opacity {
                     enabled: !root.reducedMotion
@@ -99,6 +110,7 @@ Item {
             id: pointer
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: button.clicked()
         }
         Keys.onReturnPressed: clicked()
@@ -134,7 +146,7 @@ Item {
             width: Kirigami.Units.gridUnit * 3
             height: tokens.activeMarkerWidth
             radius: tokens.activeMarkerWidth / 2
-            color: tokens.accent
+            color: root.activeAccent
             anchors.left: parent.left
             anchors.leftMargin: tokens.overlayRadius
             anchors.top: parent.top

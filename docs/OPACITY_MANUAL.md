@@ -42,19 +42,20 @@ noxforge-opacity --level 75
 noxforge-opacity --opacity 0.75
 ```
 
-### 3. Apply to Both Panels and Window Titlebars
+### 3. Apply to Both Panels and Window Titlebars (Aurorae v2)
 ```bash
 noxforge-opacity --preset frost --aurorae
 ```
+*(Note: `--aurorae` updates Aurorae v2 titlebar SVGs and synchronizes `.decoration.base.svg` so subsequent accent changes preserve your custom titlebar opacity. When native C++ **KDecoration3** is active, tune titlebar opacity via `noxforge-ctl decoration --opacity <45-100>` or Control Center's **Profile & Accent** tab.)*
 
 ### 4. Interactive Graphical UI (Qt 6 with Live Preview)
-Launch the advanced graphical configurator featuring real-time 60fps desktop preview, preset cards, granular precision sliders, and non-blocking background application:
+Launch the unified Control Center directly on the **Transparency & Depth** tab, featuring real-time desktop preview, preset cards, granular precision sliders, **Reset Sliders** (preview only) vs **Reset & Apply** (write defaults), and non-blocking background application:
 ```bash
 noxforge-opacity --gui
 # Or simply run without arguments in a desktop session:
 noxforge-opacity
 ```
-*(If running on headless environments without PySide6/Qt, it automatically falls back gracefully to `kdialog`, `zenity`, or CLI mode).*
+*(Opacity-only CLI flags passed alongside `--gui` are stripped safely before opening Control Center. On headless environments without PySide6/Qt, it falls back gracefully to `kdialog`, `zenity`, or CLI mode).*
 
 ### 5. Inspect Current Opacity
 ```bash
@@ -87,5 +88,6 @@ When NoxForge is installed via RPM, Arch packages, or system-wide in `/usr/share
 
 When opacity settings change, `noxforge-opacity` automatically:
 1. Clears rendered Plasma theme SVG caches in `~/.cache/plasma_theme_*.kcache` and `~/.cache/plasma-svgelements-*`.
-2. Sends a refresh signal to Plasma Shell and KWin via `qdbus` if running.
-3. If `--no-reload` is passed, cache invalidation and D-Bus signals are skipped.
+2. Refreshes Plasma Shell (`plasma-apply-desktoptheme` with retry + `plasmarc` fallback so Plasma is never stranded on Breeze) and notifies KWin via `qdbus` if running.
+3. Persists matched 4-channel presets (`panel`, `dialog`, `widget`, `tooltip` — or `custom` if any channel differs) into `~/.config/noxforge/preferences.json`.
+4. If `--no-reload` is passed, cache invalidation and D-Bus signals are skipped.

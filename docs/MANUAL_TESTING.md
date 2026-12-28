@@ -1,10 +1,19 @@
 # Manual qualification
 
 Capture evidence for each release candidate. The current versioned record is
-under `docs/evidence/v22/`, with the visual index at `media/manifest.json`.
-Record automated results in the [qualification summary](evidence/v22/automated-gate.md).
+under `docs/evidence/v22.1/`, with the visual index at `media/manifest.json`.
+Record automated results in the [qualification summary](evidence/v22.1/automated-gate.md).
 Offscreen, generated, and composited material is never
 reported as live evidence.
+
+## 22.1.0 Craft Polish, Dynamic 6-Accent Coherence & UX cases
+
+- **Qt 6 Style (`libnoxforge6.so`)**: Open Dolphin, System Settings, and `noxforge_widget_gallery` in Graphite and Obsidian OLED; verify `CE_ProgressBarLabel` dark-ink contrast over cyan fill (zero text halo), solid checked radio dots, visible Tab focus rings on Obsidian primary buttons, elided long menu labels without shortcut collisions, crisp SpinBox corners/RTL separator, immediate live reload when toggling KDE Animation Speed to `Instant` (`AnimationDurationFactor=0`), and enhanced borders under High Contrast (`NOXFORGE_HIGH_CONTRAST=1`).
+- **Dynamic 6-Accent Coherence**: Switch across Cyan, Violet, Amber, Crimson, Ice, Custom Hex, and System accent via Control Center or Panel-Plasmoid; confirm Plasma panel switches/sliders/scrollbars/task indicators, Panel-Plasmoid selected pills, Alt+Tab TabBox highlight, and OSD progress bar update away from Lime immediately.
+- **KDecoration3 & Aurorae Opacity**: Resize a KDecoration3 window down to minimum width and confirm titlebar buttons clamp and clip cleanly without overflow; verify disabled buttons ignore hover and `ContextHelp` renders `?`. Set custom Aurorae opacity with `noxforge-opacity --aurorae`, then switch accent and verify custom titlebar opacity is preserved.
+- **Control Center v7 & Opacity UX**: Confirm opening Control Center does not rewrite `kwinrc` or trigger KWin flicker; run Doctor from Tab 4 and verify tabs remain browsable with statusbar progress bar + `Cancel`; verify Obsidian mode has zero leftover Graphite/Lime colors across all 5 tabs and Health badges never clip at `880×640`; test Ecosystem `"Show Detected Only"`, `"Deploy All Detected Themes"` (zero configs written for uninstalled tools), and confirmations on `"Restore All Backups"` / `"Import Preset…"`; test `noxforge-opacity --gui -t obsidian` and confirm KDecoration3 notice + slider sync.
+- **LockScreen, OSD & SDDM**: Trigger volume/brightness OSD (fractional and icon-only states); lock session (`Meta+L`) and confirm `forgeStatusPill` has no fake Wi-Fi/battery icons, Forge Notch is clipped inside the password box, and typing clears red error styling; preview SDDM (`sddm-greeter-qt6 --test-mode`) to verify zero `Column` anchor warnings, visible active session name, and `showClock` toggling.
+- **CLI & Repair**: Verify `noxforge-ctl status`, `noxforge-ctl repair --list`, `noxforge-ctl repair --dry-run`, `noxforge-ctl repair --rollback --dry-run`, and `noxforge-doctor --json`.
 
 ## 22.0.0 Native Plasma 6.8.4 / Qt 6.12 Craft cases
 

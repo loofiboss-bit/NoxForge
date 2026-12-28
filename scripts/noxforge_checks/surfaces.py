@@ -202,6 +202,9 @@ def validate_look_and_feel(version: str) -> None:
         "contents/layouts/org.kde.plasma.desktop-layout.js",
         "contents/splash/Splash.qml",
         "contents/logout/Logout.qml",
+        "contents/lockscreen/LockScreen.qml",
+        "contents/lockscreen/NoxForgeMark.svg",
+        "contents/lockscreen/NoxForgeLockup.svg",
         "contents/osd/Osd.qml",
         "contents/osd/OsdItem.qml",
         "contents/systemdialog/SystemDialog.qml",
@@ -235,6 +238,7 @@ def validate_qml_design_consumers() -> None:
     qml_files = (
         ROOT / f"look-and-feel/{THEME_ID}/contents/splash/Splash.qml",
         ROOT / f"look-and-feel/{THEME_ID}/contents/logout/Logout.qml",
+        ROOT / f"look-and-feel/{THEME_ID}/contents/lockscreen/LockScreen.qml",
         ROOT / f"look-and-feel/{THEME_ID}/contents/osd/Osd.qml",
         ROOT / f"look-and-feel/{THEME_ID}/contents/osd/OsdItem.qml",
         ROOT / f"look-and-feel/{THEME_ID}/contents/systemdialog/SystemDialog.qml",
@@ -245,6 +249,7 @@ def validate_qml_design_consumers() -> None:
     obsidian_qml_files = (
         ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/splash/Splash.qml",
         ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/logout/Logout.qml",
+        ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/lockscreen/LockScreen.qml",
         ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/osd/Osd.qml",
         ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/osd/OsdItem.qml",
         ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/systemdialog/SystemDialog.qml",
@@ -268,6 +273,8 @@ def validate_qml_design_consumers() -> None:
         ROOT / "design/brand/noxforge-mark.svg",
         ROOT / f"look-and-feel/{THEME_ID}/contents/splash/NoxForgeMark.svg",
         ROOT / f"look-and-feel/{THEME_ID}/contents/logout/NoxForgeMark.svg",
+        ROOT / f"look-and-feel/{THEME_ID}/contents/lockscreen/NoxForgeMark.svg",
+        ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/lockscreen/NoxForgeMark.svg",
         ROOT / f"kwin/tabbox/{THEME_ID}/contents/ui/NoxForgeMark.svg",
         ROOT / "sddm/NoxForge/NoxForgeMark.svg",
     )
@@ -276,6 +283,8 @@ def validate_qml_design_consumers() -> None:
     lockups = (
         ROOT / "design/brand/noxforge-lockup.svg",
         ROOT / f"look-and-feel/{THEME_ID}/contents/splash/NoxForgeLockup.svg",
+        ROOT / f"look-and-feel/{THEME_ID}/contents/lockscreen/NoxForgeLockup.svg",
+        ROOT / f"look-and-feel/{THEME_OBSIDIAN_ID}/contents/lockscreen/NoxForgeLockup.svg",
         ROOT / "sddm/NoxForge/NoxForgeLockup.svg",
     )
     if len({path.read_bytes() for path in lockups}) != 1:
@@ -304,6 +313,12 @@ def validate_aurorae(version: str) -> None:
             raise ValidationError(f"Aurorae plugin ID does not match its directory ({theme_id})")
         if entry.get("x-kde-plugininfo-version") != version:
             raise ValidationError(f"Aurorae version does not match VERSION ({theme_id})")
+        meta_json = load_json(theme / "metadata.json")
+        if not isinstance(meta_json, dict) or meta_json.get("KPackageStructure") != "KWin/Decoration":
+            raise ValidationError(f"Aurorae metadata.json must declare KWin/Decoration ({theme_id})")
+        kplugin = meta_json.get("KPlugin")
+        if not isinstance(kplugin, dict) or kplugin.get("Id") != theme_id or kplugin.get("Version") != version:
+            raise ValidationError(f"Aurorae metadata.json identity or version mismatch ({theme_id})")
         rc = theme / f"{theme_id}rc"
         settings = load_colors(rc)
         general = settings["General"]

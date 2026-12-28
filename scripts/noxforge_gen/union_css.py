@@ -110,7 +110,7 @@ def union_variables_css(tokens: dict[str, object], variant: str = "standard") ->
     --card-hover-color: mix(var(--card-background-color), var(--highlight-color), 0.14);
     --card-pressed-color: mix(var(--card-background-color), var(--highlight-color), 0.32);
 
-    --focus-outline-alpha: 0.45;
+    --focus-outline-alpha: 0.85;
     --focus-color: modify-color(custom-color("kcolorscheme", "active", "window", "decoration", "focus") set-alpha var(--focus-outline-alpha));
 
     /* Disabled State Tokens */
@@ -389,7 +389,6 @@ menuitem {
     &:checked:disabled > indicator {
         background-color: var(--view-disabled-background-color);
         border-color: var(--view-disabled-border-color);
-        background-image-mask-color: var(--view-disabled-text-color);
     }
 }
 
@@ -400,10 +399,20 @@ menuitem {
         background-image: url("../images/checkmark.svg") mask var(--highlight-text-color);
     }
 
+    &:checked:disabled > indicator {
+        background-image: url("../images/checkmark.svg") mask var(--view-disabled-text-color);
+    }
+
     &.indeterminate > indicator {
         background-color: var(--highlight-color);
         border-color: var(--highlight-color);
         background-image: url("../images/indeterminate.svg") mask var(--highlight-text-color);
+    }
+
+    &.indeterminate:disabled > indicator {
+        background-color: var(--view-disabled-background-color);
+        border-color: var(--view-disabled-border-color);
+        background-image: url("../images/indeterminate.svg") mask var(--view-disabled-text-color);
     }
 }
 
@@ -416,6 +425,10 @@ menuitem.exclusive {
 
     &:checked > indicator {
         background-image: url("../images/radio.svg") mask var(--highlight-text-color);
+    }
+
+    &:checked:disabled > indicator {
+        background-image: url("../images/radio.svg") mask var(--view-disabled-text-color);
     }
 }
 
@@ -538,7 +551,8 @@ rangeslider {
 }
 
 slider:visual-focus > handle,
-rangeslider > handle:active-focus {
+rangeslider:visual-focus > handle,
+rangeslider > handle:visual-focus {
     outline: var(--focus-outline);
     border-color: var(--highlight-color);
 }
@@ -556,6 +570,10 @@ scrollbar {
 
     &.vertical {
         border-left: 1px solid var(--bar-active-border-color);
+    }
+
+    &.horizontal {
+        border-top: 1px solid var(--bar-active-border-color);
     }
 
     & > handle {
@@ -592,17 +610,45 @@ tabbar > tabbutton {
         border-bottom: var(--forge-notch-size) solid var(--highlight-color);
     }
 
+    &:visual-focus {
+        outline: var(--focus-outline);
+    }
+
     &:disabled {
         color: var(--view-disabled-text-color);
     }
 }
 """,
         "text.css": header + """textfield,
-textarea,
 spinbox,
 searchfield {
     width: var(--text-field-width);
     height: var(--large-element-size);
+    padding: var(--medium-spacing);
+    border-radius: var(--corner-radius);
+    background-color: var(--view-background-color);
+    color: var(--view-text-color);
+    border: 1px solid var(--input-border-color);
+
+    &:hovered,
+    &:active-focus {
+        border: 1px solid var(--input-focus-border-color);
+    }
+
+    &:visual-focus {
+        outline: var(--focus-outline);
+    }
+
+    &:disabled {
+        background-color: var(--view-disabled-background-color);
+        color: var(--view-disabled-text-color);
+        border: 1px solid var(--view-disabled-border-color);
+    }
+}
+
+textarea {
+    width: var(--text-field-width);
+    min-height: var(--large-element-size);
     padding: var(--medium-spacing);
     border-radius: var(--corner-radius);
     background-color: var(--view-background-color);
@@ -1153,19 +1199,43 @@ inlinemessage {{
     border-left: 1px solid var(--highlight-color);
     border-right: var(--forge-notch-size) solid var(--highlight-color);
 
+    &[position="header"],
+    &[position="footer"] {{
+        border-left: none;
+        border-right: none;
+    }}
+
     &[type="positive"] {{
         border-left: 1px solid var(--positive-text);
         border-right: var(--forge-notch-size) solid var(--positive-text);
+
+        &[position="header"],
+        &[position="footer"] {{
+            border-left: none;
+            border-right: none;
+        }}
     }}
 
     &[type="warning"] {{
         border-left: 1px solid var(--neutral-text);
         border-right: var(--forge-notch-size) solid var(--neutral-text);
+
+        &[position="header"],
+        &[position="footer"] {{
+            border-left: none;
+            border-right: none;
+        }}
     }}
 
     &[type="error"] {{
         border-left: 1px solid var(--negative-text);
         border-right: var(--forge-notch-size) solid var(--negative-text);
+
+        &[position="header"],
+        &[position="footer"] {{
+            border-left: none;
+            border-right: none;
+        }}
     }}
 }}
 

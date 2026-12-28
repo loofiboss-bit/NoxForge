@@ -40,9 +40,9 @@ class NoxForgeV19ContractsTests(unittest.TestCase):
 
         manifest = json.loads((ROOT / "distribution/release-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["release"]["version"], version)
-        self.assertIn(manifest["release"]["activePlan"], ("docs/NOXFORGE_V19_PLAN.md", "docs/NOXFORGE_V20_PLAN.md", "docs/NOXFORGE_V21_PLAN.md", "docs/NOXFORGE_V22_PLAN.md"))
+        self.assertIn(manifest["release"]["activePlan"], ("docs/NOXFORGE_V19_PLAN.md", "docs/NOXFORGE_V20_PLAN.md", "docs/NOXFORGE_V21_PLAN.md", "docs/NOXFORGE_V22_PLAN.md", "docs/NOXFORGE_V22_1_PLAN.md"))
         self.assertEqual(manifest["compatibility"]["arch"]["plasma"], ">=6.8")
-        self.assertIn(manifest["evidence"]["activeRoot"], ("docs/evidence/v19", "docs/evidence/v20", "docs/evidence/v21", "docs/evidence/v22"))
+        self.assertIn(manifest["evidence"]["activeRoot"], ("docs/evidence/v19", "docs/evidence/v20", "docs/evidence/v21", "docs/evidence/v22", "docs/evidence/v22.1"))
         self.assertIn("union", manifest["source"]["include"])
 
         tokens = json.loads((ROOT / "design/tokens.json").read_text(encoding="utf-8"))
@@ -66,7 +66,7 @@ class NoxForgeV19ContractsTests(unittest.TestCase):
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             self.assertEqual(meta["input-type"], "css")
             self.assertEqual(meta["input-version"], 1)
-            self.assertRegex(meta["version"], r"^(19\.0\.0|20\.0\.0|21\.0\.\d+|22\.0\.\d+)$")
+            self.assertRegex(meta["version"], r"^(19\.0\.0|20\.0\.0|21\.0\.\d+|22\.\d+\.\d+)$")
             self.assertEqual(meta["license"], "MIT")
 
             vars_css = (style_dir / "contents/css/variables.css").read_text(encoding="utf-8")

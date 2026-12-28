@@ -44,15 +44,15 @@
   <rect id="picture-hint-bottom-inset" x="36" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="picture-hint-left-inset" x="42" y="32" width="0" height="0" fill="#000" fill-opacity="0"/>
   <rect id="picture-hint-stretch-borders" x="48" y="32" width="1" height="1" fill="#000" fill-opacity="0"/>
-  <g id="picture-selected-topleft"><path d="M68 0H70V6H64V4Z" class="NoxForge-AccentSoft" fill="currentColor" fill-opacity="0.22"/></g>
-  <g id="picture-selected-top"><rect x="70" y="0" width="12" height="6" class="NoxForge-AccentSoft" fill="currentColor" fill-opacity="0.22"/></g>
-  <g id="picture-selected-topright"><path d="M82 0A6 6 0 0 1 88 6H82Z" class="NoxForge-AccentSoft" fill="currentColor" fill-opacity="0.22"/></g>
-  <g id="picture-selected-left"><rect x="64" y="6" width="6" height="12" class="NoxForge-AccentSoft" fill="currentColor" fill-opacity="0.22"/></g>
-  <g id="picture-selected-center"><rect x="70" y="6" width="12" height="12" class="NoxForge-AccentSoft" fill="currentColor" fill-opacity="0.22"/></g>
-  <g id="picture-selected-right"><rect x="82" y="6" width="6" height="12" class="NoxForge-AccentSoft" fill="currentColor" fill-opacity="0.22"/></g>
-  <g id="picture-selected-bottomleft"><path d="M64 18H70V24A6 6 0 0 1 64 18Z" class="NoxForge-AccentSoft" fill="currentColor" fill-opacity="0.22"/></g>
-  <g id="picture-selected-bottom"><rect x="70" y="18" width="12" height="6" class="NoxForge-AccentSoft" fill="currentColor" fill-opacity="0.22"/></g>
-  <g id="picture-selected-bottomright"><path d="M82 18H88A6 6 0 0 1 82 24Z" class="NoxForge-AccentSoft" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="picture-selected-topleft"><path d="M68 0H70V6H64V4Z" class="ColorScheme-ButtonFocus" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="picture-selected-top"><rect x="70" y="0" width="12" height="6" class="ColorScheme-ButtonFocus" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="picture-selected-topright"><path d="M82 0A6 6 0 0 1 88 6H82Z" class="ColorScheme-ButtonFocus" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="picture-selected-left"><rect x="64" y="6" width="6" height="12" class="ColorScheme-ButtonFocus" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="picture-selected-center"><rect x="70" y="6" width="12" height="12" class="ColorScheme-ButtonFocus" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="picture-selected-right"><rect x="82" y="6" width="6" height="12" class="ColorScheme-ButtonFocus" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="picture-selected-bottomleft"><path d="M64 18H70V24A6 6 0 0 1 64 18Z" class="ColorScheme-ButtonFocus" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="picture-selected-bottom"><rect x="70" y="18" width="12" height="6" class="ColorScheme-ButtonFocus" fill="currentColor" fill-opacity="0.22"/></g>
+  <g id="picture-selected-bottomright"><path d="M82 18H88A6 6 0 0 1 82 24Z" class="ColorScheme-ButtonFocus" fill="currentColor" fill-opacity="0.22"/></g>
   <rect id="picture-selected-hint-top-margin" x="64" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>
   <rect id="picture-selected-hint-right-margin" x="70" y="32" width="4" height="1" fill="#000" fill-opacity="0"/>
   <rect id="picture-selected-hint-bottom-margin" x="76" y="32" width="1" height="4" fill="#000" fill-opacity="0"/>

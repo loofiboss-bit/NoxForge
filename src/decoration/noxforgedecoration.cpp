@@ -202,16 +202,20 @@ void Decoration::updateButtonsGeometry()
     configureGroup(m_rightButtons.get());
 
     const qreal totalWidth = size().width();
-    qreal leftEnd = m_metrics.borders.left() + sidePad;
+    const qreal leftLimit = m_metrics.borders.left() + sidePad;
+    const qreal rightLimit = std::max(leftLimit, totalWidth - m_metrics.borders.right() - sidePad);
+    qreal leftEnd = leftLimit;
     if (m_leftButtons) {
-        const qreal leftX = KDecoration3::snapToPixelGrid(m_metrics.borders.left() + sidePad, scale);
+        const qreal leftX = KDecoration3::snapToPixelGrid(leftLimit, scale);
         m_leftButtons->setPos(QPointF(leftX, topOffset));
         leftEnd = leftX + m_leftButtons->geometry().width();
     }
     if (m_rightButtons) {
         const qreal rightWidth = m_rightButtons->geometry().width();
-        const qreal idealRightX = totalWidth - m_metrics.borders.right() - sidePad - rightWidth;
-        const qreal clampedRightX = std::max(leftEnd + spacing, std::max(0.0, idealRightX));
+        const qreal idealRightX = rightLimit - rightWidth;
+        const qreal maxRightX = std::max(leftLimit, rightLimit - rightWidth);
+        const qreal minRightX = std::min(leftEnd + spacing, maxRightX);
+        const qreal clampedRightX = std::clamp(idealRightX, minRightX, maxRightX);
         m_rightButtons->setPos(QPointF(KDecoration3::snapToPixelGrid(clampedRightX, scale), topOffset));
     }
 
@@ -449,20 +453,24 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintArea)
             painter->setFont(titleFont);
             painter->setPen(active ? colors.textActive : colors.textInactive);
             const QFontMetricsF fm(titleFont);
-            const QString elided = fm.elidedText(win->caption(), rtl ? Qt::ElideLeft : Qt::ElideRight, availW);
+            // Qt::ElideRight always truncates the logical end of text (visual left for RTL scripts).
+            const QString elided = fm.elidedText(win->caption(), Qt::ElideRight, availW);
             painter->drawText(QRectF(leftBound, frameRect.top(), availW, titleH),
                               Qt::AlignCenter | Qt::TextSingleLine,
                               elided);
         }
     }
 
-    // 7. Window buttons
+    // 7. Window buttons clipped cleanly to the titlebar bounds (protects narrow windows)
+    painter->save();
+    painter->setClipRect(QRectF(frameRect.left(), frameRect.top(), frameRect.width(), titleH), Qt::IntersectClip);
     if (m_leftButtons) {
         m_leftButtons->paint(painter, repaintArea);
     }
     if (m_rightButtons) {
         m_rightButtons->paint(painter, repaintArea);
     }
+    painter->restore();
 
     painter->restore();
 }

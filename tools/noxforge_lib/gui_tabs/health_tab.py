@@ -12,7 +12,7 @@ from typing import Any
 
 from PySide6 import QtCore, QtWidgets
 
-from .runtime import ROOT, SCRIPT_DIR, noxforge_ctl
+from .runtime import ROOT, SCRIPT_DIR, noxforge_core, noxforge_ctl
 from .workers import OperationRunner, OperationTab
 
 
@@ -26,6 +26,9 @@ class HealthTab(OperationTab):
         operations: OperationRunner | None = None,
     ) -> None:
         super().__init__(parent, operations)
+        self._active_profile = "graphite"
+        self._active_accent = "#A3FF47"
+        self._last_report: dict[str, Any] | None = None
         root_layout = QtWidgets.QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
@@ -45,7 +48,7 @@ class HealthTab(OperationTab):
         header.setStyleSheet("font-size: 15px; font-weight: bold; color: #E8F0F2;")
         layout.addWidget(header)
 
-        # Visual Health Summary Badges (responsive 2x5 grid)
+        # Visual Health Summary Badges (compact 2-column / 5-column responsive grid; never clips at 880x640)
         self.badges_grid = QtWidgets.QGridLayout()
         self.badges_grid.setSpacing(8)
         self.badge_core = QtWidgets.QLabel("Core: Checking")
@@ -58,7 +61,7 @@ class HealthTab(OperationTab):
         self.badge_plasmoid = QtWidgets.QLabel("Plasmoid: Checking")
         self.badge_wayland = QtWidgets.QLabel("Wayland 6.8: Checking")
         self.badge_icons = QtWidgets.QLabel("Icons: Checking")
-        for idx, b in enumerate((
+        self._all_badges = (
             self.badge_core,
             self.badge_palette,
             self.badge_gtk,
@@ -69,11 +72,15 @@ class HealthTab(OperationTab):
             self.badge_plasmoid,
             self.badge_wayland,
             self.badge_icons,
-        )):
+        )
+        for idx, b in enumerate(self._all_badges):
             b.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+            b.setWordWrap(True)
+            b.setMinimumWidth(0)
+            b.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
             b.setStyleSheet(
                 "background-color: #141E25; border: 1px solid #2F414B; border-radius: 5px; "
-                "padding: 6px 10px; font-size: 11px; font-weight: 700; color: #A6B4B9;"
+                "padding: 6px 8px; font-size: 11px; font-weight: 700; color: #A6B4B9;"
             )
             self.badges_grid.addWidget(b, idx // 5, idx % 5)
         for col in range(5):
@@ -89,14 +96,17 @@ class HealthTab(OperationTab):
         btn_row.setSpacing(8)
         self.btn_refresh = QtWidgets.QPushButton("Run Health Check")
         self.btn_refresh.setAccessibleName("Run Health Check (Doctor)")
-        self.btn_refresh.setToolTip("Run NoxForge Doctor health check")
+        self.btn_refresh.setToolTip("Run read-only NoxForge Doctor Schema 15 diagnostics")
         self.btn_refresh.clicked.connect(self.run_doctor)
         self.btn_preview_repair = QtWidgets.QPushButton("Preview Repair")
         self.btn_preview_repair.setAccessibleName("Preview Safe Repair Dry-Run")
-        self.btn_preview_repair.setToolTip("Preview safe repairs without modifying files (dry-run)")
+        self.btn_preview_repair.setToolTip("Preview safe reversible Doctor remediations without modifying files (dry-run)")
         self.btn_preview_repair.clicked.connect(lambda: self.run_safe_repair(dry_run=True))
         self.btn_safe_repair = QtWidgets.QPushButton("1-Click Safe Repair")
         self.btn_safe_repair.setAccessibleName("Run 1-Click Safe Repair")
+        self.btn_safe_repair.setToolTip(
+            "Execute targeted, reversible fixes flagged by Doctor (GTK @import order, ecosystem drift, Flatpak, cache) with .noxforge.bak backups."
+        )
         self.btn_safe_repair.clicked.connect(lambda: self.run_safe_repair(dry_run=False))
         self.btn_copy_report = QtWidgets.QPushButton("Copy Report")
         self.btn_copy_report.setAccessibleName("Copy Diagnostics Report")
@@ -104,6 +114,9 @@ class HealthTab(OperationTab):
         self.btn_copy_report.clicked.connect(self.copy_report_to_clipboard)
         self.btn_sync = QtWidgets.QPushButton("Sync && Remediate Desktop")
         self.btn_sync.setAccessibleName("Synchronize and Remediate Desktop")
+        self.btn_sync.setToolTip(
+            "Re-synchronize all active desktop surfaces (KDE colors, Plasma style, KWin, GTK 3/4, Konsole, and tracked Ecosystem apps) to your active profile."
+        )
         self.btn_sync.setObjectName("applyButton")
         self.btn_sync.clicked.connect(self.align_desktop)
 
@@ -120,14 +133,31 @@ class HealthTab(OperationTab):
 
         self.doctor_requested = False
 
-    @staticmethod
-    def _style_health_badge(badge: QtWidgets.QLabel, text: str, ok: bool) -> None:
-        color = "#A3FF47" if ok else "#FBBF24"
-        bg = "#192D1E" if ok else "#261D0E"
+    def refresh_theme(self, profile: str = "graphite", accent_hex: str = "#A3FF47") -> None:
+        self._active_profile = profile.lower() if profile.lower() in ("graphite", "obsidian") else "graphite"
+        pal = noxforge_core.resolve_accent_palette(accent_hex or "#A3FF47", is_obsidian=(self._active_profile == "obsidian"))
+        self._active_accent = pal["accent"]
+        if self._last_report is not None:
+            self._update_health_badges(self._last_report)
+        else:
+            neutral_bg = "#0A0F13" if self._active_profile == "obsidian" else "#141E25"
+            for b in self._all_badges:
+                b.setStyleSheet(
+                    f"background-color: {neutral_bg}; border: 1px solid #2F414B; border-radius: 5px; "
+                    "padding: 6px 8px; font-size: 11px; font-weight: 700; color: #A6B4B9;"
+                )
+
+    def _style_health_badge(self, badge: QtWidgets.QLabel, text: str, ok: bool, tooltip: str = "") -> None:
+        is_obs = getattr(self, "_active_profile", "graphite") == "obsidian"
+        pal = noxforge_core.resolve_accent_palette(getattr(self, "_active_accent", "#A3FF47"), is_obsidian=is_obs)
+        color = pal["accent"] if ok else "#FBBF24"
+        bg = pal["surfaceSelected"] if ok else ("#1C1508" if is_obs else "#261D0E")
         badge.setText(text)
+        if tooltip:
+            badge.setToolTip(tooltip)
         badge.setStyleSheet(
             f"background-color: {bg}; border: 1px solid {color}; border-radius: 5px; "
-            f"padding: 6px 10px; font-size: 11px; font-weight: 700; color: {color};"
+            f"padding: 6px 8px; font-size: 11px; font-weight: 700; color: {color};"
         )
 
     @staticmethod
@@ -170,6 +200,7 @@ class HealthTab(OperationTab):
         self.statusChanged.emit(message)
 
     def _update_health_badges(self, data: dict[str, Any]) -> None:
+        self._last_report = data
         eco = data.get("ecosystem", {})
         flatpak = eco.get("flatpakThemesOverride", "ok")
         palette_sync = data.get("paletteSynchronization", {}).get("status", "synchronized")
@@ -177,22 +208,53 @@ class HealthTab(OperationTab):
         core_status = data.get("noxforgeCoreStatus", "ok")
         eco_state = data.get("ecosystemState", {})
 
-        self._style_health_badge(self.badge_core, f"● Core: {core_status.upper()}", core_status == "ok")
-        self._style_health_badge(self.badge_palette, f"● Palette: {palette_sync.upper()}", palette_sync != "desynchronized")
-        self._style_health_badge(self.badge_gtk, f"● GTK/Adw: {gtk_chain.upper()}", gtk_chain == "ok")
-        self._style_health_badge(self.badge_flatpak, f"● Flatpak: {flatpak.upper()}", flatpak in ("ok", "configured"))
-        self._style_health_badge(self.badge_eco, "● Ecosystem: REVERSIBLE", bool(eco_state.get("reversible", True)))
+        self._style_health_badge(
+            self.badge_core,
+            f"● Core: {core_status.upper()}",
+            core_status == "ok",
+            "Shared noxforge_core.py library availability.",
+        )
+        self._style_health_badge(
+            self.badge_palette,
+            f"● Palette: {palette_sync.upper()}",
+            palette_sync != "desynchronized",
+            "Checks whether active KDE color scheme, Plasma style, KWin, and decoration share one Graphite/Obsidian palette.",
+        )
+        self._style_health_badge(
+            self.badge_gtk,
+            f"● GTK/Adw: {gtk_chain.upper()}",
+            gtk_chain == "ok",
+            "GTK 3/4 and Libadwaita @import + @define-color synchronization status.",
+        )
+        self._style_health_badge(
+            self.badge_flatpak,
+            f"● Flatpak: {flatpak.upper()}",
+            flatpak in ("ok", "configured"),
+            "Read-only Flatpak global theme override status (optional; configure on Ecosystem tab).",
+        )
+        self._style_health_badge(
+            self.badge_eco,
+            "● Ecosystem: REVERSIBLE",
+            bool(eco_state.get("reversible", True)),
+            "Tracks whether deployed Ecosystem v4 app configs have atomic backup/restore state.",
+        )
         union_info = data.get("unionStyleStatus", {})
         union_cov = data.get("unionStyleCoverage", {})
         union_ok = union_info.get("status") == "ok" and union_cov.get("status", "ok") == "ok"
         union_mode = union_info.get("mode", "hybrid").upper()
-        self._style_health_badge(self.badge_union, f"● Union 6.8.4: {union_mode}", union_ok)
+        self._style_health_badge(
+            self.badge_union,
+            f"● Union 6.8.4: {union_mode}",
+            union_ok,
+            "Plasma 6.8.4 Union 16-module + RTL CSS readiness and active Hybrid/Full mode.",
+        )
         kdec_info = data.get("kdecoration3Status", {})
         kdec_ok = kdec_info.get("status", "ok") in ("ok", "aurorae-fallback")
         self._style_health_badge(
             self.badge_kdec3,
             f"● Decoration: {str(kdec_info.get('mode', 'aurorae')).upper()}",
             kdec_ok,
+            "Active window decoration engine (native C++20 KDecoration3 or Aurorae v2 fallback).",
         )
         plasmoid_info = data.get("plasmoidStatus", {})
         plasmoid_ok = plasmoid_info.get("status", "ok") in ("ok", "absent")
@@ -200,13 +262,24 @@ class HealthTab(OperationTab):
             self.badge_plasmoid,
             f"● Plasmoid: {'READY' if plasmoid_info.get('installed') else 'OPT-IN'}",
             plasmoid_ok,
+            "Opt-in Plasma 6 Panel-Plasmoid status (OPT-IN means available to add manually; never auto-added to panels).",
         )
         wayland_info = data.get("waylandCompositor", {})
         wayland_ok = bool(wayland_info.get("waylandNative", True))
-        self._style_health_badge(self.badge_wayland, f"● Wayland 6.8: {'OK' if wayland_ok else 'CHECK'}", wayland_ok)
+        self._style_health_badge(
+            self.badge_wayland,
+            f"● Wayland 6.8: {'OK' if wayland_ok else 'CHECK'}",
+            wayland_ok,
+            "Wayland compositor session check (CHECK appears on non-Wayland or offscreen sessions).",
+        )
         icon_matrix = data.get("iconLevelMatrix", {})
         icons_ok = icon_matrix.get("status") == "ok"
-        self._style_health_badge(self.badge_icons, f"● Icons: {'VERIFIED' if icons_ok else 'CHECK'}", icons_ok)
+        self._style_health_badge(
+            self.badge_icons,
+            f"● Icons: {'VERIFIED' if icons_ok else 'CHECK'}",
+            icons_ok,
+            "Verifies Duotone scalable icons, multi-level status ladders, and Plasma icon sheets.",
+        )
 
     def copy_report_to_clipboard(self) -> None:
         text = self.info_text.toPlainText().strip()

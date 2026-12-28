@@ -6,13 +6,19 @@
 #include <algorithm>
 #include <cmath>
 #include <sys/stat.h>
+#include <QtGlobal>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+#include <QAccessibilityHints>
+#endif
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QComboBox>
 #include <QDateTime>
 #include <QDir>
 #include <QEvent>
 #include <QFileInfo>
 #include <QFrame>
+#include <QGuiApplication>
 #include <QList>
 #include <QPainter>
 #include <QPainterPath>
@@ -62,11 +68,6 @@ QColor activeAccentPressed(const QColor &accent)
 QColor activeSurfaceSelected(const QColor &accent, bool obsidian = false)
 {
     return NP::surfaceSelectedForAccent(accent, obsidian);
-}
-
-QColor activeAccentSoft(const QColor &accent, bool obsidian = false)
-{
-    return NP::accentSoftForAccent(accent, obsidian);
 }
 
 QPainterPath surfacePath(const QRectF &rect, bool notched, qreal radius = NP::radius)
@@ -298,10 +299,44 @@ bool NoxForgeStyle::eventFilter(QObject *watched, QEvent *event)
     return QCommonStyle::eventFilter(watched, event);
 }
 
+bool NoxForgeStyle::isHighContrastMode() const
+{
+    const QString env = qEnvironmentVariable("NOXFORGE_HIGH_CONTRAST").trimmed().toLower();
+    if (env == QLatin1String("1") || env == QLatin1String("true")
+        || env == QLatin1String("yes") || env == QLatin1String("on")) {
+        return true;
+    }
+    if (env == QLatin1String("0") || env == QLatin1String("false")
+        || env == QLatin1String("no") || env == QLatin1String("off")) {
+        return false;
+    }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+    if (const auto *hints = QGuiApplication::styleHints()) {
+        if (const auto *a11y = hints->accessibility()) {
+            return a11y->contrastPreference() == Qt::ContrastPreference::HighContrast;
+        }
+    }
+#endif
+    return false;
+}
+
+QColor NoxForgeStyle::resolvedBorder(bool obsidian, bool strong) const
+{
+    if (isHighContrastMode()) {
+        return strong ? NP::textSecondary(obsidian) : NP::edgeHighlight(obsidian);
+    }
+    return strong ? NP::borderStrong(obsidian) : NP::border(obsidian);
+}
+
 void NoxForgeStyle::refreshConfigCache() const
 {
-    const QString path = QStandardPaths::locate(
-        QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals"));
+    const QString currentXdg = qEnvironmentVariable("XDG_CONFIG_HOME");
+    QString path = m_cachedConfigPath;
+    if (m_configDirty || path.isEmpty() || currentXdg != m_cachedXdgConfigHome) {
+        path = QStandardPaths::locate(
+            QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals"));
+        m_cachedXdgConfigHome = currentXdg;
+    }
     const QFileInfo info(path);
     const bool exists = !path.isEmpty() && info.exists();
     qint64 inode = 0;
@@ -370,6 +405,7 @@ void NoxForgeStyle::refreshConfigCache() const
     m_cachedSingleClick = false;
 
     if (!exists) {
+        m_motion.setDurationScale(m_cachedMotionScale);
         return;
     }
 
@@ -429,6 +465,8 @@ void NoxForgeStyle::refreshConfigCache() const
         m_cachedSingleClick = settings.value(QStringLiteral("SingleClick")).toBool();
     }
     settings.endGroup();
+
+    m_motion.setDurationScale(m_cachedMotionScale);
 }
 
 bool NoxForgeStyle::isObsidianConfig() const
@@ -743,9 +781,15 @@ QRect NoxForgeStyle::subControlRect(ComplexControl control, const QStyleOptionCo
         if (subControl == SC_ScrollBarSlider) {
             const bool horizontal = scroll->orientation == Qt::Horizontal;
             const int length = horizontal ? groove.width() : groove.height();
-            const int range = scroll->maximum - scroll->minimum;
-            const int page = qMax(1, scroll->pageStep);
-            const int thumb = qBound(18, range > 0 ? (length * page) / (range + page) : length, length);
+            const qint64 range = static_cast<qint64>(scroll->maximum) - static_cast<qint64>(scroll->minimum);
+            const qint64 page = qMax<qint64>(1, scroll->pageStep);
+            const qint64 span = range + page;
+            const int thumb = qBound(
+                18,
+                (range > 0 && span > 0)
+                    ? static_cast<int>((static_cast<qint64>(length) * page) / span)
+                    : length,
+                length);
             const int available = qMax(0, length - thumb);
             const int position = sliderPositionFromValue(scroll->minimum, scroll->maximum,
                                                          scroll->sliderPosition, available,
@@ -999,7 +1043,8 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
         }
         QColor fill;
         if (primary && enabled(option)) {
-            fill = mixedColor(accent, accentPressed, press);
+            const QColor accentHover = mixedColor(accent, NP::textPrimary(obsidian), 0.14);
+            fill = mixedColor(mixedColor(accent, accentHover, hover), accentPressed, press);
         } else if (checked && enabled(option)) {
             const QColor baseChecked = activeSurfaceSelected(accent, obsidian);
             fill = mixedColor(mixedColor(baseChecked, NP::surfaceHover(obsidian), hover * 0.4),
@@ -1007,23 +1052,21 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
         } else {
             fill = stateSurface(option, hover, press, obsidian);
         }
+        const QColor primaryFocusStroke = NP::textPrimary(obsidian);
         QColor stroke = focused
-            ? (primary ? NP::background(obsidian) : accent)
-            : (checked && enabled(option) ? accent : NP::border());
-        if (enabled(option) && press < 0.98 && !flat) {
-            const QColor shadowBase = obsidian ? QColor(0, 0, 0) : QColor(8, 11, 14);
-            const QColor shadow = mixedColor(QColor(shadowBase.red(), shadowBase.green(), shadowBase.blue(), 0),
-                                             QColor(shadowBase.red(), shadowBase.green(), shadowBase.blue(), 90), 1.0 - press);
-            paintSurface(painter, option->rect.translated(0, 1), shadow, Qt::transparent,
-                         0, false);
-        }
+            ? (primary ? primaryFocusStroke : accent)
+            : (checked && enabled(option) ? accent : resolvedBorder(obsidian));
         paintSurface(painter, option->rect, fill, stroke,
                      focused ? NP::focusWidth : NP::borderWidth, focused || checked);
+        if (focused && primary && option->rect.width() >= 10 && option->rect.height() >= 10) {
+            paintSurface(painter, option->rect.adjusted(2, 2, -2, -2), Qt::transparent,
+                         NP::background(obsidian), 1, true);
+        }
         if (checked && enabled(option) && !primary && option->rect.width() >= 14 && option->rect.height() >= 14) {
             painter->save();
             painter->setPen(Qt::NoPen);
             painter->setBrush(accent);
-            painter->drawRect(option->rect.left() + 6, option->rect.bottom() - 1,
+            painter->drawRect(option->rect.left() + 6, option->rect.bottom() - 2,
                               qMax(2, option->rect.width() - 12), 2);
             painter->restore();
         }
@@ -1032,18 +1075,28 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
     case PE_PanelLineEdit:
     case PE_FrameLineEdit: {
         const auto *frame = qstyleoption_cast<const QStyleOptionFrame *>(option);
+        const bool isEnabled = enabled(option);
         if (element == PE_PanelLineEdit && frame && frame->lineWidth == 0) {
-            painter->fillRect(option->rect, NP::background(obsidian));
+            QColor embeddedFill = isEnabled ? NP::background(obsidian) : NP::surface(obsidian);
+            if (isEnabled && widget) {
+                if (const auto *combo = qobject_cast<const QComboBox *>(widget->parentWidget())) {
+                    if (combo->isEditable() && combo->underMouse()) {
+                        embeddedFill = NP::surfaceSunken(obsidian);
+                    }
+                }
+            }
+            painter->fillRect(option->rect, embeddedFill);
             return;
         }
         const bool focused = option->state.testFlag(State_HasFocus);
         const bool hovered = option->state.testFlag(State_MouseOver);
         const qreal hoverVal = motionValue(widget, NoxForgeMotion::Channel::Hover, hovered);
         const qreal focusVal = motionValue(widget, NoxForgeMotion::Channel::Focus, focused);
-        const QColor baseStroke = mixedColor(NP::border(obsidian), NP::edgeHighlight(obsidian), hoverVal);
+        const QColor baseStroke = mixedColor(resolvedBorder(obsidian), NP::edgeHighlight(obsidian), hoverVal);
         const QColor stroke = mixedColor(baseStroke, accent, focusVal);
         const bool useFocusWidth = focused || focusVal >= 0.5;
-        paintSurface(painter, option->rect, NP::background(obsidian),
+        paintSurface(painter, option->rect,
+                     isEnabled ? NP::background(obsidian) : NP::surface(obsidian),
                      stroke,
                      useFocusWidth ? NP::focusWidth : NP::borderWidth,
                      focused);
@@ -1051,17 +1104,17 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
     }
     case PE_PanelMenu:
     case PE_PanelTipLabel:
-        paintSurface(painter, option->rect, NP::surfaceOverlay(obsidian), NP::edgeHighlight());
+        paintSurface(painter, option->rect, NP::surfaceOverlay(obsidian), NP::edgeHighlight(obsidian));
         return;
     case PE_Frame:
         if (qobject_cast<const QAbstractItemView *>(widget)) {
             painter->fillRect(option->rect, NP::background(obsidian));
             painter->fillRect(QRect(option->rect.left(), option->rect.top(),
-                                    option->rect.width(), 1), NP::border());
+                                    option->rect.width(), 1), resolvedBorder(obsidian));
             painter->fillRect(QRect(option->rect.left(), option->rect.bottom(),
-                                    option->rect.width(), 1), NP::border());
+                                    option->rect.width(), 1), resolvedBorder(obsidian));
         } else {
-            paintSurface(painter, option->rect, NP::surface(obsidian), NP::border());
+            paintSurface(painter, option->rect, NP::surface(obsidian), resolvedBorder(obsidian));
         }
         return;
     case PE_PanelItemViewItem:
@@ -1074,7 +1127,7 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
                          option->state.testFlag(State_MouseOver) ? NP::surfaceHover(obsidian) : NP::background(obsidian),
                          accent, NP::focusWidth, true);
         } else if (option->state.testFlag(State_MouseOver)) {
-            paintSurface(painter, option->rect.adjusted(1, 1, -1, -1), NP::surfaceHover(obsidian), NP::border());
+            paintSurface(painter, option->rect.adjusted(1, 1, -1, -1), NP::surfaceHover(obsidian), resolvedBorder(obsidian));
         }
         return;
     case PE_FrameFocusRect:
@@ -1093,8 +1146,8 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         const QColor boxStroke = !isEnabled
-            ? NP::border(obsidian)
-            : (option->state.testFlag(State_HasFocus) ? accent : NP::borderStrong());
+            ? resolvedBorder(obsidian)
+            : (option->state.testFlag(State_HasFocus) ? accent : resolvedBorder(obsidian, true));
         const QColor boxFill = !isEnabled
             ? NP::surface(obsidian)
             : ((option->state.testFlag(State_On) || mixed)
@@ -1111,11 +1164,13 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
         } else if (checkedProgress > 0.0) {
             QColor indicator = isEnabled ? accent : NP::textDisabled(obsidian);
             indicator.setAlphaF(checkedProgress);
-            painter->setPen(QPen(indicator, 2, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
             if (radio) {
-                const qreal radius = 1.0 + 2.0 * checkedProgress;
-                painter->drawEllipse(QPointF(box.center()), radius, radius);
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(indicator);
+                const qreal radius = 1.0 + 2.5 * checkedProgress;
+                painter->drawEllipse(QRectF(box).center(), radius, radius);
             } else {
+                painter->setPen(QPen(indicator, 2, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
                 const QPoint start(box.left() + 4, box.center().y());
                 const QPoint middle(box.center().x() - 1, box.bottom() - 4);
                 const QPoint end(box.right() - 3, box.top() + 4);
@@ -1135,7 +1190,7 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
         const Qt::ArrowType arrow = header->sortIndicator == QStyleOptionHeader::SortDown
             ? Qt::DownArrow : Qt::UpArrow;
         paintArrow(painter, option->rect, arrow,
-                   enabled(option) ? NP::textPrimary() : NP::textDisabled());
+                   enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
         return;
     }
     case PE_IndicatorTabClose:
@@ -1143,15 +1198,15 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
             paintSurface(painter, option->rect.adjusted(1, 1, -1, -1),
                          option->state.testFlag(State_Sunken) ? activeSurfaceSelected(accent, obsidian)
                                                               : NP::surfaceHover(obsidian),
-                         option->state.testFlag(State_HasFocus) ? accent : NP::border());
+                         option->state.testFlag(State_HasFocus) ? accent : resolvedBorder(obsidian));
         paintCloseIndicator(painter, option->rect,
-                            enabled(option) ? NP::textPrimary() : NP::textDisabled());
+                            enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
         return;
     case PE_IndicatorBranch: {
         const int midX = option->rect.center().x();
         const int midY = option->rect.center().y();
         painter->save();
-        painter->setPen(QPen(NP::outlineMuted(), 1, Qt::SolidLine));
+        painter->setPen(QPen(NP::outlineMuted(obsidian), 1, Qt::SolidLine));
         if (option->state.testFlag(State_Item)) {
             const int startX = (option->direction == Qt::RightToLeft) ? option->rect.left() : midX;
             const int endX = (option->direction == Qt::RightToLeft) ? midX : option->rect.right();
@@ -1168,7 +1223,7 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
                 : (option->direction == Qt::RightToLeft ? Qt::LeftArrow : Qt::RightArrow);
             const QColor color = option->state.testFlag(State_MouseOver)
                 ? accent
-                : (enabled(option) ? NP::textSecondary() : NP::textDisabled());
+                : (enabled(option) ? NP::textSecondary(obsidian) : NP::textDisabled(obsidian));
             paintArrow(painter, option->rect, arrow, color);
         }
         painter->restore();
@@ -1176,15 +1231,15 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
     }
     case PE_FrameTabWidget:
     case PE_FrameDockWidget:
-        paintSurface(painter, option->rect, NP::surface(obsidian), NP::border());
+        paintSurface(painter, option->rect, NP::surface(obsidian), resolvedBorder(obsidian));
         return;
     case PE_PanelStatusBar:
         painter->fillRect(option->rect, NP::surface(obsidian));
-        painter->fillRect(QRect(option->rect.left(), option->rect.top(), option->rect.width(), 1), NP::border());
+        painter->fillRect(QRect(option->rect.left(), option->rect.top(), option->rect.width(), 1), resolvedBorder(obsidian));
         return;
     case PE_FrameStatusBarItem:
         painter->fillRect(QRect(option->direction == Qt::RightToLeft ? option->rect.left() : option->rect.right(),
-                                option->rect.top() + 2, 1, option->rect.height() - 4), NP::outlineMuted());
+                                option->rect.top() + 2, 1, option->rect.height() - 4), NP::outlineMuted(obsidian));
         return;
     case PE_PanelItemViewRow: {
         if (option->state.testFlag(State_Selected)) {
@@ -1260,10 +1315,10 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
     case PE_IndicatorProgressChunk:
         paintSurface(painter, option->rect, NP::cyan(), NP::cyan());
         return;
-    case PE_IndicatorArrowDown: paintArrow(painter, option->rect, Qt::DownArrow, enabled(option) ? NP::textPrimary() : NP::textDisabled()); return;
-    case PE_IndicatorArrowUp: paintArrow(painter, option->rect, Qt::UpArrow, enabled(option) ? NP::textPrimary() : NP::textDisabled()); return;
-    case PE_IndicatorArrowLeft: paintArrow(painter, option->rect, Qt::LeftArrow, enabled(option) ? NP::textPrimary() : NP::textDisabled()); return;
-    case PE_IndicatorArrowRight: paintArrow(painter, option->rect, Qt::RightArrow, enabled(option) ? NP::textPrimary() : NP::textDisabled()); return;
+    case PE_IndicatorArrowDown: paintArrow(painter, option->rect, Qt::DownArrow, enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian)); return;
+    case PE_IndicatorArrowUp: paintArrow(painter, option->rect, Qt::UpArrow, enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian)); return;
+    case PE_IndicatorArrowLeft: paintArrow(painter, option->rect, Qt::LeftArrow, enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian)); return;
+    case PE_IndicatorArrowRight: paintArrow(painter, option->rect, Qt::RightArrow, enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian)); return;
     default:
         break;
     }
@@ -1281,7 +1336,7 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
         if (!button) break;
         const bool primary = button->features.testFlag(QStyleOptionButton::DefaultButton);
         QStyleOptionButton copy = *button;
-        const QColor text = !enabled(option) ? NP::textDisabled() : (primary ? NP::accentInk(obsidian) : NP::textPrimary());
+        const QColor text = !enabled(option) ? NP::textDisabled(obsidian) : (primary ? NP::accentInk(obsidian) : NP::textPrimary(obsidian));
         copy.palette.setColor(QPalette::ButtonText, text);
         copy.palette.setColor(QPalette::WindowText, text);
         QCommonStyle::drawControl(element, &copy, painter, widget);
@@ -1477,7 +1532,15 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
         const auto mnemonic = styleHint(SH_UnderlineShortcut, option, widget)
             ? Qt::TextShowMnemonic : Qt::TextHideMnemonic;
         painter->setPen(enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
-        painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeading | mnemonic, parts.value(0));
+        if (textRect.width() > 0) {
+            painter->save();
+            painter->setClipRect(textRect);
+            const QString labelText = parts.value(0);
+            const QString displayText = QFontMetrics(item->font).elidedText(
+                labelText, Qt::ElideRight, textRect.width(), mnemonic);
+            painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeading | mnemonic, displayText);
+            painter->restore();
+        }
         if (!logicalShortcut.isEmpty()) {
             painter->setPen(enabled(option) ? NP::textSecondary(obsidian) : NP::textDisabled(obsidian));
             painter->drawText(visualRect(option->direction, option->rect, logicalShortcut),
@@ -1493,7 +1556,7 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
         return;
     }
     case CE_ProgressBarGroove:
-        paintSurface(painter, option->rect, NP::background(obsidian), NP::border());
+        paintSurface(painter, option->rect, NP::background(obsidian), resolvedBorder(obsidian));
         return;
     case CE_ProgressBarContents: {
         const auto *progress = qstyleoption_cast<const QStyleOptionProgressBar *>(option);
@@ -1538,11 +1601,69 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
         return;
     }
     case CE_ProgressBarLabel: {
-        painter->save();
-        painter->setPen(enabled(option) ? NP::textPrimary() : NP::textDisabled());
         const auto *progress = qstyleoption_cast<const QStyleOptionProgressBar *>(option);
-        if (progress)
+        if (!progress || progress->text.isEmpty()) {
+            return;
+        }
+        if (!enabled(option)) {
+            painter->save();
+            painter->setPen(NP::textDisabled(obsidian));
             painter->drawText(option->rect, Qt::AlignCenter, progress->text);
+            painter->restore();
+            return;
+        }
+        const bool busyRequested = progress->minimum == 0 && progress->maximum == 0;
+        const bool busy = m_motion.showsBusyIndicator(widget, busyRequested);
+        const qint64 span = static_cast<qint64>(progress->maximum) - static_cast<qint64>(progress->minimum);
+        const qreal ratio = span > 0
+            ? qBound(0.0, qreal(static_cast<qint64>(progress->progress) - progress->minimum) / qreal(span), 1.0)
+            : 0.0;
+        QRect contentsRect = subElementRect(SE_ProgressBarContents, option, widget).adjusted(2, 2, -2, -2);
+        QRect filledRect;
+        const bool horizontal = option->state.testFlag(State_Horizontal);
+        if (busy && horizontal) {
+            const int segment = qMax(8, contentsRect.width() / 3);
+            const qreal phase = m_motion.busyProgress(widget, true);
+            const int travel = qMax(0, contentsRect.width() - segment);
+            filledRect = QRect(contentsRect.left() + qRound(phase * travel), contentsRect.top(),
+                               segment, contentsRect.height()).intersected(contentsRect);
+        } else if (busy) {
+            const int segment = qMax(8, contentsRect.height() / 3);
+            const qreal phase = m_motion.busyProgress(widget, true);
+            const int travel = qMax(0, contentsRect.height() - segment);
+            filledRect = QRect(contentsRect.left(), contentsRect.top() + qRound(phase * travel),
+                               contentsRect.width(), segment).intersected(contentsRect);
+        } else if (!busyRequested) {
+            if (horizontal) {
+                const int amount = qRound(contentsRect.width() * ratio);
+                if (amount > 0) {
+                    const bool reverse = progress->invertedAppearance ^ (option->direction == Qt::RightToLeft);
+                    filledRect = reverse
+                        ? QRect(contentsRect.right() - amount + 1, contentsRect.top(), amount, contentsRect.height())
+                        : QRect(contentsRect.left(), contentsRect.top(), amount, contentsRect.height());
+                }
+            } else {
+                const int amount = qRound(contentsRect.height() * ratio);
+                if (amount > 0) {
+                    filledRect = progress->invertedAppearance
+                        ? QRect(contentsRect.left(), contentsRect.top(), contentsRect.width(), amount)
+                        : QRect(contentsRect.left(), contentsRect.bottom() - amount + 1, contentsRect.width(), amount);
+                }
+            }
+        }
+        const QRect filledClip = filledRect.intersected(option->rect);
+        const QRegion unfilledRegion = QRegion(option->rect).subtracted(QRegion(filledClip));
+        painter->save();
+        if (!unfilledRegion.isEmpty()) {
+            painter->setClipRegion(unfilledRegion);
+            painter->setPen(NP::textPrimary(obsidian));
+            painter->drawText(option->rect, Qt::AlignCenter, progress->text);
+        }
+        if (!filledClip.isEmpty()) {
+            painter->setClipRect(filledClip);
+            painter->setPen(NP::accentInk(obsidian));
+            painter->drawText(option->rect, Qt::AlignCenter, progress->text);
+        }
         painter->restore();
         return;
     }
@@ -1612,52 +1733,69 @@ void NoxForgeStyle::drawComplexControl(ComplexControl control, const QStyleOptio
     const QColor accentPressed = activeAccentPressed(accent);
     switch (control) {
     case CC_ComboBox: {
+        const bool isEnabled = enabled(option);
         const qreal hover = motionValue(
             widget, NoxForgeMotion::Channel::Hover,
             option->state.testFlag(State_MouseOver));
+        const QColor fill = isEnabled
+            ? mixedColor(NP::background(obsidian), NP::surfaceSunken(obsidian), hover)
+            : NP::surface(obsidian);
         paintSurface(painter, option->rect,
-                     mixedColor(NP::background(obsidian), NP::surfaceSunken(obsidian), hover),
-                     option->state.testFlag(State_HasFocus) ? accent : NP::border(),
+                     fill,
+                     option->state.testFlag(State_HasFocus) ? accent : resolvedBorder(obsidian),
                      option->state.testFlag(State_HasFocus) ? NP::focusWidth : NP::borderWidth,
                      option->state.testFlag(State_HasFocus));
         const QRect arrowRect = subControlRect(CC_ComboBox, option, SC_ComboBoxArrow, widget);
-        paintArrow(painter, arrowRect, Qt::DownArrow, enabled(option) ? NP::textPrimary() : NP::textDisabled());
+        paintArrow(painter, arrowRect, Qt::DownArrow,
+                   isEnabled ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
         return;
     }
     case CC_SpinBox: {
         const auto *spin = qstyleoption_cast<const QStyleOptionSpinBox *>(option);
         if (!spin) break;
+        const bool isEnabled = enabled(option);
         const qreal hover = motionValue(
             widget, NoxForgeMotion::Channel::Hover,
             option->state.testFlag(State_MouseOver));
+        const bool focused = option->state.testFlag(State_HasFocus);
+        const QColor fill = isEnabled
+            ? mixedColor(NP::background(obsidian), NP::surfaceSunken(obsidian), hover)
+            : NP::surface(obsidian);
         paintSurface(painter, option->rect,
-                     mixedColor(NP::background(obsidian), NP::surfaceSunken(obsidian), hover),
-                     option->state.testFlag(State_HasFocus) ? accent : NP::border(obsidian),
-                     option->state.testFlag(State_HasFocus) ? NP::focusWidth : NP::borderWidth,
-                     option->state.testFlag(State_HasFocus));
+                     fill,
+                     focused ? accent : resolvedBorder(obsidian),
+                     focused ? NP::focusWidth : NP::borderWidth,
+                     focused);
         const QRect up = subControlRect(CC_SpinBox, option, SC_SpinBoxUp, widget);
         const QRect down = subControlRect(CC_SpinBox, option, SC_SpinBoxDown, widget);
-        const bool upEnabled = enabled(option) && spin->stepEnabled.testFlag(QAbstractSpinBox::StepUpEnabled);
-        const bool downEnabled = enabled(option) && spin->stepEnabled.testFlag(QAbstractSpinBox::StepDownEnabled);
+        const bool upEnabled = isEnabled && spin->stepEnabled.testFlag(QAbstractSpinBox::StepUpEnabled);
+        const bool downEnabled = isEnabled && spin->stepEnabled.testFlag(QAbstractSpinBox::StepDownEnabled);
         const bool upActive = spin->activeSubControls.testFlag(SC_SpinBoxUp);
         const bool downActive = spin->activeSubControls.testFlag(SC_SpinBoxDown);
         const bool sunken = option->state.testFlag(State_Sunken);
         const bool mouseOver = option->state.testFlag(State_MouseOver);
 
-        if (upEnabled && upActive && (mouseOver || sunken)) {
-            painter->fillRect(up.adjusted(1, 1, -1, 0),
-                              sunken ? activeSurfaceSelected(accent, obsidian) : NP::surfaceHover(obsidian));
-        }
-        if (downEnabled && downActive && (mouseOver || sunken)) {
-            painter->fillRect(down.adjusted(1, 0, -1, -1),
-                              sunken ? activeSurfaceSelected(accent, obsidian) : NP::surfaceHover(obsidian));
+        if ((upEnabled && upActive && (mouseOver || sunken))
+            || (downEnabled && downActive && (mouseOver || sunken))) {
+            painter->save();
+            const qreal inset = focused ? NP::focusWidth : NP::borderWidth;
+            painter->setClipPath(surfacePath(QRectF(option->rect).adjusted(inset, inset, -inset, -inset), focused));
+            if (upEnabled && upActive && (mouseOver || sunken)) {
+                painter->fillRect(up.adjusted(1, 1, -1, 0),
+                                  sunken ? activeSurfaceSelected(accent, obsidian) : NP::surfaceHover(obsidian));
+            }
+            if (downEnabled && downActive && (mouseOver || sunken)) {
+                painter->fillRect(down.adjusted(1, 0, -1, -1),
+                                  sunken ? activeSurfaceSelected(accent, obsidian) : NP::surfaceHover(obsidian));
+            }
+            painter->restore();
         }
         const int separatorX = option->direction == Qt::RightToLeft
-            ? qMax(up.right(), down.right()) : qMin(up.left(), down.left());
+            ? qMax(up.right(), down.right()) + 1 : qMin(up.left(), down.left());
         painter->fillRect(QRect(separatorX, option->rect.top() + 2, 1,
-                                option->rect.height() - 4), NP::border(obsidian));
+                                option->rect.height() - 4), resolvedBorder(obsidian));
         painter->fillRect(QRect(up.left() + 1, up.bottom(), qMax(1, up.width() - 2), 1),
-                          NP::border(obsidian));
+                          resolvedBorder(obsidian));
         const QColor upColor = !upEnabled ? NP::textDisabled(obsidian)
             : (upActive && sunken ? accent : NP::textPrimary(obsidian));
         paintArrow(painter, up, Qt::UpArrow, upColor);
@@ -1863,8 +2001,16 @@ void NoxForgeStyle::drawComplexControl(ComplexControl control, const QStyleOptio
                                     NP::activeMarkerWidth, qMax(1, option->rect.height() - 4)),
                               accent);
         }
-        const QRect labelRect = subControlRect(CC_TitleBar, tb, SC_TitleBarLabel, widget);
-        if (!labelRect.isEmpty()) {
+        QRect labelRect = subControlRect(CC_TitleBar, tb, SC_TitleBarLabel, widget);
+        if (isActive && !labelRect.isEmpty()) {
+            const int pad = NP::activeMarkerWidth + 2;
+            if (option->direction == Qt::RightToLeft) {
+                labelRect.adjust(0, 0, -pad, 0);
+            } else {
+                labelRect.adjust(pad, 0, 0, 0);
+            }
+        }
+        if (!labelRect.isEmpty() && labelRect.width() > 0) {
             painter->save();
             painter->setPen(isActive ? NP::textPrimary(obsidian) : NP::textSecondary(obsidian));
             const QString elided = option->fontMetrics.elidedText(tb->text, Qt::ElideRight, labelRect.width());
@@ -1919,7 +2065,7 @@ void NoxForgeStyle::drawComplexControl(ComplexControl control, const QStyleOptio
         painter->setRenderHint(QPainter::Antialiasing);
         painter->setPen(Qt::NoPen);
         painter->setBrush(mixedColor(
-            mixedColor(NP::border(), accent, hover), accentPressed, active));
+            mixedColor(resolvedBorder(obsidian), accent, hover), accentPressed, active));
         painter->drawRoundedRect(visualSlider, 3, 3);
         painter->restore();
         return;
@@ -1938,7 +2084,7 @@ void NoxForgeStyle::drawComplexControl(ComplexControl control, const QStyleOptio
             || tool->features.testFlag(QStyleOptionToolButton::MenuButtonPopup)
             || tool->features.testFlag(QStyleOptionToolButton::HasMenu)) {
             paintArrow(painter, subControlRect(CC_ToolButton, option, SC_ToolButtonMenu, widget),
-                       Qt::DownArrow, enabled(option) ? NP::textPrimary() : NP::textDisabled());
+                       Qt::DownArrow, enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
         }
         return;
     }
