@@ -10,12 +10,12 @@
       "commit": "0575a9306cce6646d858666b88bcde7e5c9bb517",
       "tag": "v22.0.0",
       "tagCommit": "d3d37d36c8ec28c1c2ae9afd2da9917871ad1046",
-      "rpmBytes": 8304388,
-      "srpmBytes": 24657894,
-      "githubSourceBytes": 24603536,
+      "rpmBytes": 8420151,
+      "srpmBytes": 24719755,
+      "githubSourceBytes": 24661040,
       "githubSource": "https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.0.0",
-      "rpmFilename": "noxforge-22.0.0-1.fc45.x86_64.rpm",
-      "rpmSha256": "3415bee3c547503da2279432ffc91fb781fba1b0039a898813b6658cace6e8cd",
+      "rpmFilename": "noxforge-22.0.0-1.fc44.x86_64.rpm",
+      "rpmSha256": "1f2eb9b2a89625d4858438caf7530be653d28a30869f24e6bdd1cabf543ab736",
       "kdeStoreProduct": "2367662"
     }
   },
@@ -344,13 +344,13 @@
     },
     {
       "key": "rpm",
-      "filename": "noxforge-22.1.0-1.fc45.x86_64.rpm",
+      "filename": "noxforge-22.1.0-1.fc44.x86_64.rpm",
       "kind": "rpm",
       "budgetBytes": 12582912
     },
     {
       "key": "srpm",
-      "filename": "noxforge-22.1.0-1.fc45.src.rpm",
+      "filename": "noxforge-22.1.0-1.fc44.src.rpm",
       "kind": "srpm",
       "budgetBytes": 31457280
     },

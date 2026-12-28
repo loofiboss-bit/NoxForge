@@ -8,7 +8,7 @@
     "sourceCommit": null,
     "baselineCommit": "0575a9306cce6646d858666b88bcde7e5c9bb517",
     "worktreeDirty": true,
-    "package": "noxforge-22.1.0-1.fc45.x86_64.rpm",
+    "package": "noxforge-22.1.0-1.fc44.x86_64.rpm",
     "artifacts": [],
     "runtimeSourceHashes": "runtime-source-hashes.json",
     "baseCommit": "0575a9306cce6646d858666b88bcde7e5c9bb517"
@@ -39,8 +39,13 @@
     {
       "id": "rpm-package-validation",
       "status": "passed",
-      "builtPackage": "noxforge-22.1.0-1.fc45.x86_64.rpm",
+      "builtPackage": "noxforge-22.1.0-1.fc44.x86_64.rpm",
       "evidence": "scripts/release-check.py (rpmbuild -bb -bs + rpmlint + RPM file-list contract)"
+    },
+    {
+      "id": "rpm-transactions",
+      "status": "pending",
+      "evidence": "Executed by canonical .github/workflows/release.yml via scripts/check_v10_rpm_lifecycle.py"
     },
     {
       "id": "final-release-gate",

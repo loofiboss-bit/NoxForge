@@ -100,7 +100,9 @@ class TestV221Contracts(unittest.TestCase):
 
     def test_accent_switch_preserves_custom_aurorae_opacity(self) -> None:
         aur_dir = self.data / "aurorae/themes/io.github.loofiboss.noxforge.desktop"
+        plasma_dir = self.data / "plasma/desktoptheme/io.github.loofiboss.noxforge.desktop"
         shutil.copytree(ROOT / "aurorae/io.github.loofiboss.noxforge.desktop", aur_dir)
+        shutil.copytree(ROOT / "plasma/desktoptheme/io.github.loofiboss.noxforge.desktop", plasma_dir)
 
         recipe = noxforge_opacity.OpacityRecipe(
             panel=0.78, dialog=0.78, widget=0.76, tooltip=0.88, aurorae_active=0.72, aurorae_inactive=0.58
@@ -108,6 +110,7 @@ class TestV221Contracts(unittest.TestCase):
         noxforge_opacity.apply_opacity(
             recipe=recipe,
             theme_filter="graphite",
+            custom_theme_dir=plasma_dir,
             custom_aurorae_dir=aur_dir,
             include_aurorae=True,
             dry_run=False,

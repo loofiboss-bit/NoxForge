@@ -5,7 +5,7 @@ Download the exact 22.1.0 archive and `SHA256SUMS` from the
 Verify its checksum before installation.
 
 The intended target is Arch Linux with Plasma/KWin 6.8+ and Qt 6.11/6.12. The
-repository provides the [tagged Arch recipe](https://github.com/loofiboss-bit/NoxForge/tree/v22.0.0/packaging/arch)
+repository provides the [tagged Arch recipe](https://github.com/loofiboss-bit/NoxForge/tree/v22.1.0/packaging/arch)
 for local builds.
 
 Run these commands from the tagged `packaging/arch` directory. Replace the

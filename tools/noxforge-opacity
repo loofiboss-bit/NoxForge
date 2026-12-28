@@ -496,7 +496,7 @@ def apply_opacity(
         theme_id = OBSIDIAN_THEME_ID if variant_name == "obsidian" else GRAPHITE_THEME_ID
         target_dir = theme_dir
         source_dir = theme_dir
-        if origin == "system-package":
+        if origin in ("system-package", "repository"):
             target_dir = user_plasma / theme_id
             if not ensure_user_copy(target_dir, theme_dir, dry_run=dry_run):
                 continue
@@ -569,7 +569,7 @@ def apply_opacity(
             theme_id = OBSIDIAN_THEME_ID if variant_name == "obsidian" else GRAPHITE_THEME_ID
             target_dir = aurorae_dir
             source_dir = aurorae_dir
-            if origin == "system-package":
+            if origin in ("system-package", "repository"):
                 target_dir = user_aurorae / theme_id
                 if not ensure_user_copy(target_dir, aurorae_dir, dry_run=dry_run):
                     continue

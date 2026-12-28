@@ -2066,7 +2066,7 @@
   "tools/noxforge-doctor": "f2d4e275e39aa8230e7cad1288802ff85341ee8ec660b8a18f99c908d277d4b5",
   "tools/noxforge-live-input.cpp": "4a485feaa911ebb89afc570de8ca602fabcd2003f7b2cfd52fa6361637c6e2c2",
   "tools/noxforge-live-probe.cpp": "ad4f7992fbfc0d7bbe6f8cab620ce855bcc8f7e91f0bcadc44a29575281c4be8",
-  "tools/noxforge-opacity": "04d130c395c5f8c7265d9e938c5e5043a21f0f9f99c7d6c5f7db29d68a091a44",
+  "tools/noxforge-opacity": "c73c737db17ce8f96ea0abb2e734a2f409018a8c7c7d670ba59b4dfddaa5f9da",
   "tools/noxforge_core.py": "1ab9875190efdc02ee77c7486376051d7b17d585350a7c0332ce55dfd09ad6b6",
   "tools/noxforge_lib/__init__.py": "ea98ce846c1f9ce431656a09ed16d42c2d9288d0329ca47075e18ab4548eb809",
   "tools/noxforge_lib/completions.py": "ff9555644e2472cde95c35665e22f3e9544a17966d3b45c709b17af63293a54e",
