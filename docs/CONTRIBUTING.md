@@ -1,6 +1,6 @@
 # Contributing to NoxForge
 
-NoxForge 22.1.0 targets Fedora KDE 44/45 and Arch with Plasma/KWin 6.8+, Qt 6.11/6.12, and Wayland,
+NoxForge 22.1.1 targets Fedora KDE 44/45 and Arch with Plasma/KWin 6.8+, Qt 6.11/6.12, and Wayland,
 with Graphite and Obsidian desktop surfaces plus GTK, syntax, editor, and
 terminal parity assets.
 Keep changes focused, preserve the Forge Identity design authority in `DESIGN.md`, and

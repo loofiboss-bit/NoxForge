@@ -1,6 +1,6 @@
-# NoxForge 22.1.0 — Graphite & Obsidian for Plasma 6
+# NoxForge 22.1.1 — Graphite & Obsidian for Plasma 6
 
-NoxForge 22.1.0 Visual Craft Polish, Dynamic 6-Accent Coherence & UX Refinements is an original MIT-licensed Linux
+NoxForge 22.1.1 Visual Craft Polish, Dynamic 6-Accent Coherence & UX Refinements is an original MIT-licensed Linux
 visual system with Graphite (`#0D1419`) and True Obsidian OLED (`#000000`) surfaces, 6 WCAG-AA verified accents
 (Electric Lime, Forge Cyan, Cyber Violet, Molten Amber, Forge Crimson, Titanium Ice) propagated dynamically across
 Plasma DesktopTheme SVGs, Panel-Plasmoid, TabBox, OSD, LockScreen, Logout/SystemDialog, GTK, and Control Center,
@@ -19,8 +19,8 @@ The **Files** tab contains both the Graphite and Obsidian Global Themes. Each co
 
 Installation never applies the theme, changes panels or wallpaper, or switches the display manager. Plasma Login Manager integration remains standard wallpaper integration, with NoxForge Quiet recommended. SDDM is an optional compatibility component of the system edition.
 
-Use the exact `noxforge-22.1.0-*.tar.xz` files and verify them against the
-release `SHA256SUMS`: https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.1.0
+Use the exact `noxforge-22.1.1-*.tar.xz` files and verify them against the
+release `SHA256SUMS`: https://github.com/loofiboss-bit/NoxForge/releases/tag/v22.1.1
 
 Fedora 44 and Fedora 45 pass all offscreen and sanitizer tests in the release gate. Physical
 login/PAM, audio, pointer/input, mixed physical displays, and the full live hardware

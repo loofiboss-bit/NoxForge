@@ -1,5 +1,5 @@
 pkgname=noxforge
-pkgver=22.1.0
+pkgver=22.1.1
 pkgrel=1
 pkgdesc='Native KDE Plasma 6.8 theme suite, KDecoration3 engine, Union CSS, and Qt 6 style'
 arch=('x86_64')
@@ -12,8 +12,8 @@ optdepends=(
   'plasma-union: KDE Plasma 6.8 Union CSS/QQuick style engine integration'
   'python-pyside6: Control Center & Opacity GUI'
 )
-source=('https://github.com/loofiboss-bit/NoxForge/releases/download/v22.1.0/noxforge-22.1.0-source.tar.xz')
-sha256sums=('de91cb0cedbe5dce30fae845a5fa8e0e7fb3aff2a074e5c69c9aec20cb00cfd1')
+source=('https://github.com/loofiboss-bit/NoxForge/releases/download/v22.1.1/noxforge-22.1.1-source.tar.xz')
+sha256sums=('7d2dde4cc4d442dd334bd061c1ba58e38af95ed18b9ea235eaa2b214fc15016c')
 
 build() {
   cmake -S "NoxForge-${pkgver}" -B build -G Ninja \

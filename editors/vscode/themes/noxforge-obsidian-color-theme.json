@@ -1,7 +1,7 @@
 {
   "name": "NoxForge Obsidian",
   "type": "dark",
-  "version": "22.1.0",
+  "version": "22.1.1",
   "semanticHighlighting": true,
   "colors": {
     "focusBorder": "#A3FF47",
