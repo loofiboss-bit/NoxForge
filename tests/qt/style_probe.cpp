@@ -16,7 +16,11 @@
 #include <QStyleOptionProgressBar>
 #include <QStyleOptionSlider>
 #include <QStyleOptionSpinBox>
+#include <QStyleOptionTab>
+#include <QStyleOptionTabBarBase>
 #include <QStyleOptionTitleBar>
+#include <QStyleOptionToolBar>
+#include <QStyleOptionToolBox>
 #include <QStyleOptionToolButton>
 #include <QStyleOptionViewItem>
 #include <QTextStream>
@@ -690,6 +694,138 @@ int main(int argc, char **argv)
             qunsetenv("NOXFORGE_HIGH_CONTRAST");
             if (normalBtnImg == hcBtnImg || !containsColor(hcBtnImg, QColor(QStringLiteral("#4B606A")))) return 86;
             if (normalCheckImg == hcCheckImg || !containsColor(hcCheckImg, QColor(QStringLiteral("#A6B4B9")))) return 87;
+        }
+
+        // V22.1.1: Flat QMenuBar (zero 3D bevel, PM_MenuBarPanelWidth == 0) + header surface continuity
+        {
+            if (style->pixelMetric(QStyle::PM_MenuBarPanelWidth) != 0) return 88;
+            if (style->pixelMetric(QStyle::PM_ToolBarFrameWidth) != 0) return 88;
+            QStyleOption mbOpt;
+            mbOpt.rect = QRect(0, 0, 240, 32);
+            mbOpt.state = QStyle::State_Enabled | QStyle::State_Active;
+            mbOpt.palette = style->standardPalette();
+            const QImage mbImg = renderPrimitive(style, QStyle::PE_PanelMenuBar, mbOpt);
+            // Top edge and interior must both be flat surfaceRaised (#1B2831), bottom edge 1px border (#2F414B)
+            if (mbImg.pixelColor(40, 0) != QColor(QStringLiteral("#1B2831"))) return 88;
+            if (mbImg.pixelColor(40, 16) != QColor(QStringLiteral("#1B2831"))) return 88;
+            if (mbImg.pixelColor(40, 31) != QColor(QStringLiteral("#2F414B"))) return 88;
+        }
+
+        // V22.1.1: PE_FrameDefaultButton and PE_FrameMenu must be transparent no-ops (no legacy square bevel)
+        {
+            QStyleOption frameOpt;
+            frameOpt.rect = QRect(0, 0, 100, 36);
+            frameOpt.state = QStyle::State_Enabled;
+            frameOpt.palette = style->standardPalette();
+            const QImage defFrame = renderPrimitive(style, QStyle::PE_FrameDefaultButton, frameOpt);
+            const QImage menuFrame = renderPrimitive(style, QStyle::PE_FrameMenu, frameOpt);
+            if (defFrame.pixelColor(0, 0).alpha() != 0 || menuFrame.pixelColor(0, 0).alpha() != 0) return 89;
+        }
+
+        // V22.1.1: CE_ToolBoxTabShape paints flat NoxForge surface + accent marker when selected
+        {
+            QStyleOptionToolBox tbxOpt;
+            tbxOpt.rect = QRect(0, 0, 200, 32);
+            tbxOpt.state = QStyle::State_Enabled | QStyle::State_Selected;
+            tbxOpt.palette = style->standardPalette();
+            const QImage tbxImg = renderControl(style, QStyle::CE_ToolBoxTabShape, tbxOpt);
+            if (!containsColor(tbxImg, QColor(QStringLiteral("#A3FF47")))) return 90;
+        }
+
+        // V22.1.1: Multi-column PE_PanelItemViewItem (Middle/End) paints continuous fill without extra green rail
+        {
+            QStyleOptionViewItem midCol;
+            midCol.rect = QRect(0, 0, 120, 28);
+            midCol.state = QStyle::State_Enabled | QStyle::State_Active | QStyle::State_Selected;
+            midCol.viewItemPosition = QStyleOptionViewItem::Middle;
+            midCol.palette = style->standardPalette();
+            const QImage midImg = renderPrimitive(style, QStyle::PE_PanelItemViewItem, midCol);
+            if (containsColor(midImg, QColor(QStringLiteral("#A3FF47")))) return 91;
+            if (midImg.pixelColor(60, 14) != QColor(QStringLiteral("#223429"))) return 91;
+        }
+
+        // V22.1.1: standardIcon(SP_ArrowLeft) renders crisp light vector glyph (not dark QCommonStyle XPM)
+        {
+            const QIcon arrowIcon = style->standardIcon(QStyle::SP_ArrowLeft);
+            const QImage arrowImg = arrowIcon.pixmap(16, 16).toImage();
+            if (!containsColor(arrowImg, QColor(QStringLiteral("#E8F0F2")))) return 92;
+        }
+
+        // V22.1.1: CE_ToolBar respects resolvedBorder(obsidian) including HighContrast mode (#2F414B -> #4B606A)
+        {
+            QPalette obsPal = style->standardPalette();
+            obsPal.setColor(QPalette::Base, QColor(QStringLiteral("#000000")));
+            obsPal.setColor(QPalette::Window, QColor(QStringLiteral("#0A0F13")));
+            QStyleOptionToolBar tbOpt;
+            tbOpt.rect = QRect(0, 0, 200, 32);
+            tbOpt.state = QStyle::State_Enabled;
+            tbOpt.palette = obsPal;
+            qunsetenv("NOXFORGE_HIGH_CONTRAST");
+            const QImage tbImg = renderControl(style, QStyle::CE_ToolBar, tbOpt);
+            if (tbImg.pixelColor(50, 31) != QColor(QStringLiteral("#2F414B"))) return 93;
+            qputenv("NOXFORGE_HIGH_CONTRAST", "1");
+            const QImage tbHcImg = renderControl(style, QStyle::CE_ToolBar, tbOpt);
+            qunsetenv("NOXFORGE_HIGH_CONTRAST");
+            if (tbHcImg.pixelColor(50, 31) != QColor(QStringLiteral("#4B606A"))) return 93;
+        }
+
+        // V22.1.1: CE_DockWidgetTitle elides narrow title inside SE_DockWidgetTitleBarText without painting over trailing buttons
+        {
+            QStyleOptionDockWidget dockOpt;
+            dockOpt.rect = QRect(0, 0, 96, 26);
+            dockOpt.state = QStyle::State_Enabled;
+            dockOpt.closable = true;
+            dockOpt.floatable = true;
+            dockOpt.title = QStringLiteral("VeryLongDockWidgetTitleThatMustElide");
+            dockOpt.palette = style->standardPalette();
+            const QImage dockImg = renderControl(style, QStyle::CE_DockWidgetTitle, dockOpt);
+            // Trailing button area (last 18px) must remain clean surfaceSunken (#10191F) with zero text bleed
+            if (dockImg.pixelColor(86, 12) != QColor(QStringLiteral("#10191F"))) return 94;
+        }
+
+        // V22.1.1: Editable QComboBox grants generous text clearance (arrowWidth=24, embedded lineEdit inset=4)
+        {
+            QStyleOptionComboBox editCombo;
+            editCombo.rect = QRect(0, 0, 96, 26);
+            editCombo.editable = true;
+            const QRect editField = style->subControlRect(QStyle::CC_ComboBox, &editCombo, QStyle::SC_ComboBoxEditField);
+            if (editField.width() < 68) return 95;
+            QStyleOptionFrame embeddedEdit;
+            embeddedEdit.rect = QRect(0, 0, 70, 24);
+            embeddedEdit.lineWidth = 0;
+            const QRect innerText = style->subElementRect(QStyle::SE_LineEditContents, &embeddedEdit);
+            if (innerText.width() < 60) return 95;
+        }
+
+        // V22.1.1: Checked unfocused toggle button uses calm borderStrong outline + 2px bottom accent indicator (no loud top neon border)
+        {
+            QStyleOptionButton chkToggle;
+            chkToggle.rect = QRect(0, 0, 80, 32);
+            chkToggle.state = QStyle::State_Enabled | QStyle::State_On;
+            chkToggle.palette = style->standardPalette();
+            const QImage chkImg = renderPrimitive(style, QStyle::PE_PanelButtonCommand, chkToggle);
+            if (chkImg.pixelColor(40, 0) == QColor(QStringLiteral("#A3FF47"))) return 96;
+            if (!containsColor(chkImg, QColor(QStringLiteral("#A3FF47")))) return 96;
+        }
+
+        // V22.1.1: South QTabBar places PE_FrameTabBarBase on top edge and accent indicator on top edge of selected tab
+        {
+            QStyleOptionTabBarBase southBase;
+            southBase.rect = QRect(0, 0, 180, 30);
+            southBase.shape = QTabBar::RoundedSouth;
+            southBase.palette = style->standardPalette();
+            const QImage baseImg = renderPrimitive(style, QStyle::PE_FrameTabBarBase, southBase);
+            if (baseImg.pixelColor(90, 0) != QColor(QStringLiteral("#2F414B"))) return 97;
+            if (baseImg.pixelColor(90, 29).alpha() != 0) return 97;
+
+            QStyleOptionTab southTab;
+            southTab.rect = QRect(0, 0, 100, 30);
+            southTab.shape = QTabBar::RoundedSouth;
+            southTab.state = QStyle::State_Enabled | QStyle::State_Selected;
+            southTab.palette = style->standardPalette();
+            const QImage tabImg = renderControl(style, QStyle::CE_TabBarTabShape, southTab);
+            if (tabImg.pixelColor(50, 2) != QColor(QStringLiteral("#A3FF47"))) return 98;
+            if (tabImg.pixelColor(50, 27) == QColor(QStringLiteral("#A3FF47"))) return 98;
         }
     }
 

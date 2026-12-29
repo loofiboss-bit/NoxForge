@@ -1,4 +1,4 @@
-%global upstream_version 22.1.0
+%global upstream_version 22.1.1
 %global use_source_date_epoch_as_buildtime 1
 %global _buildhost fedora
 %undefine _unique_build_ids
@@ -6,7 +6,7 @@
 %global debug_package %{nil}
 
 Name:           noxforge
-Version:        22.1.0
+Version:        22.1.1
 Release:        1%{?dist}
 Summary:        Native KDE Plasma 6.8 theme suite, KDecoration3 engine, and Qt 6 style
 
@@ -121,6 +121,14 @@ display managers.
 %{_datadir}/sddm/themes/NoxForgeObsidian/
 
 %changelog
+* Tue Dec 29 2026 NoxForge Contributors <noxforge@users.noreply.github.com> - 22.1.1-1
+- Release v22.1.1 Native Qt 6 Style Visual Craft Polish (libnoxforge6.so)
+- Implement flat PE_PanelMenuBar and PM_MenuBarPanelWidth=0 with seamless header-matched surface and 1px bottom hairline (eliminates legacy QCommonStyle 3D bevel box on QMenuBar in KWalletManager, Kate, Konsole, and Qt apps)
+- Eliminate legacy QCommonStyle square frames on PE_FrameDefaultButton and PE_FrameMenu, add CE_MenuEmptyArea/Scroller/Tearoff, PE_PanelToolBar (PM_ToolBarFrameWidth=0), PE_FrameGroupBox, PE_FrameWindow, and PE_PanelButtonBevel
+- Unify multi-column QTreeView/QTableView selected rows into a single continuous highlight band with one leading accent bar via QStyleOptionViewItem::viewItemPosition
+- Polish Gwenview and compact Qt app controls: adaptive compact QComboBox arrow width and tighter embedded SE_LineEditContents padding (prevents clipping in editable zoom comboboxes), calmer checked toggle buttons (single 2px bottom accent bar without double full-perimeter neon border), shape-aware QTabBar and PE_FrameTabBarBase for North/South/West/East tabs, centered icon-only QToolButtons, and hover-only CE_Splitter grip cue
+- Add CE_ToolBoxTabShape/Label styling, elided SE_DockWidgetTitleBarText-aware CE_DockWidgetTitle, high-contrast vector standardIcon() glyphs for dark surfaces (fixing invisible black QCalendarWidget arrows), and fix 6 missing Obsidian palette/HighContrast border propagation calls
+
 * Mon Dec 28 2026 NoxForge Contributors <noxforge@users.noreply.github.com> - 22.1.0-1
 - Release v22.1.0 Visual Craft Polish, Dynamic 6-Accent Coherence, Stability & UX Refinements
 - Harden libnoxforge6.so (two-pass clipped CE_ProgressBarLabel contrast, solid PE_IndicatorRadioButton dot, Obsidian DefaultButton focus ring, elided CE_MenuItem labels, qint64 CC_ScrollBar thumb math, live AnimationDurationFactor reload, disabled-widget Enter guard, and Qt 6 HighContrast border strengthening)

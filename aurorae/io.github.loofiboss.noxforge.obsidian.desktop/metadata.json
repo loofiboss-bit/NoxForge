@@ -10,7 +10,7 @@
     "Id": "io.github.loofiboss.noxforge.obsidian.desktop",
     "License": "MIT",
     "Name": "NoxForge Obsidian",
-    "Version": "22.1.0",
+    "Version": "22.1.1",
     "Website": "https://github.com/loofiboss-bit/NoxForge"
   },
   "KPackageStructure": "KWin/Decoration"

@@ -19,9 +19,11 @@
 #include <QFileInfo>
 #include <QFrame>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QList>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPixmap>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStyleHints>
@@ -39,10 +41,13 @@
 #include <QStyleOptionSlider>
 #include <QStyleOptionSpinBox>
 #include <QStyleOptionTab>
+#include <QStyleOptionTabBarBase>
 #include <QStyleOptionTitleBar>
+#include <QStyleOptionToolBox>
 #include <QStyleOptionToolButton>
 #include <QStyleOptionViewItem>
 #include <QTabBar>
+#include <QTreeView>
 #include <QWidget>
 
 namespace NP = NoxForgePalette;
@@ -146,9 +151,16 @@ QPalette::ColorGroup effectiveColorGroup(const QStyleOption *option)
         ? QPalette::Active : QPalette::Inactive;
 }
 
-void paintSelectedSurface(QPainter *painter, const QRect &rect, Qt::LayoutDirection direction,
-                          bool focused = false, bool obsidian = false, const QColor &accent = NP::accent(),
-                          const QPalette *palette = nullptr, QPalette::ColorGroup cg = QPalette::Active)
+struct SelectedSurfaceColors {
+    QColor fill;
+    QColor stroke;
+    QColor rail;
+    bool lightSelectionFill = false;
+};
+
+SelectedSurfaceColors resolveSelectedSurfaceColors(
+    bool focused, bool obsidian, const QColor &accent,
+    const QPalette *palette, QPalette::ColorGroup cg)
 {
     // Respect external text painters (Kirigami ItemDelegate / QCommonStyle CE_ItemViewItem):
     // when QPalette::HighlightedText is dark ink (e.g. #0D1419 / #000000 from NoxForgeDark.colors
@@ -173,9 +185,7 @@ void paintSelectedSurface(QPainter *painter, const QRect &rect, Qt::LayoutDirect
                 }
             }
             const QColor stroke = focused ? NP::textPrimary(obsidian) : accent;
-            paintSurface(painter, rect, fill, stroke,
-                         focused ? NP::focusWidth : NP::borderWidth, true);
-            return;
+            return {fill, stroke, stroke, true};
         }
     }
 
@@ -183,17 +193,60 @@ void paintSelectedSurface(QPainter *painter, const QRect &rect, Qt::LayoutDirect
         ? NP::surface(obsidian) : activeSurfaceSelected(accent, obsidian);
     const QColor rail = cg == QPalette::Disabled
         ? NP::textDisabled(obsidian) : accent;
-    paintSurface(painter, rect, fill,
-                 focused ? rail : NP::borderStrong(),
+    const QColor stroke = focused ? rail : NP::borderStrong(obsidian);
+    return {fill, stroke, rail, false};
+}
+
+void paintSelectedSurface(QPainter *painter, const QRect &rect, Qt::LayoutDirection direction,
+                          bool focused = false, bool obsidian = false, const QColor &accent = NP::accent(),
+                          const QPalette *palette = nullptr, QPalette::ColorGroup cg = QPalette::Active)
+{
+    const auto colors = resolveSelectedSurfaceColors(focused, obsidian, accent, palette, cg);
+    paintSurface(painter, rect, colors.fill, colors.stroke,
                  focused ? NP::focusWidth : NP::borderWidth, true);
+    if (colors.lightSelectionFill) {
+        return;
+    }
     painter->save();
     painter->setPen(Qt::NoPen);
-    painter->setBrush(rail);
+    painter->setBrush(colors.rail);
     const int markerX = direction == Qt::RightToLeft
         ? rect.right() - NP::activeMarkerWidth + 1 : rect.left();
     painter->drawRect(markerX, rect.top() + NP::compactRadius,
                       NP::activeMarkerWidth, qMax(1, rect.height() - 2 * NP::compactRadius));
     painter->restore();
+}
+
+void paintSelectedRowBand(QPainter *painter, const QRect &rect, Qt::LayoutDirection direction,
+                          bool drawLeadingRail, bool focused, bool obsidian, const QColor &accent,
+                          const QPalette *palette, QPalette::ColorGroup cg)
+{
+    const auto colors = resolveSelectedSurfaceColors(focused, obsidian, accent, palette, cg);
+    painter->save();
+    painter->fillRect(rect, colors.fill);
+    if (focused) {
+        painter->fillRect(QRect(rect.left(), rect.top(), rect.width(), 1), colors.stroke);
+        painter->fillRect(QRect(rect.left(), rect.bottom(), rect.width(), 1), colors.stroke);
+    }
+    if (drawLeadingRail && !colors.lightSelectionFill && rect.height() >= 6) {
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(colors.rail);
+        const int markerX = direction == Qt::RightToLeft
+            ? rect.right() - NP::activeMarkerWidth + 1 : rect.left();
+        painter->drawRect(markerX, rect.top() + 2,
+                          NP::activeMarkerWidth, qMax(1, rect.height() - 4));
+    }
+    painter->restore();
+}
+
+void paintMenuBarSurface(QPainter *painter, const QRect &rect, bool obsidian, bool active,
+                         const QColor &borderColor, bool drawBottomBorder)
+{
+    const QColor fill = active ? NP::surfaceRaised(obsidian) : NP::surface(obsidian);
+    painter->fillRect(rect, fill);
+    if (drawBottomBorder && rect.height() >= 2) {
+        painter->fillRect(QRect(rect.left(), rect.bottom(), rect.width(), 1), borderColor);
+    }
 }
 
 void paintArrow(QPainter *painter, const QRect &rect, Qt::ArrowType arrow, const QColor &color)
@@ -613,7 +666,16 @@ int NoxForgeStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, c
     case PM_TabBarTabHSpace: return 20;
     case PM_TabBarTabVSpace: return 10;
     case PM_ToolBarIconSize: return 22;
+    case PM_ToolBarFrameWidth: return 0;
+    case PM_ToolBarItemMargin: return 2;
+    case PM_ToolBarItemSpacing: return 4;
+    case PM_ToolBarHandleExtent: return 10;
+    case PM_ToolBarSeparatorExtent: return 8;
     case PM_SmallIconSize: return 16;
+    case PM_MenuBarPanelWidth: return 0;
+    case PM_MenuBarVMargin: return 0;
+    case PM_MenuBarHMargin: return 4;
+    case PM_MenuBarItemSpacing: return 2;
     case PM_MenuPanelWidth: return 1;
     case PM_MenuHMargin: return 2;
     case PM_MenuVMargin: return 4;
@@ -661,9 +723,9 @@ QSize NoxForgeStyle::sizeFromContents(ContentsType type, const QStyleOption *opt
         size.setWidth(std::max({size.width(), contentsSize.width() + 20, 48}));
         break;
     case CT_ComboBox:
-        // SC_ComboBoxEditField reserves 8px leading inset + 30px arrow button (+ 16px edit contents).
+        // SC_ComboBoxEditField reserves 2..8px leading inset + 22..30px arrow button (+ embedded edit contents).
         size.setHeight(qMax(size.height(), NP::controlHeight));
-        size.setWidth(std::max({size.width(), contentsSize.width() + 54, 68}));
+        size.setWidth(std::max({size.width(), contentsSize.width() + 50, 68}));
         break;
     case CT_LineEdit:
         // SE_LineEditContents reserves 8px horizontal and 4px vertical insets on each side.
@@ -816,14 +878,16 @@ QRect NoxForgeStyle::subControlRect(ComplexControl control, const QStyleOptionCo
         }
     }
     if (control == CC_ComboBox) {
-        const int arrowWidth = 30;
+        const auto *combo = qstyleoption_cast<const QStyleOptionComboBox *>(option);
+        const int arrowWidth = (option->rect.width() <= 140) ? 22 : 30;
+        const int leadInset = (combo && combo->editable) ? 2 : 8;
         const QRect logicalArrow(option->rect.right() - arrowWidth + 1, option->rect.top(),
                                  arrowWidth, option->rect.height());
         if (subControl == SC_ComboBoxArrow)
             return visualRect(option->direction, option->rect, logicalArrow);
         if (subControl == SC_ComboBoxEditField)
             return visualRect(option->direction, option->rect,
-                              option->rect.adjusted(8, 1, -arrowWidth, -1));
+                              option->rect.adjusted(leadInset, 1, -arrowWidth, -1));
     }
     if (control == CC_SpinBox) {
         const int buttonWidth = 26;
@@ -939,10 +1003,17 @@ QRect NoxForgeStyle::subElementRect(SubElement element, const QStyleOption *opti
                                     const QWidget *widget) const
 {
     switch (element) {
-    case SE_LineEditContents:
+    case SE_LineEditContents: {
+        const auto *frame = qstyleoption_cast<const QStyleOptionFrame *>(option);
+        if (frame && frame->lineWidth == 0) {
+            return option->rect.adjusted(4, 2, -4, -2);
+        }
         return option->rect.adjusted(8, 4, -8, -4);
-    case SE_ComboBoxFocusRect:
-        return visualRect(option->direction, option->rect, option->rect.adjusted(8, 2, -30, -2));
+    }
+    case SE_ComboBoxFocusRect: {
+        const int arrowWidth = (option->rect.width() <= 140) ? 22 : 30;
+        return visualRect(option->direction, option->rect, option->rect.adjusted(6, 2, -arrowWidth, -2));
+    }
     case SE_SliderFocusRect:
         return option->rect.adjusted(1, 1, -1, -1);
     case SE_ComboBoxLayoutItem:
@@ -1018,6 +1089,91 @@ QRect NoxForgeStyle::subElementRect(SubElement element, const QStyleOption *opti
     }
 }
 
+QIcon NoxForgeStyle::standardIcon(StandardPixmap standardIcon, const QStyleOption *option,
+                                  const QWidget *widget) const
+{
+    const bool obsidian = isObsidianMode(option, widget);
+    const bool rtl = option ? (option->direction == Qt::RightToLeft)
+                            : (widget && widget->layoutDirection() == Qt::RightToLeft);
+
+    auto makeVectorIcon = [&](auto &&drawGlyph) -> QIcon {
+        QIcon icon;
+        const QColor normalColor = NP::textPrimary(obsidian);
+        const QColor disabledColor = NP::textDisabled(obsidian);
+        for (int scale : {1, 2}) {
+            const int px = 16 * scale;
+            auto renderState = [&](const QColor &color) -> QPixmap {
+                QPixmap pm(px, px);
+                pm.setDevicePixelRatio(static_cast<qreal>(scale));
+                pm.fill(Qt::transparent);
+                QPainter p(&pm);
+                p.setRenderHint(QPainter::Antialiasing, true);
+                drawGlyph(&p, QRect(0, 0, 16, 16), color);
+                p.end();
+                return pm;
+            };
+            icon.addPixmap(renderState(normalColor), QIcon::Normal, QIcon::Off);
+            icon.addPixmap(renderState(normalColor), QIcon::Active, QIcon::Off);
+            icon.addPixmap(renderState(disabledColor), QIcon::Disabled, QIcon::Off);
+        }
+        return icon;
+    };
+
+    switch (standardIcon) {
+    case SP_ArrowLeft:
+        return makeVectorIcon([](QPainter *p, const QRect &r, const QColor &c) {
+            paintArrow(p, r, Qt::LeftArrow, c);
+        });
+    case SP_ArrowRight:
+        return makeVectorIcon([](QPainter *p, const QRect &r, const QColor &c) {
+            paintArrow(p, r, Qt::RightArrow, c);
+        });
+    case SP_ArrowUp:
+        return makeVectorIcon([](QPainter *p, const QRect &r, const QColor &c) {
+            paintArrow(p, r, Qt::UpArrow, c);
+        });
+    case SP_ArrowDown:
+        return makeVectorIcon([](QPainter *p, const QRect &r, const QColor &c) {
+            paintArrow(p, r, Qt::DownArrow, c);
+        });
+    case SP_ArrowBack:
+        return makeVectorIcon([rtl](QPainter *p, const QRect &r, const QColor &c) {
+            paintArrow(p, r, rtl ? Qt::RightArrow : Qt::LeftArrow, c);
+        });
+    case SP_ArrowForward:
+        return makeVectorIcon([rtl](QPainter *p, const QRect &r, const QColor &c) {
+            paintArrow(p, r, rtl ? Qt::LeftArrow : Qt::RightArrow, c);
+        });
+    case SP_TitleBarCloseButton:
+    case SP_DockWidgetCloseButton:
+        return makeVectorIcon([](QPainter *p, const QRect &r, const QColor &c) {
+            paintCloseIndicator(p, r, c);
+        });
+    case SP_TitleBarNormalButton:
+        return makeVectorIcon([](QPainter *p, const QRect &r, const QColor &c) {
+            p->setPen(QPen(c, 1.4, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
+            p->setBrush(Qt::NoBrush);
+            const QRect front(r.left() + 3, r.top() + 5, 7, 7);
+            p->drawRect(front);
+            p->drawLine(r.left() + 6, r.top() + 3, r.left() + 12, r.top() + 3);
+            p->drawLine(r.left() + 12, r.top() + 3, r.left() + 12, r.top() + 9);
+        });
+    case SP_TitleBarMinButton:
+        return makeVectorIcon([](QPainter *p, const QRect &r, const QColor &c) {
+            p->setPen(QPen(c, 1.6, Qt::SolidLine, Qt::SquareCap));
+            p->drawLine(r.left() + 4, r.center().y() + 2, r.right() - 4, r.center().y() + 2);
+        });
+    case SP_TitleBarMaxButton:
+        return makeVectorIcon([](QPainter *p, const QRect &r, const QColor &c) {
+            p->setPen(QPen(c, 1.5, Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin));
+            p->setBrush(Qt::NoBrush);
+            p->drawRect(r.adjusted(4, 4, -4, -4));
+        });
+    default:
+        return QCommonStyle::standardIcon(standardIcon, option, widget);
+    }
+}
+
 void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *option,
                                   QPainter *painter, const QWidget *widget) const
 {
@@ -1052,22 +1208,24 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
         } else {
             fill = stateSurface(option, hover, press, obsidian);
         }
+        const QRect btnRect = (element == PE_PanelButtonTool && option->rect.height() >= 24)
+            ? option->rect.adjusted(0, 1, 0, -1) : option->rect;
         const QColor primaryFocusStroke = NP::textPrimary(obsidian);
         QColor stroke = focused
             ? (primary ? primaryFocusStroke : accent)
-            : (checked && enabled(option) ? accent : resolvedBorder(obsidian));
-        paintSurface(painter, option->rect, fill, stroke,
-                     focused ? NP::focusWidth : NP::borderWidth, focused || checked);
-        if (focused && primary && option->rect.width() >= 10 && option->rect.height() >= 10) {
-            paintSurface(painter, option->rect.adjusted(2, 2, -2, -2), Qt::transparent,
+            : (checked && enabled(option) ? resolvedBorder(obsidian, true) : resolvedBorder(obsidian));
+        paintSurface(painter, btnRect, fill, stroke,
+                     focused ? NP::focusWidth : NP::borderWidth, focused);
+        if (focused && primary && btnRect.width() >= 10 && btnRect.height() >= 10) {
+            paintSurface(painter, btnRect.adjusted(2, 2, -2, -2), Qt::transparent,
                          NP::background(obsidian), 1, true);
         }
-        if (checked && enabled(option) && !primary && option->rect.width() >= 14 && option->rect.height() >= 14) {
+        if (checked && enabled(option) && !primary && btnRect.width() >= 14 && btnRect.height() >= 14) {
             painter->save();
             painter->setPen(Qt::NoPen);
             painter->setBrush(accent);
-            painter->drawRect(option->rect.left() + 6, option->rect.bottom() - 2,
-                              qMax(2, option->rect.width() - 12), 2);
+            painter->drawRect(btnRect.left() + 6, btnRect.bottom() - 2,
+                              qMax(2, btnRect.width() - 12), 2);
             painter->restore();
         }
         return;
@@ -1106,6 +1264,39 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
     case PE_PanelTipLabel:
         paintSurface(painter, option->rect, NP::surfaceOverlay(obsidian), NP::edgeHighlight(obsidian));
         return;
+    case PE_FrameMenu:
+    case PE_FrameDefaultButton:
+        // PE_PanelMenu and PE_PanelButtonCommand already paint crisp rounded outlines;
+        // skipping QCommonStyle prevents square legacy bevel frames from bleeding around corners.
+        return;
+    case PE_PanelMenuBar: {
+        const bool active = widget ? widget->isActiveWindow() : option->state.testFlag(State_Active);
+        paintMenuBarSurface(painter, option->rect, obsidian, active, resolvedBorder(obsidian), true);
+        return;
+    }
+    case PE_PanelToolBar:
+        painter->fillRect(option->rect, NP::surface(obsidian));
+        painter->fillRect(QRect(option->rect.left(), option->rect.bottom(),
+                                option->rect.width(), 1), resolvedBorder(obsidian));
+        return;
+    case PE_PanelButtonBevel:
+        drawPrimitive(PE_PanelButtonCommand, option, painter, widget);
+        return;
+    case PE_FrameButtonBevel:
+    case PE_FrameButtonTool:
+        if (!option->state.testFlag(State_AutoRaise)
+            || option->state.testFlag(State_MouseOver)
+            || option->state.testFlag(State_Sunken)
+            || option->state.testFlag(State_On)) {
+            paintSurface(painter, option->rect, Qt::transparent, resolvedBorder(obsidian), NP::borderWidth, false);
+        }
+        return;
+    case PE_FrameGroupBox:
+        paintSurface(painter, option->rect, NP::surface(obsidian), resolvedBorder(obsidian));
+        return;
+    case PE_FrameWindow:
+        paintSurface(painter, option->rect, Qt::transparent, resolvedBorder(obsidian), NP::borderWidth, false);
+        return;
     case PE_Frame:
         if (qobject_cast<const QAbstractItemView *>(widget)) {
             painter->fillRect(option->rect, NP::background(obsidian));
@@ -1117,19 +1308,47 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
             paintSurface(painter, option->rect, NP::surface(obsidian), resolvedBorder(obsidian));
         }
         return;
-    case PE_PanelItemViewItem:
+    case PE_PanelItemViewItem: {
+        const auto *viewOpt = qstyleoption_cast<const QStyleOptionViewItem *>(option);
+        const auto pos = viewOpt ? viewOpt->viewItemPosition : QStyleOptionViewItem::Invalid;
+        const bool multiColumn = (pos == QStyleOptionViewItem::Beginning
+            || pos == QStyleOptionViewItem::Middle
+            || pos == QStyleOptionViewItem::End);
         if (option->state.testFlag(State_Selected)) {
-            paintSelectedSurface(painter, option->rect.adjusted(1, 1, -1, -1),
-                                 option->direction, option->state.testFlag(State_HasFocus),
-                                 obsidian, accent, &option->palette, effectiveColorGroup(option));
+            if (multiColumn) {
+                const bool rtl = option->direction == Qt::RightToLeft;
+                const bool inTreeWithGutter = qobject_cast<const QTreeView *>(widget) != nullptr
+                    && (rtl ? (option->rect.right() < widget->width() - 3) : (option->rect.left() > 2));
+                const bool drawRail = (pos == QStyleOptionViewItem::Beginning) && !inTreeWithGutter;
+                paintSelectedRowBand(painter, option->rect, option->direction, drawRail,
+                                     option->state.testFlag(State_HasFocus), obsidian, accent,
+                                     &option->palette, effectiveColorGroup(option));
+            } else {
+                paintSelectedSurface(painter, option->rect.adjusted(1, 1, -1, -1),
+                                     option->direction, option->state.testFlag(State_HasFocus),
+                                     obsidian, accent, &option->palette, effectiveColorGroup(option));
+            }
         } else if (option->state.testFlag(State_HasFocus)) {
-            paintSurface(painter, option->rect.adjusted(1, 1, -1, -1),
-                         option->state.testFlag(State_MouseOver) ? NP::surfaceHover(obsidian) : NP::background(obsidian),
-                         accent, NP::focusWidth, true);
+            if (multiColumn) {
+                if (option->state.testFlag(State_MouseOver)) {
+                    painter->fillRect(option->rect, NP::surfaceHover(obsidian));
+                }
+                painter->fillRect(QRect(option->rect.left(), option->rect.top(), option->rect.width(), 1), accent);
+                painter->fillRect(QRect(option->rect.left(), option->rect.bottom(), option->rect.width(), 1), accent);
+            } else {
+                paintSurface(painter, option->rect.adjusted(1, 1, -1, -1),
+                             option->state.testFlag(State_MouseOver) ? NP::surfaceHover(obsidian) : NP::background(obsidian),
+                             accent, NP::focusWidth, true);
+            }
         } else if (option->state.testFlag(State_MouseOver)) {
-            paintSurface(painter, option->rect.adjusted(1, 1, -1, -1), NP::surfaceHover(obsidian), resolvedBorder(obsidian));
+            if (multiColumn) {
+                painter->fillRect(option->rect, NP::surfaceHover(obsidian));
+            } else {
+                paintSurface(painter, option->rect.adjusted(1, 1, -1, -1), NP::surfaceHover(obsidian), resolvedBorder(obsidian));
+            }
         }
         return;
+    }
     case PE_FrameFocusRect:
         // Owning controls paint their focus once; a second frame creates a neon halo.
         return;
@@ -1243,7 +1462,10 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
         return;
     case PE_PanelItemViewRow: {
         if (option->state.testFlag(State_Selected)) {
-            paintSelectedSurface(painter, option->rect, option->direction,
+            const bool rtl = option->direction == Qt::RightToLeft;
+            const bool atLeadingEdge = !widget
+                || (rtl ? (option->rect.right() >= widget->width() - 3) : (option->rect.left() <= 2));
+            paintSelectedRowBand(painter, option->rect, option->direction, atLeadingEdge,
                                  option->state.testFlag(State_HasFocus), obsidian, accent,
                                  &option->palette, effectiveColorGroup(option));
         } else if (option->state.testFlag(State_MouseOver)) {
@@ -1307,11 +1529,25 @@ void NoxForgeStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
         }
         return;
     }
-    case PE_FrameTabBarBase:
-        painter->fillRect(QRect(option->rect.left(), option->rect.bottom(),
-                                option->rect.width(), 1),
-                          NP::border(obsidian));
+    case PE_FrameTabBarBase: {
+        const auto *base = qstyleoption_cast<const QStyleOptionTabBarBase *>(option);
+        const QTabBar::Shape shape = base ? base->shape : QTabBar::RoundedNorth;
+        const QColor line = resolvedBorder(obsidian);
+        if (shape == QTabBar::RoundedSouth || shape == QTabBar::TriangularSouth) {
+            painter->fillRect(QRect(option->rect.left(), option->rect.top(),
+                                    option->rect.width(), 1), line);
+        } else if (shape == QTabBar::RoundedWest || shape == QTabBar::TriangularWest) {
+            painter->fillRect(QRect(option->rect.right(), option->rect.top(),
+                                    1, option->rect.height()), line);
+        } else if (shape == QTabBar::RoundedEast || shape == QTabBar::TriangularEast) {
+            painter->fillRect(QRect(option->rect.left(), option->rect.top(),
+                                    1, option->rect.height()), line);
+        } else {
+            painter->fillRect(QRect(option->rect.left(), option->rect.bottom(),
+                                    option->rect.width(), 1), line);
+        }
         return;
+    }
     case PE_IndicatorProgressChunk:
         paintSurface(painter, option->rect, NP::cyan(), NP::cyan());
         return;
@@ -1396,7 +1632,7 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
         if (!dock) break;
         painter->fillRect(option->rect, NP::surfaceSunken(obsidian));
         painter->fillRect(QRect(option->rect.left(), option->rect.bottom(),
-                                option->rect.width(), 1), NP::border(obsidian));
+                                option->rect.width(), 1), resolvedBorder(obsidian));
         if (enabled(option)) {
             const int railX = option->direction == Qt::RightToLeft
                 ? option->rect.right() - NP::activeMarkerWidth + 1 : option->rect.left();
@@ -1404,11 +1640,20 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
                                     NP::activeMarkerWidth, qMax(1, option->rect.height() - 6)),
                               accent);
         }
-        painter->save();
-        painter->setPen(enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
-        const QRect textRect = option->rect.adjusted(10, 0, -10, 0);
-        painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeading, dock->title);
-        painter->restore();
+        QRect textRect = subElementRect(SE_DockWidgetTitleBarText, option, widget);
+        if (!textRect.isValid() || textRect.isEmpty()) {
+            textRect = option->rect;
+        }
+        textRect = option->direction == Qt::RightToLeft
+            ? textRect.adjusted(4, 0, -10, 0)
+            : textRect.adjusted(10, 0, -4, 0);
+        if (textRect.width() > 0) {
+            painter->save();
+            painter->setPen(enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
+            const QString elided = option->fontMetrics.elidedText(dock->title, Qt::ElideRight, textRect.width());
+            painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeading, elided);
+            painter->restore();
+        }
         return;
     }
     case CE_RubberBand: {
@@ -1424,18 +1669,18 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
         const int shape = frame->frameShape;
         if (shape == QFrame::HLine) {
             painter->fillRect(QRect(option->rect.left(), option->rect.center().y(),
-                                    option->rect.width(), 1), NP::border(obsidian));
+                                    option->rect.width(), 1), resolvedBorder(obsidian));
             return;
         }
         if (shape == QFrame::VLine) {
             painter->fillRect(QRect(option->rect.center().x(), option->rect.top(),
-                                    1, option->rect.height()), NP::border(obsidian));
+                                    1, option->rect.height()), resolvedBorder(obsidian));
             return;
         }
         if (shape == QFrame::NoFrame) {
             return;
         }
-        paintSurface(painter, option->rect, Qt::transparent, NP::border(obsidian), NP::borderWidth, false);
+        paintSurface(painter, option->rect, Qt::transparent, resolvedBorder(obsidian), NP::borderWidth, false);
         return;
     }
     case CE_SizeGrip: {
@@ -1458,23 +1703,52 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
     case CE_MenuBarItem: {
         const auto *item = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
         if (!item) break;
+        const bool active = widget ? widget->isActiveWindow() : option->state.testFlag(State_Active);
+        const bool onBottomRow = !widget || (option->rect.bottom() >= widget->height() - 1);
+        paintMenuBarSurface(painter, option->rect, obsidian, active, resolvedBorder(obsidian), onBottomRow);
         if (enabled(option) && (option->state.testFlag(State_Selected) || option->state.testFlag(State_Sunken))) {
-            paintSurface(painter, option->rect.adjusted(2, 2, -2, -2),
+            const QRect pill = option->rect.adjusted(2, 2, -2, onBottomRow ? -3 : -2);
+            paintSurface(painter, pill,
                          option->state.testFlag(State_Sunken) ? activeSurfaceSelected(accent, obsidian) : NP::surfaceHover(obsidian),
-                         option->state.testFlag(State_Sunken) ? accent : NP::border(obsidian));
+                         option->state.testFlag(State_Sunken) ? accent : resolvedBorder(obsidian));
         }
         painter->save();
         painter->setFont(item->font);
-        painter->setPen(enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
+        const QColor textColor = !enabled(option)
+            ? NP::textDisabled(obsidian)
+            : (active || option->state.testFlag(State_Selected) || option->state.testFlag(State_Sunken)
+                ? NP::textPrimary(obsidian) : NP::textSecondary(obsidian));
+        painter->setPen(textColor);
         const auto mnemonic = styleHint(SH_UnderlineShortcut, option, widget)
             ? Qt::TextShowMnemonic : Qt::TextHideMnemonic;
-        painter->drawText(option->rect.adjusted(8, 0, -8, 0), Qt::AlignCenter | mnemonic, item->text);
+        painter->drawText(option->rect.adjusted(8, 0, -8, onBottomRow ? -1 : 0), Qt::AlignCenter | mnemonic, item->text);
         painter->restore();
         return;
     }
-    case CE_MenuBarEmptyArea:
-        painter->fillRect(option->rect, NP::surface(obsidian));
+    case CE_MenuBarEmptyArea: {
+        const bool active = widget ? widget->isActiveWindow() : option->state.testFlag(State_Active);
+        paintMenuBarSurface(painter, option->rect, obsidian, active, resolvedBorder(obsidian), true);
         return;
+    }
+    case CE_MenuEmptyArea:
+        painter->fillRect(option->rect, NP::surfaceOverlay(obsidian));
+        return;
+    case CE_MenuHMargin:
+    case CE_MenuVMargin:
+        return;
+    case CE_MenuTearoff:
+        painter->fillRect(option->rect, NP::surfaceOverlay(obsidian));
+        painter->fillRect(QRect(option->rect.left() + 8, option->rect.center().y(),
+                                qMax(1, option->rect.width() - 16), 1), resolvedBorder(obsidian, true));
+        return;
+    case CE_MenuScroller: {
+        painter->fillRect(option->rect, option->state.testFlag(State_MouseOver)
+                              ? NP::surfaceHover(obsidian) : NP::surfaceOverlay(obsidian));
+        const Qt::ArrowType arrow = option->state.testFlag(State_DownArrow) ? Qt::DownArrow : Qt::UpArrow;
+        paintArrow(painter, option->rect, arrow,
+                   enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian));
+        return;
+    }
     case CE_MenuItem: {
         const auto *item = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
         if (!item) break;
@@ -1669,6 +1943,10 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
     }
     case CE_TabBarTabShape:
     {
+        const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option);
+        const QTabBar::Shape shape = tab ? tab->shape : QTabBar::RoundedNorth;
+        const bool selected = option->state.testFlag(State_Selected);
+        const bool focused = option->state.testFlag(State_HasFocus);
         const bool hoverTarget = option->state.testFlag(State_MouseOver);
         qreal hover = hoverTarget ? 1.0 : 0.0;
         if (const auto *tabBar = qobject_cast<const QTabBar *>(widget)) {
@@ -1677,15 +1955,38 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
                 hover = m_motion.tabHoverValue(widget, idx, hoverTarget);
             }
         }
-        if (option->state.testFlag(State_Selected)) {
-            paintSelectedSurface(painter, option->rect.adjusted(1, 1, -1, -1),
-                                 option->direction, option->state.testFlag(State_HasFocus), obsidian, accent);
+        const QRect tabRect = option->rect.adjusted(1, 1, -1, -1);
+        if (selected) {
+            const QColor fill = enabled(option)
+                ? activeSurfaceSelected(accent, obsidian) : NP::surface(obsidian);
+            const QColor stroke = focused ? accent : resolvedBorder(obsidian, true);
+            paintSurface(painter, tabRect, fill, stroke,
+                         focused ? NP::focusWidth : NP::borderWidth, focused);
+            if (enabled(option) && tabRect.width() >= 14 && tabRect.height() >= 14) {
+                painter->save();
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(accent);
+                if (shape == QTabBar::RoundedSouth || shape == QTabBar::TriangularSouth) {
+                    painter->drawRect(tabRect.left() + 6, tabRect.top() + 1,
+                                      qMax(2, tabRect.width() - 12), 2);
+                } else if (shape == QTabBar::RoundedWest || shape == QTabBar::TriangularWest) {
+                    painter->drawRect(tabRect.right() - 2, tabRect.top() + 4,
+                                      2, qMax(2, tabRect.height() - 8));
+                } else if (shape == QTabBar::RoundedEast || shape == QTabBar::TriangularEast) {
+                    painter->drawRect(tabRect.left() + 1, tabRect.top() + 4,
+                                      2, qMax(2, tabRect.height() - 8));
+                } else {
+                    painter->drawRect(tabRect.left() + 6, tabRect.bottom() - 2,
+                                      qMax(2, tabRect.width() - 12), 2);
+                }
+                painter->restore();
+            }
         } else {
-            paintSurface(painter, option->rect.adjusted(1, 1, -1, -1),
-                         mixedColor(NP::surfaceRaised(obsidian), NP::surfaceHover(obsidian), hover),
-                         option->state.testFlag(State_HasFocus) ? accent : NP::border(obsidian),
-                         option->state.testFlag(State_HasFocus) ? NP::focusWidth : NP::borderWidth,
-                         option->state.testFlag(State_HasFocus));
+            paintSurface(painter, tabRect,
+                         mixedColor(NP::surface(obsidian), NP::surfaceHover(obsidian), hover),
+                         focused ? accent : resolvedBorder(obsidian),
+                         focused ? NP::focusWidth : NP::borderWidth,
+                         focused);
         }
         return;
     }
@@ -1694,28 +1995,81 @@ void NoxForgeStyle::drawControl(ControlElement element, const QStyleOption *opti
                           option->state.testFlag(State_MouseOver)
                               ? NP::surfaceHover(obsidian) : NP::surface(obsidian));
         painter->fillRect(QRect(option->rect.left(), option->rect.bottom(),
-                                option->rect.width(), 1), NP::border());
+                                option->rect.width(), 1), resolvedBorder(obsidian));
         painter->fillRect(QRect(option->direction == Qt::RightToLeft
                                     ? option->rect.left() : option->rect.right(),
-                                option->rect.top(), 1, option->rect.height()), NP::border());
+                                option->rect.top(), 1, option->rect.height()), resolvedBorder(obsidian));
         return;
     case CE_ToolBar:
         painter->fillRect(option->rect, NP::surface(obsidian));
-        painter->fillRect(QRect(option->rect.left(), option->rect.bottom(), option->rect.width(), 1), NP::border());
+        painter->fillRect(QRect(option->rect.left(), option->rect.bottom(), option->rect.width(), 1), resolvedBorder(obsidian));
         return;
+    case CE_ToolBoxTabShape: {
+        const bool selected = option->state.testFlag(State_Selected);
+        const bool hovered = option->state.testFlag(State_MouseOver);
+        const QColor fill = selected
+            ? activeSurfaceSelected(accent, obsidian)
+            : (hovered ? NP::surfaceHover(obsidian) : NP::surfaceRaised(obsidian));
+        paintSurface(painter, option->rect.adjusted(0, 1, 0, -1), fill,
+                     selected ? resolvedBorder(obsidian, true) : resolvedBorder(obsidian),
+                     NP::borderWidth, false);
+        if (selected && enabled(option)) {
+            painter->save();
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(accent);
+            const int railX = option->direction == Qt::RightToLeft
+                ? option->rect.right() - NP::activeMarkerWidth + 1 : option->rect.left();
+            painter->drawRect(railX, option->rect.top() + 3,
+                              NP::activeMarkerWidth, qMax(1, option->rect.height() - 6));
+            painter->restore();
+        }
+        return;
+    }
+    case CE_ToolBoxTabLabel: {
+        const auto *tb = qstyleoption_cast<const QStyleOptionToolBox *>(option);
+        if (!tb) break;
+        painter->save();
+        QFont f = painter->font();
+        f.setBold(option->state.testFlag(State_Selected));
+        painter->setFont(f);
+        painter->setPen(!enabled(option)
+                            ? NP::textDisabled(obsidian)
+                            : (option->state.testFlag(State_Selected)
+                                ? NP::textPrimary(obsidian) : NP::textSecondary(obsidian)));
+        QRect textRect = option->rect.adjusted(10, 0, -10, 0);
+        if (!tb->icon.isNull()) {
+            const int iconSize = pixelMetric(PM_SmallIconSize, option, widget);
+            const QRect iconRect = visualRect(
+                option->direction, textRect,
+                QRect(textRect.left(), textRect.center().y() - iconSize / 2, iconSize, iconSize));
+            tb->icon.paint(painter, iconRect, Qt::AlignCenter,
+                           enabled(option) ? QIcon::Normal : QIcon::Disabled);
+            textRect = option->direction == Qt::RightToLeft
+                ? textRect.adjusted(0, 0, -(iconSize + 6), 0)
+                : textRect.adjusted(iconSize + 6, 0, 0, 0);
+        }
+        const auto mnemonic = styleHint(SH_UnderlineShortcut, option, widget)
+            ? Qt::TextShowMnemonic : Qt::TextHideMnemonic;
+        painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeading | mnemonic, tb->text);
+        painter->restore();
+        return;
+    }
     case CE_Splitter: {
         const bool horizontalLayout = option->state.testFlag(State_Horizontal);
         const bool hovered = option->state.testFlag(State_MouseOver);
         const QPoint center = option->rect.center();
         painter->fillRect(option->rect, NP::surface(obsidian));
-        const QColor lineColor = hovered ? NP::edgeHighlight(obsidian) : NP::border(obsidian);
-        const QColor gripColor = hovered ? NP::edgeHighlight(obsidian) : NP::borderStrong(obsidian);
+        const QColor lineColor = hovered ? NP::edgeHighlight(obsidian) : resolvedBorder(obsidian);
         if (horizontalLayout) {
             painter->fillRect(QRect(center.x(), option->rect.top(), 1, option->rect.height()), lineColor);
-            painter->fillRect(QRect(center.x(), center.y() - 8, 1, 17), gripColor);
+            if (hovered) {
+                painter->fillRect(QRect(center.x(), center.y() - 8, 1, 17), NP::textSecondary(obsidian));
+            }
         } else {
             painter->fillRect(QRect(option->rect.left(), center.y(), option->rect.width(), 1), lineColor);
-            painter->fillRect(QRect(center.x() - 8, center.y(), 17, 1), gripColor);
+            if (hovered) {
+                painter->fillRect(QRect(center.x() - 8, center.y(), 17, 1), NP::textSecondary(obsidian));
+            }
         }
         return;
     }
@@ -1808,13 +2162,19 @@ void NoxForgeStyle::drawComplexControl(ComplexControl control, const QStyleOptio
         const auto *group = qstyleoption_cast<const QStyleOptionGroupBox *>(option);
         if (!group) break;
         const QRect frame = subControlRect(CC_GroupBox, option, SC_GroupBoxFrame, widget);
-        paintSurface(painter, frame.adjusted(0, 6, 0, 0), NP::surface(obsidian), NP::border());
-        const QRect label = subControlRect(CC_GroupBox, option, SC_GroupBoxLabel, widget);
-        painter->fillRect(label.adjusted(-6, 0, 6, 0), NP::surface(obsidian));
-        painter->save();
-        painter->setPen(enabled(option) ? NP::textSecondary() : NP::textDisabled());
-        painter->drawText(label, group->textAlignment | Qt::AlignVCenter | Qt::TextShowMnemonic, group->text);
-        painter->restore();
+        const bool hasHeader = !group->text.isEmpty() || group->subControls.testFlag(SC_GroupBoxCheckBox);
+        paintSurface(painter, frame.adjusted(0, hasHeader ? 6 : 0, 0, 0),
+                     NP::surface(obsidian), resolvedBorder(obsidian));
+        if (!group->text.isEmpty()) {
+            const QRect label = subControlRect(CC_GroupBox, option, SC_GroupBoxLabel, widget);
+            painter->fillRect(label.adjusted(-6, 0, 6, 0), NP::surface(obsidian));
+            painter->save();
+            painter->setPen(enabled(option) ? NP::textSecondary(obsidian) : NP::textDisabled(obsidian));
+            const auto mnemonic = styleHint(SH_UnderlineShortcut, option, widget)
+                ? Qt::TextShowMnemonic : Qt::TextHideMnemonic;
+            painter->drawText(label, group->textAlignment | Qt::AlignVCenter | mnemonic, group->text);
+            painter->restore();
+        }
         if (group->subControls.testFlag(SC_GroupBoxCheckBox)) {
             QStyleOption check = *option;
             check.rect = subControlRect(CC_GroupBox, option, SC_GroupBoxCheckBox, widget);
@@ -2076,6 +2436,10 @@ void NoxForgeStyle::drawComplexControl(ComplexControl control, const QStyleOptio
         drawPrimitive(PE_PanelButtonTool, option, painter, widget);
         QStyleOptionToolButton label = *tool;
         label.rect = subControlRect(CC_ToolButton, option, SC_ToolButton, widget);
+        if (label.text.isEmpty() && !label.icon.isNull()
+            && label.toolButtonStyle == Qt::ToolButtonTextBesideIcon) {
+            label.toolButtonStyle = Qt::ToolButtonIconOnly;
+        }
         const QColor textColor = enabled(option) ? NP::textPrimary(obsidian) : NP::textDisabled(obsidian);
         label.palette.setColor(QPalette::ButtonText, textColor);
         label.palette.setColor(QPalette::WindowText, textColor);

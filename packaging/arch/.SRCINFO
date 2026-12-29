@@ -1,6 +1,6 @@
 pkgbase = noxforge
 	pkgdesc = Native KDE Plasma 6.8 theme suite, KDecoration3 engine, Union CSS, and Qt 6 style
-	pkgver = 22.1.0
+	pkgver = 22.1.1
 	pkgrel = 1
 	url = https://github.com/loofiboss-bit/NoxForge
 	arch = x86_64
@@ -22,7 +22,7 @@ pkgbase = noxforge
 	optdepends = sddm: qualified NoxForge custom login-screen compatibility
 	optdepends = plasma-union: KDE Plasma 6.8 Union CSS/QQuick style engine integration
 	optdepends = python-pyside6: Control Center & Opacity GUI
-	source = https://github.com/loofiboss-bit/NoxForge/releases/download/v22.1.0/noxforge-22.1.0-source.tar.xz
-	sha256sums = de91cb0cedbe5dce30fae845a5fa8e0e7fb3aff2a074e5c69c9aec20cb00cfd1
+	source = https://github.com/loofiboss-bit/NoxForge/releases/download/v22.1.1/noxforge-22.1.1-source.tar.xz
+	sha256sums = 3839e6e48da0d7d2166a0695b6d1859d29197fc6de8d69ec5a2a3008dd583d88
 
 pkgname = noxforge

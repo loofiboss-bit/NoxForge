@@ -3,15 +3,15 @@
   "releaseState": "release-candidate",
   "releaseReady": false,
   "candidate": {
-    "version": "22.1.0",
-    "sourceRef": "feat/v22.1-craft-stability-ux",
+    "version": "22.1.1",
+    "sourceRef": "fix/v22.1.1-qt6-style-polish",
     "sourceCommit": null,
-    "baselineCommit": "0575a9306cce6646d858666b88bcde7e5c9bb517",
+    "baselineCommit": "38e095cee548107a093692185e4680767d162930",
     "worktreeDirty": true,
-    "package": "noxforge-22.1.0-1.fc44.x86_64.rpm",
+    "package": "noxforge-22.1.1-1.fc44.x86_64.rpm",
     "artifacts": [],
     "runtimeSourceHashes": "runtime-source-hashes.json",
-    "baseCommit": "0575a9306cce6646d858666b88bcde7e5c9bb517"
+    "baseCommit": "38e095cee548107a093692185e4680767d162930"
   },
   "automatedCases": [
     {
@@ -39,7 +39,7 @@
     {
       "id": "rpm-package-validation",
       "status": "passed",
-      "builtPackage": "noxforge-22.1.0-1.fc44.x86_64.rpm",
+      "builtPackage": "noxforge-22.1.1-1.fc44.x86_64.rpm",
       "evidence": "scripts/release-check.py (rpmbuild -bb -bs + rpmlint + RPM file-list contract)"
     },
     {
@@ -50,8 +50,8 @@
     {
       "id": "final-release-gate",
       "status": "passed",
-      "evidence": "QT_QPA_PLATFORM=offscreen python3 scripts/release-check.py --baseline-source /tmp/noxforge-v22.0.0-baseline",
-      "scope": "Full uninterrupted local 22.1.0 candidate gate against the verified v22.0.0 baseline."
+      "evidence": "QT_QPA_PLATFORM=offscreen python3 scripts/release-check.py --baseline-source /tmp/noxforge-v22.1.0-baseline",
+      "scope": "Full uninterrupted local 22.1.1 candidate gate against the verified v22.1.0 baseline."
     },
     {
       "id": "source-archive-reproducibility",
@@ -61,7 +61,7 @@
     {
       "id": "store-portable-packages",
       "status": "passed",
-      "evidence": "scripts/validate_store_packages.py, scripts/check_store_kpackages.py, tests/test_portable_lifecycle.py, and scripts/check_v10_migration.py (v22.0.0 -> v22.1.0)"
+      "evidence": "scripts/validate_store_packages.py, scripts/check_store_kpackages.py, tests/test_portable_lifecycle.py, and scripts/check_v10_migration.py (v22.1.0 -> v22.1.1)"
     },
     {
       "id": "qml-and-dry-run-boundary",

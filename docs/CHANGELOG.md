@@ -1,5 +1,20 @@
 # Changelog
 
+## 22.1.1 — Native Qt 6 Style Visual Craft Polish (`libnoxforge6.so`)
+
+- **Flat Modern `QMenuBar` & Zero Legacy `QCommonStyle` Bevels**:
+  - Implemented `PE_PanelMenuBar`, `PM_MenuBarPanelWidth = 0`, `PM_MenuBarVMargin = 0`, `PM_MenuBarHMargin = 4`, `PM_MenuBarItemSpacing = 2`, and unified header-matched `CE_MenuBarEmptyArea` / `CE_MenuBarItem` painting with a crisp `1 px` bottom divider — eliminating Qt's legacy 2 px 3D bevel box under window titlebars in KWalletManager, Kate, Konsole, and Qt apps.
+  - Eliminated legacy square `QCommonStyle` fallback frames on `PE_FrameDefaultButton` and `PE_FrameMenu`; added `CE_MenuEmptyArea`/`Scroller`/`Tearoff`, `PE_PanelToolBar` (`PM_ToolBarFrameWidth = 0`), `PE_FrameGroupBox`, `PE_FrameWindow`, and `PE_PanelButtonBevel`/`FrameButton*`.
+- **Gwenview, Multi-Column Views & Compact Qt 6 Control Craft**:
+  - Unified multi-column `QTreeView`/`QTableView` selected rows into a single seamless highlight band with one leading accent rail via `QStyleOptionViewItem::viewItemPosition`.
+  - Added adaptive compact `QComboBox` arrow width (`22 px` for `<= 140 px`, preserving `30 px` on wide combos) and tighter embedded frameless `SE_LineEditContents` insets (`4, 2, -4, -2`), eliminating clipped text in editable zoom comboboxes (`Anpassa`).
+  - Refined checked toggle buttons (`Visa`, `Anpassa`) to a calm `borderStrong` frame, subtle `surfaceSelected` fill, `1 px` toolbar vertical inset, and a single crisp `2 px` bottom accent bar (reserving full-perimeter neon outlines for keyboard focus).
+  - Made `QTabBar` (`CE_TabBarTabShape`) and `PE_FrameTabBarBase` shape-aware across North/South/West/East orientations (eliminating bottom double lines on South tab bars and aligning the `2 px` accent bar to the pane-facing edge).
+  - Centered empty-text icon `QToolButton`s and restricted `CE_Splitter` center grip ticks to hover state.
+- **High-Contrast Vector Icons, `QToolBox`, `QDockWidget` & Obsidian Parity**:
+  - Added `NoxForgeStyle::standardIcon()` vector glyphs for arrows and dock/titlebar buttons (fixing dark `QCalendarWidget` navigation arrows).
+  - Implemented flat NoxForge `CE_ToolBoxTabShape` / `CE_ToolBoxTabLabel`, fixed `CE_DockWidgetTitle` to elide within `SE_DockWidgetTitleBarText` without button overlap, fixed 6 missing `(obsidian)` / `resolvedBorder(obsidian)` calls, and added 11 new `noxforge_style_probe` visual regression checks (`88–98`).
+
 ## 22.1.0 — Visual Craft Polish, Dynamic 6-Accent Coherence, Stability & UX Refinements
 
 - **Native C++20 Qt 6 Style, KDecoration3 & Panel-Plasmoid Craft (`src/style/`, `src/decoration/`, `src/applet/`)**:
