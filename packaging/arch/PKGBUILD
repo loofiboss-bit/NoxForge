@@ -13,7 +13,7 @@ optdepends=(
   'python-pyside6: Control Center & Opacity GUI'
 )
 source=('https://github.com/loofiboss-bit/NoxForge/releases/download/v22.1.1/noxforge-22.1.1-source.tar.xz')
-sha256sums=('7d2dde4cc4d442dd334bd061c1ba58e38af95ed18b9ea235eaa2b214fc15016c')
+sha256sums=('3839e6e48da0d7d2166a0695b6d1859d29197fc6de8d69ec5a2a3008dd583d88')
 
 build() {
   cmake -S "NoxForge-${pkgver}" -B build -G Ninja \

@@ -351,20 +351,22 @@ class TestV221Contracts(unittest.TestCase):
         shutil.copytree(sys_plasma_obs, user_plasma_obs)
         shutil.copytree(sys_aur, user_aur)
 
+        current_ver = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+
         # Downgrade metadata in user-local copies to 22.0.0 to simulate post-upgrade shadowing
         for ud in (user_plasma, user_plasma_obs, user_aur):
             mj = ud / "metadata.json"
-            mj.write_text(mj.read_text(encoding="utf-8").replace("22.1.0", "22.0.0"), encoding="utf-8")
+            mj.write_text(mj.read_text(encoding="utf-8").replace(current_ver, "22.0.0"), encoding="utf-8")
             md = ud / "metadata.desktop"
             if md.is_file():
-                md.write_text(md.read_text(encoding="utf-8").replace("22.1.0", "22.0.0"), encoding="utf-8")
+                md.write_text(md.read_text(encoding="utf-8").replace(current_ver, "22.0.0"), encoding="utf-8")
 
         # Graphite plasma has factory default opacity -> should be pruned cleanly
         (user_plasma / ".noxforge-customization.json").write_text(
             json.dumps({"tool": "noxforge-opacity", "version": "22.0.0", "recipe": {"panel": 0.94, "dialog": 0.94, "widget": 0.92, "tooltip": 0.96}}),
             encoding="utf-8",
         )
-        # Obsidian plasma has custom frost 78% opacity -> must be refreshed to 22.1.0 & keep 78% opacity!
+        # Obsidian plasma has custom frost 78% opacity -> must be refreshed to current_ver & keep 78% opacity!
         (user_plasma_obs / ".noxforge-customization.json").write_text(
             json.dumps({"tool": "noxforge-opacity", "version": "22.0.0", "recipe": {"panel": 0.78, "dialog": 0.78, "widget": 0.76, "tooltip": 0.88}}),
             encoding="utf-8",
@@ -377,17 +379,17 @@ class TestV221Contracts(unittest.TestCase):
             "components": {
                 "plasma-style": {
                     "duplicateStatus": "conflict",
-                    "copyVersions": ["22.0.0", "22.1.0"],
+                    "copyVersions": ["22.0.0", current_ver],
                     "effectivePath": "$XDG_DATA_HOME/plasma/desktoptheme/io.github.loofiboss.noxforge.desktop/metadata.json",
                 },
                 "plasma-style-obsidian": {
                     "duplicateStatus": "conflict",
-                    "copyVersions": ["22.0.0", "22.1.0"],
+                    "copyVersions": ["22.0.0", current_ver],
                     "effectivePath": "$XDG_DATA_HOME/plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop/metadata.json",
                 },
                 "aurorae": {
                     "duplicateStatus": "conflict",
-                    "copyVersions": ["22.0.0", "22.1.0"],
+                    "copyVersions": ["22.0.0", current_ver],
                     "effectivePath": "$XDG_DATA_HOME/aurorae/themes/io.github.loofiboss.noxforge.desktop/metadata.desktop",
                 },
             }
@@ -395,7 +397,7 @@ class TestV221Contracts(unittest.TestCase):
         rems = doctor_checks.build_remediations(fake_report)
         self.assertTrue(any(r["id"] == "stale-user-overrides" and r["safeAutoFix"] for r in rems))
 
-        # Verify noxforge-opacity refresh_stale_user_copy upgrades 22.0.0 -> 22.1.0
+        # Verify noxforge-opacity refresh_stale_user_copy upgrades 22.0.0 -> current_ver
         self.assertTrue(noxforge_opacity.refresh_stale_user_copy(user_plasma, sys_plasma, dry_run=True))
 
         # Execute refresh_stale_user_overrides
@@ -410,8 +412,8 @@ class TestV221Contracts(unittest.TestCase):
         self.assertIn("plasma/desktoptheme/io.github.loofiboss.noxforge.obsidian.desktop", res["refreshed"])
         self.assertFalse(user_plasma.exists())
         self.assertFalse(user_aur.exists())
-        # Obsidian override was upgraded to 22.1.0 AND retained custom 78% opacity!
-        self.assertIn("22.1.0", (user_plasma_obs / "metadata.json").read_text(encoding="utf-8"))
+        # Obsidian override was upgraded to current_ver AND retained custom 78% opacity!
+        self.assertIn(current_ver, (user_plasma_obs / "metadata.json").read_text(encoding="utf-8"))
         obs_panel_op = noxforge_opacity.extract_svg_opacity(
             (user_plasma_obs / "translucent/widgets/panel-background.svg").read_text(encoding="utf-8")
         )
